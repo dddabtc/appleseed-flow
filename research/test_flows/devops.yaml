@@ -1,0 +1,115 @@
+flows:
+  - id: deploy-service
+    domain: devops
+    description: "Deploy a microservice to production"
+    steps:
+      - id: checkout
+        action: "Check out the release branch and verify commit hash"
+        expected_output: "branch checked out, commit hash confirmed"
+      - id: build
+        action: "Build the Docker image with the release tag"
+        expected_output: "docker image built and tagged"
+      - id: run-tests
+        action: "Run the full test suite and confirm all tests pass"
+        expected_output: "all tests passed"
+      - id: push-image
+        action: "Push the Docker image to the container registry"
+        expected_output: "image pushed to registry"
+      - id: deploy-staging
+        action: "Deploy the image to the staging environment"
+        expected_output: "staging deployment successful"
+      - id: smoke-test
+        action: "Run smoke tests against staging"
+        expected_output: "smoke tests passed"
+      - id: deploy-prod
+        action: "Deploy the image to production with rolling update"
+        expected_output: "production deployment successful"
+      - id: verify-prod
+        action: "Verify production health checks and metrics"
+        expected_output: "production healthy"
+
+  - id: rollback-service
+    domain: devops
+    description: "Rollback a failed production deployment"
+    steps:
+      - id: identify-failure
+        action: "Identify the failing service and current version"
+        expected_output: "failing service and version identified"
+      - id: find-last-good
+        action: "Find the last known good version from deployment history"
+        expected_output: "last good version identified"
+      - id: rollback-deploy
+        action: "Deploy the last known good version"
+        expected_output: "rollback deployment initiated"
+      - id: verify-rollback
+        action: "Verify the rollback deployment is healthy"
+        expected_output: "rollback verified healthy"
+      - id: notify-team
+        action: "Send notification to the team about the rollback"
+        expected_output: "team notified"
+
+  - id: health-check-sequence
+    domain: devops
+    description: "Run comprehensive health checks on infrastructure"
+    steps:
+      - id: check-dns
+        action: "Verify DNS resolution for all service endpoints"
+        expected_output: "DNS resolution confirmed"
+      - id: check-certs
+        action: "Check SSL certificate expiry dates"
+        expected_output: "certificate status reported"
+      - id: check-services
+        action: "Ping all microservice health endpoints"
+        expected_output: "service health status collected"
+      - id: check-db
+        action: "Verify database connectivity and replication lag"
+        expected_output: "database health confirmed"
+      - id: check-disk
+        action: "Check disk usage on all nodes"
+        expected_output: "disk usage reported"
+      - id: generate-report
+        action: "Generate a summary health report"
+        expected_output: "health report generated"
+
+  - id: setup-monitoring
+    domain: devops
+    description: "Set up monitoring for a new service"
+    steps:
+      - id: define-slis
+        action: "Define Service Level Indicators for the service"
+        expected_output: "SLIs defined"
+      - id: create-dashboards
+        action: "Create Grafana dashboards for the SLIs"
+        expected_output: "dashboards created"
+      - id: configure-alerts
+        action: "Configure alerting rules based on SLOs"
+        expected_output: "alerts configured"
+      - id: test-alerts
+        action: "Test alert firing by simulating failures"
+        expected_output: "alerts tested successfully"
+
+  - id: incident-response
+    domain: devops
+    description: "Handle a production incident"
+    steps:
+      - id: acknowledge
+        action: "Acknowledge the incident and assign severity level"
+        expected_output: "incident acknowledged with severity"
+      - id: assess-impact
+        action: "Assess user impact and affected services"
+        expected_output: "impact assessment complete"
+      - id: mitigate
+        action: "Apply immediate mitigation to restore service"
+        expected_output: "mitigation applied"
+      - id: root-cause
+        action: "Investigate and identify root cause"
+        expected_output: "root cause identified"
+      - id: permanent-fix
+        action: "Implement permanent fix"
+        expected_output: "permanent fix deployed"
+      - id: write-postmortem
+        action: "Write incident postmortem with timeline and action items"
+        expected_output: "postmortem document created"
+      - id: share-postmortem
+        action: "Share postmortem with stakeholders"
+        expected_output: "postmortem shared"

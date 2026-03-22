@@ -1,0 +1,112 @@
+flows:
+  - id: etl-pipeline
+    domain: data_processing
+    description: "Run an ETL pipeline for daily data ingestion"
+    steps:
+      - id: extract-source
+        action: "Connect to the source database and extract new records since last run"
+        expected_output: "raw records extracted"
+      - id: validate-schema
+        action: "Validate extracted data against the expected schema"
+        expected_output: "schema validation passed"
+      - id: clean-data
+        action: "Clean data: remove duplicates, fix encoding, handle nulls"
+        expected_output: "data cleaned"
+      - id: transform
+        action: "Apply business transformation rules to the cleaned data"
+        expected_output: "data transformed"
+      - id: load-staging
+        action: "Load transformed data into the staging table"
+        expected_output: "data loaded to staging"
+      - id: run-quality-checks
+        action: "Run data quality checks on staging table"
+        expected_output: "quality checks passed"
+      - id: promote-to-prod
+        action: "Promote staging data to production table"
+        expected_output: "data promoted to production"
+
+  - id: data-validation-chain
+    domain: data_processing
+    description: "Validate a dataset through multiple quality gates"
+    steps:
+      - id: check-completeness
+        action: "Check that all required fields are present and non-null"
+        expected_output: "completeness check passed"
+      - id: check-uniqueness
+        action: "Verify primary key uniqueness across the dataset"
+        expected_output: "uniqueness check passed"
+      - id: check-ranges
+        action: "Validate that numeric fields fall within expected ranges"
+        expected_output: "range check passed"
+      - id: check-referential
+        action: "Verify foreign key references are valid"
+        expected_output: "referential integrity check passed"
+      - id: generate-report
+        action: "Generate validation summary report with pass/fail per check"
+        expected_output: "validation report generated"
+
+  - id: log-aggregation
+    domain: data_processing
+    description: "Aggregate application logs for analysis"
+    steps:
+      - id: collect-logs
+        action: "Collect logs from all application instances"
+        expected_output: "logs collected"
+      - id: parse-logs
+        action: "Parse log entries into structured format"
+        expected_output: "logs parsed"
+      - id: filter-errors
+        action: "Filter for error and warning level entries"
+        expected_output: "errors and warnings filtered"
+      - id: aggregate-metrics
+        action: "Compute error rates, latency percentiles, and throughput"
+        expected_output: "metrics aggregated"
+      - id: store-results
+        action: "Store aggregated metrics in the metrics database"
+        expected_output: "results stored"
+      - id: update-dashboard
+        action: "Update the monitoring dashboard with new metrics"
+        expected_output: "dashboard updated"
+
+  - id: backup-restore
+    domain: data_processing
+    description: "Perform database backup and verify restore"
+    steps:
+      - id: create-snapshot
+        action: "Create a consistent database snapshot"
+        expected_output: "snapshot created"
+      - id: compress-backup
+        action: "Compress the snapshot for storage"
+        expected_output: "backup compressed"
+      - id: upload-offsite
+        action: "Upload compressed backup to offsite storage"
+        expected_output: "backup uploaded"
+      - id: test-restore
+        action: "Restore backup to a test environment"
+        expected_output: "restore successful"
+      - id: verify-integrity
+        action: "Run integrity checks on restored database"
+        expected_output: "integrity verified"
+
+  - id: report-generation
+    domain: data_processing
+    description: "Generate weekly business report"
+    steps:
+      - id: query-sales
+        action: "Query sales data for the reporting period"
+        expected_output: "sales data retrieved"
+      - id: query-users
+        action: "Query user activity metrics for the reporting period"
+        expected_output: "user metrics retrieved"
+      - id: compute-kpis
+        action: "Compute KPIs: revenue, growth rate, churn, engagement"
+        expected_output: "KPIs computed"
+      - id: generate-charts
+        action: "Generate charts and visualizations for each KPI"
+        expected_output: "charts generated"
+      - id: compile-report
+        action: "Compile all data and charts into a formatted report"
+        expected_output: "report compiled"
+      - id: distribute
+        action: "Email the report to stakeholders"
+        expected_output: "report distributed"

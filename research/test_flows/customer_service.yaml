@@ -1,0 +1,109 @@
+flows:
+  - id: ticket-triage
+    domain: customer_service
+    description: "Triage incoming customer support ticket"
+    steps:
+      - id: read-ticket
+        action: "Read the customer's ticket and extract key details"
+        expected_output: "ticket details extracted"
+      - id: classify-priority
+        action: "Classify ticket priority as P1/P2/P3/P4"
+        expected_output: "priority classified"
+      - id: classify-category
+        action: "Classify ticket category: billing, technical, account, general"
+        expected_output: "category classified"
+      - id: assign-team
+        action: "Assign ticket to the appropriate team based on category"
+        expected_output: "ticket assigned to team"
+      - id: send-ack
+        action: "Send acknowledgment email to the customer with expected response time"
+        expected_output: "acknowledgment sent"
+
+  - id: escalation-procedure
+    domain: customer_service
+    description: "Escalate an unresolved customer issue"
+    steps:
+      - id: review-history
+        action: "Review the full ticket history and previous responses"
+        expected_output: "history reviewed"
+      - id: document-attempts
+        action: "Document all resolution attempts that have been tried"
+        expected_output: "attempts documented"
+      - id: escalate-to-senior
+        action: "Escalate to senior support with full context package"
+        expected_output: "escalated to senior support"
+      - id: notify-customer
+        action: "Notify customer that their issue has been escalated"
+        expected_output: "customer notified"
+      - id: set-followup
+        action: "Set a 24-hour follow-up reminder"
+        expected_output: "follow-up scheduled"
+      - id: update-metrics
+        action: "Update escalation metrics in the tracking system"
+        expected_output: "metrics updated"
+
+  - id: refund-process
+    domain: customer_service
+    description: "Process a customer refund request"
+    steps:
+      - id: verify-purchase
+        action: "Verify the original purchase details and eligibility"
+        expected_output: "purchase verified"
+      - id: check-policy
+        action: "Check refund against the refund policy"
+        expected_output: "policy check complete"
+      - id: calculate-amount
+        action: "Calculate the refund amount including any deductions"
+        expected_output: "refund amount calculated"
+      - id: approve-refund
+        action: "Submit refund for approval"
+        expected_output: "refund approved"
+      - id: process-payment
+        action: "Process the refund payment to original payment method"
+        expected_output: "payment processed"
+      - id: send-confirmation
+        action: "Send refund confirmation to the customer"
+        expected_output: "confirmation sent"
+      - id: update-records
+        action: "Update financial records and customer account"
+        expected_output: "records updated"
+
+  - id: feedback-collection
+    domain: customer_service
+    description: "Collect and process customer feedback"
+    steps:
+      - id: send-survey
+        action: "Send satisfaction survey to the customer"
+        expected_output: "survey sent"
+      - id: collect-response
+        action: "Collect and record the survey response"
+        expected_output: "response collected"
+      - id: analyze-sentiment
+        action: "Analyze the sentiment of the feedback"
+        expected_output: "sentiment analyzed"
+      - id: categorize-feedback
+        action: "Categorize feedback by theme and product area"
+        expected_output: "feedback categorized"
+      - id: route-to-team
+        action: "Route actionable feedback to the relevant product team"
+        expected_output: "feedback routed"
+
+  - id: onboarding-support
+    domain: customer_service
+    description: "Guide a new customer through onboarding"
+    steps:
+      - id: welcome-email
+        action: "Send personalized welcome email with getting started guide"
+        expected_output: "welcome email sent"
+      - id: schedule-call
+        action: "Schedule an onboarding call with the customer"
+        expected_output: "call scheduled"
+      - id: setup-account
+        action: "Help customer complete account setup and configuration"
+        expected_output: "account setup complete"
+      - id: product-walkthrough
+        action: "Walk through key product features with the customer"
+        expected_output: "walkthrough complete"
+      - id: check-in
+        action: "Schedule a one-week check-in to assess satisfaction"
+        expected_output: "check-in scheduled"

@@ -1,0 +1,115 @@
+flows:
+  - id: blog-post-publish
+    domain: content_publishing
+    description: "Write, review, and publish a blog post"
+    steps:
+      - id: draft-outline
+        action: "Create an outline with title, sections, and key points"
+        expected_output: "outline created"
+      - id: write-draft
+        action: "Write the full draft based on the outline"
+        expected_output: "draft written"
+      - id: internal-review
+        action: "Submit draft for internal review and collect feedback"
+        expected_output: "feedback collected"
+      - id: revise-draft
+        action: "Revise the draft based on review feedback"
+        expected_output: "draft revised"
+      - id: add-media
+        action: "Add images, diagrams, and formatting"
+        expected_output: "media added"
+      - id: seo-optimize
+        action: "Optimize title, meta description, and tags for SEO"
+        expected_output: "SEO optimized"
+      - id: publish
+        action: "Publish the post to the blog platform"
+        expected_output: "post published"
+      - id: share-social
+        action: "Share the published post on social media channels"
+        expected_output: "shared on social media"
+
+  - id: tweet-workflow
+    domain: content_publishing
+    description: "Create and publish a tweet thread"
+    steps:
+      - id: identify-topic
+        action: "Identify the topic and key message for the thread"
+        expected_output: "topic identified"
+      - id: draft-thread
+        action: "Draft the tweet thread with 3-7 tweets"
+        expected_output: "thread drafted"
+      - id: review-thread
+        action: "Review thread for clarity, tone, and character limits"
+        expected_output: "thread reviewed"
+      - id: schedule-post
+        action: "Schedule the thread for optimal posting time"
+        expected_output: "thread scheduled"
+
+  - id: newsletter-send
+    domain: content_publishing
+    description: "Prepare and send a weekly newsletter"
+    steps:
+      - id: curate-content
+        action: "Curate top stories and articles for the newsletter"
+        expected_output: "content curated"
+      - id: write-intro
+        action: "Write the newsletter introduction and commentary"
+        expected_output: "intro written"
+      - id: format-email
+        action: "Format the newsletter in the email template"
+        expected_output: "email formatted"
+      - id: test-send
+        action: "Send a test email to the internal review group"
+        expected_output: "test email sent"
+      - id: fix-issues
+        action: "Fix any formatting or content issues found in test"
+        expected_output: "issues fixed"
+      - id: send-newsletter
+        action: "Send the newsletter to the full subscriber list"
+        expected_output: "newsletter sent"
+
+  - id: video-publish
+    domain: content_publishing
+    description: "Produce and publish a tutorial video"
+    steps:
+      - id: write-script
+        action: "Write the video script with timestamps and talking points"
+        expected_output: "script written"
+      - id: record-video
+        action: "Record the video following the script"
+        expected_output: "video recorded"
+      - id: edit-video
+        action: "Edit the video: trim, add transitions, add captions"
+        expected_output: "video edited"
+      - id: create-thumbnail
+        action: "Create an engaging thumbnail image"
+        expected_output: "thumbnail created"
+      - id: write-description
+        action: "Write the video title, description, and tags"
+        expected_output: "description written"
+      - id: upload-publish
+        action: "Upload and publish the video to the platform"
+        expected_output: "video published"
+      - id: promote
+        action: "Promote the video on social media and newsletter"
+        expected_output: "video promoted"
+
+  - id: documentation-update
+    domain: content_publishing
+    description: "Update product documentation"
+    steps:
+      - id: identify-changes
+        action: "Identify all product changes that need documentation"
+        expected_output: "changes identified"
+      - id: update-docs
+        action: "Update documentation pages for each change"
+        expected_output: "docs updated"
+      - id: update-screenshots
+        action: "Update screenshots to reflect new UI"
+        expected_output: "screenshots updated"
+      - id: review-docs
+        action: "Submit updated docs for technical review"
+        expected_output: "docs reviewed"
+      - id: publish-docs
+        action: "Publish updated documentation"
+        expected_output: "docs published"
