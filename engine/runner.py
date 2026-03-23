@@ -20,6 +20,12 @@ from engine.state import ExecutionState, SQLiteStateStore
 from engine.steps.branch import execute_branch
 from engine.steps.llm_call import execute_llm_call
 from engine.steps.tool_call import execute_tool_call
+from engine.steps.loop import execute_loop
+from engine.steps.subflow import execute_subflow
+from engine.steps.human_gate import execute_human_gate
+from engine.steps.checkpoint import execute_checkpoint
+from engine.steps.transform import execute_transform
+from engine.steps.noop import execute_noop
 from engine.templates.renderer import render_step_input, render_template
 
 logger = logging.getLogger("atlas_flow.runner")
@@ -280,14 +286,23 @@ class FlowRunner:
         elif step_type == "gate":
             return self._execute_gate(step_with_rendered, state)
 
-        elif step_type == "human":
-            # Pause for human input
-            state.status = "paused"
-            raise FlowError(
-                error_type=ErrorType.FATAL,
-                message=f"Human input required at step '{step['id']}'",
-                step_id=step["id"],
-            )
+        elif step_type in ("human", "human_gate"):
+            return execute_human_gate(step_with_rendered, state.data)
+
+        elif step_type == "loop":
+            return execute_loop(step_with_rendered, state.data)
+
+        elif step_type == "subflow":
+            return execute_subflow(step_with_rendered, self, state.data)
+
+        elif step_type == "checkpoint":
+            return execute_checkpoint(step_with_rendered, state, self.store)
+
+        elif step_type == "transform":
+            return execute_transform(step_with_rendered, state.data)
+
+        elif step_type == "noop":
+            return execute_noop(step_with_rendered, state.data)
 
         else:
             raise FlowError(
