@@ -1,0 +1,21 @@
+template:
+  id: env_preparation
+  description: Validate env vars and create a ready marker.
+  intent_keywords: [environment, setup, prepare, bootstrap]
+  tools: [file_writer]
+  flow:
+    id: env-preparation-template
+    version: "1.0"
+    steps:
+      - id: check_env
+        name: Check Environment
+        type: human_gate
+        prompt: Confirm required environment variables are set
+      - id: mark_ready
+        name: Write Ready Marker
+        type: tool_call
+        tool: file_writer
+        input:
+          path: ./env.ready
+          content: ready
+        terminal: true

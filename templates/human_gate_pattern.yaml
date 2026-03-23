@@ -1,0 +1,5 @@
+template:
+  id: human_gate_pattern
+  description: Insert human approval before a sensitive action.
+  intent_keywords: [approval, review, human, gate]
+  tools: []

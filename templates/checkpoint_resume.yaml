@@ -1,0 +1,5 @@
+template:
+  id: checkpoint_resume
+  description: Save progress and resume later.
+  intent_keywords: [checkpoint, resume, pause]
+  tools: []

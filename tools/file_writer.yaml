@@ -1,0 +1,9 @@
+tool:
+  id: file_writer
+  name: File Writer
+  description: Write content to a local file.
+  input_schema:
+    path: {type: string, required: true}
+    content: {type: string, required: true}
+  output_schema:
+    written: {type: boolean}
