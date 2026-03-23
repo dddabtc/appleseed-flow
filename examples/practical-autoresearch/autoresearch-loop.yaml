@@ -22,6 +22,20 @@ flow:
       warn_at_pct: 80
       track_by: [flow, step, model]
 
+    step_budget:
+      strategy: economic
+      max_cost_per_case_usd: 1.00
+      error_cost_usd: 40
+      model_cost:
+        input_per_m_tokens: 15.0     # Opus 4.6 pricing
+        output_per_m_tokens: 75.0
+        cache_read_per_m_tokens: 1.5
+        cache_hit_rate: 0.9
+      avg_tokens_per_step:
+        input_new: 800
+        input_cached: 2000
+        output: 200
+
   inputs:
     research_question:    { type: string, required: true }
     project_dir:          { type: string, required: true }

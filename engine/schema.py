@@ -54,6 +54,81 @@ FLOW_SCHEMA: dict[str, Any] = {
                                 },
                             },
                         },
+                        "step_budget": {
+                            "type": "object",
+                            "properties": {
+                                "strategy": {
+                                    "type": "string",
+                                    "enum": ["fixed", "economic", "unlimited"],
+                                    "default": "fixed",
+                                },
+                                "max_steps": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "For fixed strategy: explicit step limit.",
+                                },
+                                "max_cost_per_case_usd": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "description": "For economic strategy: max compute budget per case.",
+                                },
+                                "error_cost_usd": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "description": "Estimated cost of a single case failure (for economic calc).",
+                                },
+                                "model_cost": {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "input_per_m_tokens": {"type": "number", "minimum": 0},
+                                        "output_per_m_tokens": {"type": "number", "minimum": 0},
+                                        "cache_read_per_m_tokens": {"type": "number", "minimum": 0},
+                                        "cache_hit_rate": {
+                                            "type": "number",
+                                            "minimum": 0,
+                                            "maximum": 1,
+                                        },
+                                    },
+                                },
+                                "avg_tokens_per_step": {
+                                    "type": "object",
+                                    "additionalProperties": False,
+                                    "properties": {
+                                        "input_new": {"type": "integer", "minimum": 1},
+                                        "input_cached": {"type": "integer", "minimum": 0},
+                                        "output": {"type": "integer", "minimum": 1},
+                                    },
+                                },
+                                "dynamic": {
+                                    "type": "boolean",
+                                    "default": False,
+                                    "description": "Adjust per-case budget based on estimated complexity.",
+                                },
+                                "num_cases": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Number of cases in the batch (for total cost calculation).",
+                                },
+                                "max_rate": {
+                                    "type": "number",
+                                    "minimum": 0,
+                                    "maximum": 1,
+                                    "description": "Pass rate ceiling (default 0.92).",
+                                },
+                                "clamp_min": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Minimum steps regardless of economics.",
+                                },
+                                "clamp_max": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Maximum steps regardless of economics.",
+                                },
+                            },
+                            "required": ["strategy"],
+                        },
                     },
                 },
                 "secrets": {

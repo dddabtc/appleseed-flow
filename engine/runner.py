@@ -12,6 +12,7 @@ import time
 import uuid
 from typing import Any, Optional
 
+from engine.budget import resolve_step_budget
 from engine.errors import BudgetExceededError, ErrorType, FlowError
 from engine.hooks.doom_loop import DoomLoopDetector, doom_loop_hook
 from engine.hooks.log_io import log_io_hook
@@ -161,6 +162,20 @@ class FlowRunner:
         max_cost = budget.get("max_cost_usd")
         warn_pct = budget.get("warn_at_pct", 80)
 
+        # ── Step budget resolution ───────────────────────────────────
+        step_budget_config = flow.get("config", {}).get("step_budget")
+        step_budget = resolve_step_budget(step_budget_config) if step_budget_config else None
+        step_count = 0
+
+        if step_budget and step_budget.optimal_steps > 0:
+            logger.info(
+                "Step budget active (%s): max %d steps",
+                step_budget.strategy,
+                step_budget.optimal_steps,
+            )
+            if step_budget.strategy == "economic":
+                logger.info(step_budget.summary())
+
         try:
             while state.current_step_index < len(steps):
                 step = steps[state.current_step_index]
@@ -183,6 +198,28 @@ class FlowRunner:
                             max_cost,
                             (state.cost_usd / max_cost) * 100,
                         )
+
+                # Step budget check (economic / fixed)
+                if (
+                    step_budget
+                    and step_budget.optimal_steps > 0
+                    and step_count >= step_budget.optimal_steps
+                ):
+                    logger.warning(
+                        "Step budget exhausted: %d/%d steps (%s strategy)",
+                        step_count,
+                        step_budget.optimal_steps,
+                        step_budget.strategy,
+                    )
+                    raise FlowError(
+                        error_type=ErrorType.FATAL,
+                        message=(
+                            f"step_budget_exhausted: executed {step_count} of "
+                            f"{step_budget.optimal_steps} allowed steps "
+                            f"({step_budget.strategy} strategy)"
+                        ),
+                        step_id=step["id"],
+                    )
 
                 # Log pre-step
                 pre_entry = log_io_hook(
@@ -211,6 +248,9 @@ class FlowRunner:
                     step, "post", post_data, state.execution_id, flow.get("id", "")
                 )
                 self.store.append_history(state.execution_id, post_entry)
+
+                # Increment step counter for budget tracking
+                step_count += 1
 
                 # Advance
                 if step["type"] == "branch":

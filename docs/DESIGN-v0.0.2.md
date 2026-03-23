@@ -561,6 +561,121 @@ This flow validates:
 - Terminal step handling
 - Error handling basics
 
+## Economic Step Budgeting
+
+> **New in v0.0.2:** Auto-calculate optimal step limits from model pricing and error cost.
+
+### The Problem
+
+More agent steps → higher pass rate (fewer errors), but also higher compute cost. With expensive models like Opus 4.6 ($15/$75 per M tokens), every extra step costs real money. With free local models, compute is free but latency isn't. The optimal step count depends on the economics.
+
+### Three Strategies
+
+```yaml
+config:
+  step_budget:
+    strategy: fixed | economic | unlimited
+```
+
+| Strategy | Behavior |
+|----------|----------|
+| `fixed` | Use `max_steps` directly. Simple ceiling. |
+| `economic` | Auto-calculate optimal N from pricing + error cost. |
+| `unlimited` | No step limit (doom loop protection still applies). |
+
+### The Economic Model
+
+The engine finds the step count N that minimizes total cost:
+
+```
+total_cost(N) = num_cases × compute_cost(N) + (1 - pass_rate(N)) × num_cases × error_cost_per_error
+```
+
+**Pass rate model** — exponential saturation:
+
+```
+pass_rate(n) = max_rate × (1 - e^(-k × n))
+```
+
+Calibrated from SOPBench bank domain data: 10 steps → 64% pass rate, ceiling ~92%.
+
+**Cost model** — each step's input grows linearly with conversation history:
+
+```
+step_cost(i) = (new_input(i) × input_price + cached_input(i) × cache_price + output × output_price) / 1M
+```
+
+Where `new_input(i)` grows with step number because prior conversation accumulates.
+
+### YAML Configuration
+
+```yaml
+config:
+  step_budget:
+    strategy: economic
+    max_cost_per_case_usd: 1.00
+    error_cost_usd: 40          # Cost of a single case failure
+    model_cost:
+      input_per_m_tokens: 15.0  # $/M tokens
+      output_per_m_tokens: 75.0
+      cache_read_per_m_tokens: 1.5
+      cache_hit_rate: 0.9
+    avg_tokens_per_step:
+      input_new: 800
+      input_cached: 2000
+      output: 200
+    # Engine auto-calculates optimal step limit from these
+```
+
+### Example Calculations
+
+| Model | Input $/M | Output $/M | Cache $/M | Cache Hit | Optimal Steps | Pass Rate | Compute/Case | Error Cost (50 cases) | Total |
+|-------|-----------|------------|-----------|-----------|---------------|-----------|-------------|----------------------|-------|
+| Local 9B | $0 | $0 | $0 | 0% | **30** | ~90% | $0.00 | $200 | $200 |
+| GPT-5 (est.) | $10 | $30 | $2.5 | 50% | **~20** | ~85% | ~$0.04 | $300 | $400 |
+| Opus 4.6 | $15 | $75 | $1.5 | 90% | **~22** | ~86% | ~$0.03 | $280 | $360 |
+| Expensive model | $60 | $200 | $5 | 50% | **~12** | ~75% | ~$0.12 | $500 | $800 |
+
+**Key insight for local/free models:** With $0 marginal compute cost, the optimizer defaults to 30 steps. This eliminates nearly all `action_not_called` failures while keeping latency reasonable (~2 min/step × 30 = ~1 hr max per complex case).
+
+**Key insight for expensive models:** At $60/$200 per M tokens, each additional step after ~12 costs more than the error reduction it provides. The engine stops early and accepts a higher error rate.
+
+### Dynamic Per-Case Budgeting
+
+When `dynamic: true`, the engine adjusts step budget per case based on estimated complexity:
+
+```yaml
+config:
+  step_budget:
+    strategy: economic
+    dynamic: true  # adjust per case based on estimated complexity
+```
+
+| Complexity | Tools | Dependencies | Budget Multiplier |
+|-----------|-------|-------------|-------------------|
+| Simple | 1-2 | None | 0.6× base |
+| Medium | 3-4 | Optional | 1.0× base |
+| Complex | 5+ | Yes | 1.4× base |
+
+Total budget across all cases stays within the economic optimum. Simple cases free up budget for complex ones.
+
+### Integration with Runner
+
+The runner resolves the step budget at flow start:
+
+1. **`economic`**: calls `calculate_optimal_steps()`, logs the calculation, uses the result as max step count
+2. **`fixed`**: uses `max_steps` directly
+3. **`unlimited`**: no step limit (doom loop detection still active)
+
+When the step count is exhausted, the runner raises a `fatal` error with message `step_budget_exhausted`.
+
+### Implementation
+
+- **`engine/budget.py`**: Core calculator — pass rate model, cost model, optimizer, dynamic budgeting
+- **`engine/schema.py`**: JSON Schema for `step_budget` config validation
+- **`engine/runner.py`**: Integration — resolves budget at start, enforces during execution
+- **`tests/test_budget.py`**: Full test coverage — pass rate model, cost model, optimizer, dynamic budgeting, runner integration, schema validation
+
 ## Non-Goals (v1)
 - Visual flow editor
 - Real-time streaming within steps
