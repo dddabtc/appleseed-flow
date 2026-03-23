@@ -1,0 +1,333 @@
+"""Atlas Flow Runner — execute a validated flow definition.
+
+Core execution loop with SQLite checkpointing, hook integration,
+and resume-from-checkpoint support.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+import uuid
+from typing import Any, Optional
+
+from engine.errors import BudgetExceededError, ErrorType, FlowError
+from engine.hooks.doom_loop import DoomLoopDetector, doom_loop_hook
+from engine.hooks.log_io import log_io_hook
+from engine.hooks.validate_schema import validate_schema_hook
+from engine.schema import load_flow_file, validate_flow
+from engine.state import ExecutionState, SQLiteStateStore
+from engine.steps.branch import execute_branch
+from engine.steps.llm_call import execute_llm_call
+from engine.steps.tool_call import execute_tool_call
+from engine.templates.renderer import render_step_input, render_template
+
+logger = logging.getLogger("atlas_flow.runner")
+
+
+class FlowRunner:
+    """Execute a flow definition step by step with checkpointing."""
+
+    def __init__(
+        self,
+        store: SQLiteStateStore | None = None,
+        db_path: str = "atlas_flow.db",
+        max_step_retries: int = 5,
+    ):
+        self.store = store or SQLiteStateStore(db_path)
+        self.doom_detector = DoomLoopDetector(max_retries=max_step_retries)
+
+    def run(
+        self,
+        flow_path: str | None = None,
+        flow_data: dict[str, Any] | None = None,
+        inputs: dict[str, Any] | None = None,
+        execution_id: str | None = None,
+    ) -> ExecutionState:
+        """Run a flow from start or resume from checkpoint.
+
+        Args:
+            flow_path: Path to YAML flow file (mutually exclusive with flow_data).
+            flow_data: Pre-parsed flow dict (mutually exclusive with flow_path).
+            inputs: Input values for the flow.
+            execution_id: If provided, attempt to resume this execution.
+
+        Returns:
+            Final ExecutionState.
+        """
+        # Load flow
+        if flow_path:
+            data = load_flow_file(flow_path)
+        elif flow_data:
+            data = validate_flow(flow_data)
+        else:
+            raise ValueError("Either flow_path or flow_data must be provided")
+
+        flow = data["flow"]
+        inputs = inputs or {}
+
+        # Resume or create new execution
+        if execution_id:
+            state = self._resume(execution_id, flow)
+        else:
+            state = self._create(flow, inputs)
+
+        # Save flow snapshot
+        self.store.save_flow_snapshot(state.execution_id, data)
+
+        # Validate secrets
+        self._check_secrets(flow)
+
+        # Run the execution loop
+        return self._execute(flow, state)
+
+    def resume(self, execution_id: str, flow_path: str) -> ExecutionState:
+        """Resume a paused/failed execution."""
+        data = load_flow_file(flow_path)
+        flow = data["flow"]
+        state = self._resume(execution_id, flow)
+        return self._execute(flow, state)
+
+    # ── Internal ─────────────────────────────────────────────────────
+
+    def _create(self, flow: dict, inputs: dict) -> ExecutionState:
+        """Create a new execution."""
+        eid = str(uuid.uuid4())[:12]
+        steps = flow["steps"]
+
+        state = ExecutionState(
+            execution_id=eid,
+            flow_id=flow["id"],
+            flow_version=flow.get("version", "0"),
+            status="running",
+            current_step_index=0,
+            current_step_id=steps[0]["id"] if steps else "",
+            data=dict(inputs),
+        )
+
+        # Apply input defaults
+        for key, spec in flow.get("inputs", {}).items():
+            if key not in state.data and "default" in spec:
+                state.data[key] = spec["default"]
+
+        self.store.save_checkpoint(eid, state.to_dict())
+        logger.info("Created execution %s for flow %s", eid, flow["id"])
+        return state
+
+    def _resume(self, execution_id: str, flow: dict) -> ExecutionState:
+        """Resume from checkpoint."""
+        checkpoint = self.store.load_checkpoint(execution_id)
+        if checkpoint is None:
+            raise FlowError(
+                error_type=ErrorType.FATAL,
+                message=f"No checkpoint found for execution {execution_id}",
+            )
+        state = ExecutionState.from_dict(checkpoint)
+        state.status = "running"
+        logger.info(
+            "Resumed execution %s at step %s (index %d)",
+            execution_id,
+            state.current_step_id,
+            state.current_step_index,
+        )
+        return state
+
+    def _check_secrets(self, flow: dict) -> None:
+        """Validate that required secrets are available as env vars."""
+        import os
+
+        for secret in flow.get("secrets", []):
+            if secret.get("required", True) and not os.environ.get(secret["name"]):
+                raise FlowError(
+                    error_type=ErrorType.FATAL,
+                    message=f"Required secret '{secret['name']}' not found in environment",
+                )
+
+    def _execute(self, flow: dict, state: ExecutionState) -> ExecutionState:
+        """Main execution loop."""
+        steps = flow["steps"]
+        step_index = {s["id"]: i for i, s in enumerate(steps)}
+        budget = flow.get("config", {}).get("budget", {})
+        max_cost = budget.get("max_cost_usd")
+        warn_pct = budget.get("warn_at_pct", 80)
+
+        try:
+            while state.current_step_index < len(steps):
+                step = steps[state.current_step_index]
+                state.current_step_id = step["id"]
+                state.updated_at = time.time()
+
+                # Budget check
+                if max_cost and state.cost_usd >= max_cost:
+                    raise BudgetExceededError(
+                        spent=state.cost_usd,
+                        limit=max_cost,
+                        step_id=step["id"],
+                    )
+                if max_cost and warn_pct:
+                    threshold = max_cost * warn_pct / 100
+                    if state.cost_usd >= threshold:
+                        logger.warning(
+                            "Budget warning: spent $%.4f of $%.2f (%.0f%%)",
+                            state.cost_usd,
+                            max_cost,
+                            (state.cost_usd / max_cost) * 100,
+                        )
+
+                # Log pre-step
+                pre_entry = log_io_hook(
+                    step, "pre", state.data, state.execution_id
+                )
+                self.store.append_history(state.execution_id, pre_entry)
+
+                # Execute step
+                output = self._execute_step(step, state)
+
+                # Doom loop check (for steps that produce text output)
+                if step["type"] in ("llm", "tool_call"):
+                    doom_loop_hook(self.doom_detector, step["id"], output)
+
+                # Validate output schema
+                if step["type"] != "branch":
+                    output_dict = output if isinstance(output, dict) else {"result": output}
+                    validate_schema_hook(step, output_dict)
+
+                    # Merge output into state
+                    state.data.update(output_dict)
+
+                # Log post-step
+                post_data = output if isinstance(output, dict) else {"_goto": output}
+                post_entry = log_io_hook(
+                    step, "post", post_data, state.execution_id
+                )
+                self.store.append_history(state.execution_id, post_entry)
+
+                # Advance
+                if step["type"] == "branch":
+                    # output is the goto step id
+                    target_id = output
+                    if target_id not in step_index:
+                        raise FlowError(
+                            error_type=ErrorType.FATAL,
+                            message=f"Branch target '{target_id}' not found",
+                            step_id=step["id"],
+                        )
+                    state.current_step_index = step_index[target_id]
+                elif step.get("terminal"):
+                    # Terminal step — execution complete
+                    state.current_step_index = len(steps)
+                else:
+                    state.current_step_index += 1
+
+                # Reset doom detector for this step on success
+                self.doom_detector.reset(step["id"])
+
+                # Checkpoint
+                self.store.save_checkpoint(state.execution_id, state.to_dict())
+
+            state.status = "completed"
+
+        except FlowError as exc:
+            state.status = "failed"
+            state.error = str(exc)
+            state.error_type = exc.error_type.value
+            logger.error("Flow failed: %s", exc)
+
+        except Exception as exc:
+            state.status = "failed"
+            state.error = str(exc)
+            state.error_type = ErrorType.FATAL.value
+            logger.error("Unexpected error: %s", exc, exc_info=True)
+
+        state.updated_at = time.time()
+        self.store.save_checkpoint(state.execution_id, state.to_dict())
+        logger.info(
+            "Execution %s finished with status=%s",
+            state.execution_id,
+            state.status,
+        )
+        return state
+
+    def _execute_step(
+        self, step: dict[str, Any], state: ExecutionState
+    ) -> Any:
+        """Dispatch a single step to the appropriate handler.
+
+        Returns:
+            dict for tool_call/llm steps (output data)
+            str for branch steps (goto step id)
+        """
+        step_type = step["type"]
+
+        # Render input templates
+        rendered_input = render_step_input(
+            step.get("input", {}), state.data
+        )
+        # Update step's input with rendered values for execution
+        step_with_rendered = {**step, "input": rendered_input}
+
+        if step_type == "tool_call":
+            return execute_tool_call(step_with_rendered, state.data)
+
+        elif step_type == "branch":
+            return execute_branch(step_with_rendered, state.data)
+
+        elif step_type == "llm":
+            prompt = step.get("prompt_template", "")
+            rendered_prompt = render_template(prompt, state.data)
+            return execute_llm_call(step_with_rendered, state.data, rendered_prompt)
+
+        elif step_type == "gate":
+            return self._execute_gate(step_with_rendered, state)
+
+        elif step_type == "human":
+            # Pause for human input
+            state.status = "paused"
+            raise FlowError(
+                error_type=ErrorType.FATAL,
+                message=f"Human input required at step '{step['id']}'",
+                step_id=step["id"],
+            )
+
+        else:
+            raise FlowError(
+                error_type=ErrorType.FATAL,
+                message=f"Unknown step type: '{step_type}'",
+                step_id=step.get("id"),
+            )
+
+    def _execute_gate(
+        self, step: dict[str, Any], state: ExecutionState
+    ) -> dict[str, Any]:
+        """Execute a gate (validation) step."""
+        from engine.steps.branch import _safe_eval
+
+        condition = step.get("condition", "True")
+        try:
+            result = _safe_eval(condition, state.data)
+        except Exception as exc:
+            raise FlowError(
+                error_type=ErrorType.SCHEMA_VIOLATION,
+                message=f"Gate condition eval failed: {exc}",
+                step_id=step.get("id"),
+            ) from exc
+
+        if not result:
+            raise FlowError(
+                error_type=ErrorType.SCHEMA_VIOLATION,
+                message=f"Gate '{step.get('id')}' failed: {condition}",
+                step_id=step.get("id"),
+                retryable=True,
+            )
+
+        return {"gate_passed": True}
+
+    def close(self) -> None:
+        """Close the state store."""
+        self.store.close()
+
+    def __enter__(self) -> "FlowRunner":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.close()

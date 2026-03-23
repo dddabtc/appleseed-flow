@@ -1,0 +1,75 @@
+flow:
+  id: website-health-check
+  version: "1.0"
+  description: "Check website health and alert on failure"
+
+  inputs:
+    url: { type: string, required: true }
+    alert_channel: { type: string, default: "stdout" }
+
+  steps:
+    - id: check_health
+      name: "HTTP Health Check"
+      type: tool_call
+      tool: http_request
+      input:
+        method: GET
+        url: "{{url}}"
+        timeout_seconds: 10
+      output:
+        status_code: { type: integer }
+        response_time_ms: { type: integer }
+        body_snippet: { type: string }
+      on_error:
+        transient: { action: retry, max: 3, backoff: exponential }
+        fatal: { action: fail }
+
+    - id: evaluate_status
+      name: "Evaluate Health"
+      type: branch
+      conditions:
+        - if: "status_code >= 200 and status_code < 300"
+          goto: report_healthy
+        - if: "status_code >= 500"
+          goto: alert_down
+        - else: true
+          goto: alert_degraded
+
+    - id: report_healthy
+      name: "Report Healthy"
+      type: tool_call
+      tool: send_notification
+      input:
+        channel: "{{alert_channel}}"
+        message: "✅ {{url}} is healthy ({{status_code}}, {{response_time_ms}}ms)"
+      output:
+        notification_sent: { type: boolean }
+      terminal: true
+
+    - id: alert_down
+      name: "Alert Down"
+      type: tool_call
+      tool: send_notification
+      input:
+        channel: "{{alert_channel}}"
+        message: "🔴 {{url}} is DOWN ({{status_code}})"
+        severity: critical
+      output:
+        notification_sent: { type: boolean }
+      terminal: true
+
+    - id: alert_degraded
+      name: "Alert Degraded"
+      type: tool_call
+      tool: send_notification
+      input:
+        channel: "{{alert_channel}}"
+        message: "🟡 {{url}} returned {{status_code}}"
+        severity: warning
+      output:
+        notification_sent: { type: boolean }
+      terminal: true
+
+  on_error:
+    default: pause_and_notify
+    max_retries: 2
