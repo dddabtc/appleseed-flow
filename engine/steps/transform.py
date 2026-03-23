@@ -1,4 +1,4 @@
-"""Step type: transform — jinja/jsonpath/python-eval transforms."""
+"""Step type: transform — render or derive deterministic values into state."""
 
 from __future__ import annotations
 
@@ -6,10 +6,15 @@ from typing import Any
 
 from engine.errors import ErrorType, FlowError
 from engine.steps.branch import _safe_eval
-from engine.templates.renderer import render_template
+from engine.templates.renderer import render_step_input, render_template
 
 
 def execute_transform(step: dict[str, Any], state_data: dict[str, Any]) -> dict[str, Any]:
+    """Support the simple input-rendering path plus a few explicit transform modes."""
+
+    if "input" in step:
+        return render_step_input(step["input"], state_data)
+
     mode = step.get("mode", "jinja2")
     output_key = step.get("output_key", "transformed")
 
@@ -45,5 +50,14 @@ def _simple_jsonpath(data: Any, expr: str) -> Any:
 def _safe_eval_value(expr: str, variables: dict[str, Any]) -> Any:
     if any(token in expr for token in ("import", "__", "exec", "eval", "open", "getattr")):
         raise FlowError(ErrorType.FATAL, "Forbidden token in transform expression")
-    safe_builtins = {"len": len, "str": str, "int": int, "float": float, "bool": bool, "min": min, "max": max, "sum": sum}
+    safe_builtins = {
+        "len": len,
+        "str": str,
+        "int": int,
+        "float": float,
+        "bool": bool,
+        "min": min,
+        "max": max,
+        "sum": sum,
+    }
     return eval(expr, {"__builtins__": {}}, {**variables, **safe_builtins})  # noqa: S307

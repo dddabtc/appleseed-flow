@@ -2,41 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
 
 from engine.errors import ErrorType, FlowError
-
-
-# Tool registry: name → callable
-# Each tool function takes (input: dict) → dict
-ToolFunction = Callable[[dict[str, Any]], dict[str, Any]]
-
-_tool_registry: dict[str, ToolFunction] = {}
-
-
-def register_tool(name: str, func: ToolFunction) -> None:
-    """Register a tool function by name."""
-    _tool_registry[name] = func
-
-
-def unregister_tool(name: str) -> None:
-    """Remove a tool from the registry."""
-    _tool_registry.pop(name, None)
-
-
-def get_tool(name: str) -> ToolFunction | None:
-    """Look up a tool by name."""
-    return _tool_registry.get(name)
-
-
-def list_tools() -> list[str]:
-    """List all registered tool names."""
-    return list(_tool_registry.keys())
-
-
-def clear_tools() -> None:
-    """Remove all registered tools."""
-    _tool_registry.clear()
+from engine.tools.registry import (
+    clear_tools,
+    get_tool,
+    list_tools,
+    register_tool,
+    unregister_tool,
+)
 
 
 def execute_tool_call(

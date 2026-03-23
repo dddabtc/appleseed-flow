@@ -163,6 +163,17 @@ FLOW_SCHEMA: dict[str, Any] = {
                 "tool": {"type": "string"},
                 "prompt_template": {"type": "string"},
                 "input": {"type": "object"},
+                "items": {},
+                "iterator": {"type": "string"},
+                "body": {"type": "object"},
+                "branches": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                },
+                "result_key": {"type": "string"},
+                "flow": {"type": "object"},
+                "flow_path": {"type": "string"},
+                "label": {"type": "string"},
                 "output": {
                     "type": "object",
                     "additionalProperties": {
@@ -239,6 +250,24 @@ def validate_flow(data: dict[str, Any]) -> dict[str, Any]:
             errors.append(
                 f"Step '{step['id']}': llm step must have 'prompt_template' field"
             )
+
+        if step["type"] == "loop":
+            if "body" not in step:
+                errors.append(f"Step '{step['id']}': loop step must have 'body' field")
+            if "iterator" not in step:
+                errors.append(f"Step '{step['id']}': loop step must have 'iterator' field")
+            if "items" not in step:
+                errors.append(f"Step '{step['id']}': loop step must have 'items' field")
+
+        if step["type"] == "parallel" and not step.get("branches"):
+            errors.append(f"Step '{step['id']}': parallel step must have non-empty 'branches'")
+
+        if step["type"] == "subflow":
+            if not any(key in step for key in ("flow", "flow_path", "flow_id")):
+                errors.append(
+                    f"Step '{step['id']}': subflow step must define one of "
+                    "'flow', 'flow_path', or 'flow_id'"
+                )
 
     # Duplicate step ids
     seen: set[str] = set()

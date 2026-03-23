@@ -1,35 +1,61 @@
-"""Step type: subflow — load and run another flow."""
+"""Step type: subflow — load and run another flow with configurable propagation."""
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
 
 
-def execute_subflow(step: dict[str, Any], runner: Any, state_data: dict[str, Any], base_dir: str | None = None) -> dict[str, Any]:
-    flow_path = step.get("flow_path") or step.get("flow_id")
-    if not flow_path:
-        raise FlowError(ErrorType.FATAL, "Subflow step requires flow_path or flow_id", step.get("id"))
+SubflowLoader = Callable[[str], dict[str, Any]]
 
-    path = Path(base_dir or ".") / flow_path
+
+def execute_subflow(
+    step: dict[str, Any],
+    state_or_runner: Any,
+    state_data_or_run_subflow: Any,
+    run_subflow: Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]] | None = None,
+    loader: SubflowLoader | None = None,
+    base_dir: str | None = None,
+) -> dict[str, Any]:
+    """Support both direct runner execution and injected subflow execution."""
+
+    if run_subflow is None and hasattr(state_or_runner, "run"):
+        runner = state_or_runner
+        state_data = state_data_or_run_subflow
+        run_subflow = lambda flow_ref, inputs: _run_with_runner(runner, flow_ref, inputs)
+    else:
+        state_data = state_or_runner
+        run_subflow = state_data_or_run_subflow
+
+    if "flow" in step:
+        flow_ref = {"flow": step["flow"]}
+    elif "flow_path" in step:
+        path = Path(base_dir or ".") / step["flow_path"]
+        flow_ref = {"flow_path": str(path)}
+    elif "flow_id" in step and loader is not None:
+        flow_ref = loader(step["flow_id"])
+    else:
+        raise FlowError(
+            error_type=ErrorType.FATAL,
+            message=f"Subflow step '{step.get('id')}' could not resolve a flow",
+            step_id=step.get("id"),
+        )
+
     mode = step.get("error_propagation", "summary")
     mapped_inputs = dict(state_data)
     for key, value in step.get("input_mapping", {}).items():
-        if isinstance(value, str) and value in state_data:
-            mapped_inputs[key] = state_data[value]
-        else:
-            mapped_inputs[key] = value
+        mapped_inputs[key] = state_data.get(value, value) if isinstance(value, str) else value
+
     try:
-        sub_state = runner.run(flow_path=str(path), inputs=mapped_inputs)
+        result = run_subflow(flow_ref, mapped_inputs)
+    except FlowError as exc:
+        raise _propagate(step, mode, exc) from exc
     except Exception as exc:
-        raise _propagate(step, mode, exc)
+        raise _propagate(step, mode, exc) from exc
 
-    if sub_state.status != "completed":
-        raise _propagate(step, mode, sub_state)
-
-    return {step.get("output_key", "subflow_result"): sub_state.data}
+    return {step.get("output_key", "subflow_result"): result}
 
 
 def _propagate(step: dict[str, Any], mode: str, source: Any) -> FlowError:
@@ -51,3 +77,23 @@ def _propagate(step: dict[str, Any], mode: str, source: Any) -> FlowError:
     if mode == "summary":
         return FlowError(error_type, message, step.get("id"))
     return FlowError(error_type, message, step.get("id"), detail=detail)
+
+
+def _run_with_runner(runner: Any, flow_ref: dict[str, Any], state_data: dict[str, Any]) -> dict[str, Any]:
+    if "flow_path" in flow_ref:
+        state = runner.run(flow_path=flow_ref["flow_path"], inputs=dict(state_data))
+    else:
+        flow_data = flow_ref.get("flow", flow_ref)
+        if "flow" not in flow_data:
+            flow_data = {"flow": flow_data}
+        state = runner.run(flow_data=flow_data, inputs=dict(state_data))
+
+    if state.status != "completed":
+        raise FlowError(
+            error_type=ErrorType.FATAL,
+            message=state.error or "subflow failed",
+            step_id=state.current_step_id,
+            detail={"execution_id": state.execution_id, "error_type": state.error_type},
+        )
+
+    return state.data

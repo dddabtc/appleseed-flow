@@ -6,6 +6,7 @@ and resume-from-checkpoint support.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 import uuid
@@ -18,14 +19,15 @@ from engine.hooks.validate_schema import validate_schema_hook
 from engine.schema import load_flow_file, validate_flow
 from engine.state import ExecutionState, SQLiteStateStore
 from engine.steps.branch import execute_branch
-from engine.steps.llm_call import execute_llm_call
-from engine.steps.tool_call import execute_tool_call
-from engine.steps.loop import execute_loop
-from engine.steps.subflow import execute_subflow
-from engine.steps.human_gate import execute_human_gate
 from engine.steps.checkpoint import execute_checkpoint
-from engine.steps.transform import execute_transform
+from engine.steps.human_gate import HumanGateRequired, execute_human_gate
+from engine.steps.llm_call import execute_llm_call
+from engine.steps.loop import execute_loop
 from engine.steps.noop import execute_noop
+from engine.steps.parallel import execute_parallel
+from engine.steps.subflow import execute_subflow
+from engine.steps.tool_call import execute_tool_call
+from engine.steps.transform import execute_transform
 from engine.templates.renderer import render_step_input, render_template
 
 logger = logging.getLogger("atlas_flow.runner")
@@ -39,9 +41,11 @@ class FlowRunner:
         store: SQLiteStateStore | None = None,
         db_path: str = "atlas_flow.db",
         max_step_retries: int = 5,
+        subflow_loader: Any | None = None,
     ):
         self.store = store or SQLiteStateStore(db_path)
         self.doom_detector = DoomLoopDetector(max_retries=max_step_retries)
+        self.subflow_loader = subflow_loader
 
     def run(
         self,
@@ -233,6 +237,12 @@ class FlowRunner:
 
             state.status = "completed"
 
+        except HumanGateRequired as exc:
+            state.status = "paused"
+            state.error = str(exc)
+            state.error_type = exc.error_type.value
+            logger.warning("Flow paused: %s", exc)
+
         except FlowError as exc:
             state.status = "failed"
             state.error = str(exc)
@@ -286,14 +296,14 @@ class FlowRunner:
         elif step_type == "gate":
             return self._execute_gate(step_with_rendered, state)
 
-        elif step_type in ("human", "human_gate"):
+        elif step_type == "human":
+            raise HumanGateRequired(
+                message=step.get("message", f"Human input required at step '{step['id']}'"),
+                step_id=step["id"],
+            )
+
+        elif step_type == "human_gate":
             return execute_human_gate(step_with_rendered, state.data)
-
-        elif step_type == "loop":
-            return execute_loop(step_with_rendered, state.data)
-
-        elif step_type == "subflow":
-            return execute_subflow(step_with_rendered, self, state.data)
 
         elif step_type == "checkpoint":
             return execute_checkpoint(step_with_rendered, state, self.store)
@@ -303,6 +313,31 @@ class FlowRunner:
 
         elif step_type == "noop":
             return execute_noop(step_with_rendered, state.data)
+
+        elif step_type == "parallel":
+            return asyncio.run(
+                execute_parallel(
+                    step_with_rendered,
+                    state.data,
+                    self._execute_nested_step,
+                )
+            )
+
+        elif step_type == "loop":
+            return execute_loop(
+                step_with_rendered,
+                state.data,
+                self._execute_nested_step,
+            )
+
+        elif step_type == "subflow":
+            return execute_subflow(
+                step_with_rendered,
+                state.data,
+                self._run_subflow,
+                loader=self.subflow_loader,
+                base_dir=".",
+            )
 
         else:
             raise FlowError(
@@ -336,6 +371,45 @@ class FlowRunner:
             )
 
         return {"gate_passed": True}
+
+    def _execute_nested_step(
+        self,
+        step: dict[str, Any],
+        state_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        nested_state = ExecutionState(
+            execution_id="nested",
+            flow_id="nested",
+            flow_version="0",
+            status="running",
+            current_step_id=step.get("id", "nested"),
+            data=dict(state_data),
+        )
+        result = self._execute_step(step, nested_state)
+        return result if isinstance(result, dict) else {"result": result}
+
+    def _run_subflow(
+        self,
+        flow_ref: dict[str, Any],
+        state_data: dict[str, Any],
+    ) -> dict[str, Any]:
+        if "flow_path" in flow_ref:
+            result = self.run(flow_path=flow_ref["flow_path"], inputs=dict(state_data))
+        else:
+            flow_data = flow_ref.get("flow", flow_ref)
+            if "flow" not in flow_data:
+                flow_data = {"flow": flow_data}
+            result = self.run(flow_data=flow_data, inputs=dict(state_data))
+
+        if result.status != "completed":
+            raise FlowError(
+                error_type=ErrorType.FATAL,
+                message=f"Subflow failed: {result.error or result.status}",
+                step_id=result.current_step_id,
+                detail={"execution_id": result.execution_id, "error_type": result.error_type},
+            )
+
+        return result.data
 
     def close(self) -> None:
         """Close the state store."""
