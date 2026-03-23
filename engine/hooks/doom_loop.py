@@ -18,9 +18,11 @@ from engine.errors import DoomLoopError
 class DoomLoopDetector:
     """Tracks per-step output history and detects doom loops."""
 
-    def __init__(self, max_retries: int = 5, length_variance_pct: float = 5.0):
+    def __init__(self, max_retries: int = 5, length_variance_pct: float = 5.0, global_call_limit: int | None = None):
         self.max_retries = max_retries
         self.length_variance_pct = length_variance_pct
+        self.global_call_limit = global_call_limit
+        self.global_calls = 0
         # step_id → list of output strings
         self._history: dict[str, list[str]] = {}
 
@@ -28,6 +30,10 @@ class DoomLoopDetector:
         """Check for doom loop. Raises DoomLoopError if detected."""
         history = self._history.setdefault(step_id, [])
         history.append(output)
+        self.global_calls += 1
+
+        if self.global_call_limit is not None and self.global_calls > self.global_call_limit:
+            raise DoomLoopError(step_id=step_id, reason=f"exceeded global LLM call limit ({self.global_call_limit})")
 
         # 1. Hard retry ceiling
         if len(history) > self.max_retries:

@@ -2,3 +2,7 @@
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-v --tb=short"
+
+markers = [
+  "functional: end-to-end functional tests",
+]

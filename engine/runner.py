@@ -182,7 +182,7 @@ class FlowRunner:
 
                 # Log pre-step
                 pre_entry = log_io_hook(
-                    step, "pre", state.data, state.execution_id
+                    step, "pre", state.data, state.execution_id, flow.get("id", "")
                 )
                 self.store.append_history(state.execution_id, pre_entry)
 
@@ -204,7 +204,7 @@ class FlowRunner:
                 # Log post-step
                 post_data = output if isinstance(output, dict) else {"_goto": output}
                 post_entry = log_io_hook(
-                    step, "post", post_data, state.execution_id
+                    step, "post", post_data, state.execution_id, flow.get("id", "")
                 )
                 self.store.append_history(state.execution_id, post_entry)
 

@@ -15,8 +15,14 @@ def execute_subflow(step: dict[str, Any], runner: Any, state_data: dict[str, Any
 
     path = Path(base_dir or ".") / flow_path
     mode = step.get("error_propagation", "summary")
+    mapped_inputs = dict(state_data)
+    for key, value in step.get("input_mapping", {}).items():
+        if isinstance(value, str) and value in state_data:
+            mapped_inputs[key] = state_data[value]
+        else:
+            mapped_inputs[key] = value
     try:
-        sub_state = runner.run(flow_path=str(path), inputs=dict(state_data))
+        sub_state = runner.run(flow_path=str(path), inputs=mapped_inputs)
     except Exception as exc:
         raise _propagate(step, mode, exc)
 

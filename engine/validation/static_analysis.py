@@ -82,7 +82,8 @@ def _detect_cycles(steps: list[dict[str, Any]]) -> list[list[str]]:
 
 
 def _find_unresolved_vars(data: Any, found: list[str] | None = None) -> list[str]:
-    found = found or []
+    if found is None:
+        found = []
     if isinstance(data, str) and '{{' in data and '}}' in data:
         found.append(data)
     elif isinstance(data, dict):

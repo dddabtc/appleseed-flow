@@ -21,7 +21,7 @@ def execute_transform(step: dict[str, Any], state_data: dict[str, Any]) -> dict[
         expr = step.get("expression", "$")
         return {output_key: _simple_jsonpath(state_data, expr)}
 
-    if mode == "python_eval":
+    if mode in ("python_eval", "python_expr"):
         expr = step.get("expression", "None")
         return {output_key: _safe_eval_value(expr, state_data)}
 
