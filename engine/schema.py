@@ -129,6 +129,21 @@ FLOW_SCHEMA: dict[str, Any] = {
                             },
                             "required": ["strategy"],
                         },
+                        "persistence": {
+                            "type": "object",
+                            "additionalProperties": False,
+                            "properties": {
+                                "root_dir": {"type": "string"},
+                                "ledger_file": {"type": "string"},
+                                "status_file": {"type": "string"},
+                                "checkpoint_every_step": {"type": "boolean"},
+                                "resume": {"type": "boolean"},
+                                "artifact_policy": {
+                                    "type": "string",
+                                    "enum": ["none", "on_error", "all"],
+                                },
+                            },
+                        },
                     },
                 },
                 "secrets": {

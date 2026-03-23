@@ -10,12 +10,13 @@ import asyncio
 import logging
 import time
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from engine.budget import resolve_step_budget
 from engine.errors import BudgetExceededError, ErrorType, FlowError
 from engine.hooks.doom_loop import DoomLoopDetector, doom_loop_hook
 from engine.hooks.log_io import log_io_hook
+from engine.persistence import PersistenceManager
 from engine.hooks.validate_schema import validate_schema_hook
 from engine.schema import load_flow_file, validate_flow
 from engine.state import ExecutionState, SQLiteStateStore
@@ -76,28 +77,51 @@ class FlowRunner:
 
         flow = data["flow"]
         inputs = inputs or {}
+        persistence = PersistenceManager(
+            flow.get("config", {}).get("persistence"),
+            flow_id=flow["id"],
+        )
 
         # Resume or create new execution
         if execution_id:
             state = self._resume(execution_id, flow)
+        elif resume_execution_id := persistence.detect_resume():
+            state = self._resume(resume_execution_id, flow)
         else:
             state = self._create(flow, inputs)
+        persistence.bind_execution(state.execution_id)
 
         # Save flow snapshot
         self.store.save_flow_snapshot(state.execution_id, data)
+        if persistence.artifact_policy == "all":
+            persistence.save_artifact("flow.json", data)
+        persistence.write_status(state)
+        persistence.append_ledger(
+            {
+                "event": "execution_started",
+                "status": state.status,
+                "current_step_id": state.current_step_id,
+            }
+        )
 
         # Validate secrets
         self._check_secrets(flow)
 
         # Run the execution loop
-        return self._execute(flow, state)
+        return self._execute(flow, state, persistence)
 
     def resume(self, execution_id: str, flow_path: str) -> ExecutionState:
         """Resume a paused/failed execution."""
         data = load_flow_file(flow_path)
         flow = data["flow"]
+        persistence = PersistenceManager(
+            flow.get("config", {}).get("persistence"),
+            flow_id=flow["id"],
+            execution_id=execution_id,
+        )
         state = self._resume(execution_id, flow)
-        return self._execute(flow, state)
+        persistence.write_status(state)
+        return self._execute(flow, state, persistence)
 
     # ── Internal ─────────────────────────────────────────────────────
 
@@ -154,7 +178,12 @@ class FlowRunner:
                     message=f"Required secret '{secret['name']}' not found in environment",
                 )
 
-    def _execute(self, flow: dict, state: ExecutionState) -> ExecutionState:
+    def _execute(
+        self,
+        flow: dict,
+        state: ExecutionState,
+        persistence: PersistenceManager | None = None,
+    ) -> ExecutionState:
         """Main execution loop."""
         steps = flow["steps"]
         step_index = {s["id"]: i for i, s in enumerate(steps)}
@@ -226,6 +255,15 @@ class FlowRunner:
                     step, "pre", state.data, state.execution_id, flow.get("id", "")
                 )
                 self.store.append_history(state.execution_id, pre_entry)
+                if persistence:
+                    persistence.append_ledger(
+                        {
+                            "event": "step_pre",
+                            "step_id": step["id"],
+                            "step_index": state.current_step_index,
+                            "status": state.status,
+                        }
+                    )
 
                 # Execute step
                 output = self._execute_step(step, state)
@@ -248,6 +286,21 @@ class FlowRunner:
                     step, "post", post_data, state.execution_id, flow.get("id", "")
                 )
                 self.store.append_history(state.execution_id, post_entry)
+                if persistence:
+                    persistence.append_ledger(
+                        {
+                            "event": "step_post",
+                            "step_id": step["id"],
+                            "step_index": state.current_step_index,
+                            "status": state.status,
+                            "output": post_data,
+                        }
+                    )
+                    if persistence.artifact_policy == "all":
+                        persistence.save_artifact(
+                            f"{state.current_step_index:03d}-{step['id']}.json",
+                            post_data,
+                        )
 
                 # Increment step counter for budget tracking
                 step_count += 1
@@ -273,7 +326,10 @@ class FlowRunner:
                 self.doom_detector.reset(step["id"])
 
                 # Checkpoint
-                self.store.save_checkpoint(state.execution_id, state.to_dict())
+                if persistence is None or persistence.checkpoint_every_step:
+                    self.store.save_checkpoint(state.execution_id, state.to_dict())
+                if persistence:
+                    persistence.write_status(state)
 
             state.status = "completed"
 
@@ -297,6 +353,22 @@ class FlowRunner:
 
         state.updated_at = time.time()
         self.store.save_checkpoint(state.execution_id, state.to_dict())
+        if persistence:
+            persistence.write_status(state)
+            persistence.append_ledger(
+                {
+                    "event": "execution_finished",
+                    "status": state.status,
+                    "current_step_id": state.current_step_id,
+                    "error": state.error,
+                    "error_type": state.error_type,
+                }
+            )
+            if persistence.artifact_policy == "on_error" and state.status in {"failed", "paused"}:
+                persistence.save_artifact(
+                    f"error-{state.execution_id}.json",
+                    state.to_dict(),
+                )
         logger.info(
             "Execution %s finished with status=%s",
             state.execution_id,

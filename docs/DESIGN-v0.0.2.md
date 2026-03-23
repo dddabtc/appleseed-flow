@@ -682,3 +682,42 @@ When the step count is exhausted, the runner raises a `fatal` error with message
 - Multi-flow orchestration (that's atlas-orchestrator's job)
 - Dynamic flow modification during execution
 - Embedding-based doom loop detection (deferred to v2)
+
+---
+
+## Persistence & Resume Semantics
+
+### Problem
+
+Long-running experiments (autoresearch loops, benchmark sweeps, multi-round evaluations) fail silently when state lives only in transient memory or `/tmp`. A process restart, machine reboot, or session reset loses all progress.
+
+### Solution
+
+Atlas Flow provides first-class persistence via `config.persistence` in the flow YAML:
+
+```yaml
+config:
+  persistence:
+    root_dir: ./runs/my-experiment   # workspace-relative, durable
+    ledger_file: ledger.jsonl        # append-only experiment history
+    status_file: status.json         # execution snapshot for resume
+    checkpoint_every_step: true      # write after each step
+    resume: true                     # auto-detect and resume interrupted runs
+    artifact_policy: all             # none | on_error | all
+```
+
+### Behavior
+
+1. **Directory creation**: On flow start, `root_dir/<flow_id>/` and `artifacts/` are created.
+2. **Append-only ledger**: Every execution event (start, step_pre, step_post, finish) is appended as a JSON line to the ledger. Lines are never overwritten.
+3. **Status snapshot**: After each step (if `checkpoint_every_step: true`), the full execution state is written to `status_file`. This overwrites the previous snapshot.
+4. **Artifacts**: When `artifact_policy` is `all`, per-step outputs are saved. When `on_error`, artifacts are saved only on failure.
+5. **Auto-resume**: When `resume: true`, the runner checks `status_file` on startup. If it finds an execution with status `running`, `pending`, `paused`, or `failed`, it resumes from that checkpoint instead of starting fresh.
+
+### Design Rationale
+
+- **Durability over convenience**: Experiments that take hours should not depend on process lifetime.
+- **Append-only ledger**: Prevents data loss; enables post-hoc analysis of the full execution history.
+- **Workspace-relative paths**: Keeps artifacts version-controllable and portable. Never defaults to `/tmp`.
+- **Opt-in**: Flows without `config.persistence` behave exactly as before (SQLite checkpoints only).
+- **Compatible with SQLite checkpoints**: File-based persistence supplements (not replaces) the existing SQLite state store.

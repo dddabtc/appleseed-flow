@@ -36,6 +36,17 @@ flow:
         input_cached: 2000
         output: 200
 
+    # Durable persistence — experiments survive restarts, reboots, and
+    # session resets.  All state is written to workspace-relative paths
+    # so nothing depends on transient /tmp storage.
+    persistence:
+      root_dir: ./runs/autoresearch        # workspace-relative, not /tmp
+      ledger_file: ledger.jsonl            # append-only experiment history
+      status_file: status.json             # resumable execution snapshot
+      checkpoint_every_step: true          # write checkpoint after each step
+      resume: true                         # auto-resume interrupted runs
+      artifact_policy: all                 # keep all step artifacts
+
   inputs:
     research_question:    { type: string, required: true }
     project_dir:          { type: string, required: true }
