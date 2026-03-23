@@ -54,16 +54,19 @@ Now execute this procedure step by step. For each step, clearly state:
 Begin."""
 
 
-def call_llm(prompt, timeout=120):
+def call_llm(prompt, timeout=300):
     """Call Ollama API."""
     try:
         resp = requests.post(
             OLLAMA_URL,
             json={
                 "model": MODEL,
-                "messages": [{"role": "user", "content": prompt}],
+                "messages": [
+                    {"role": "system", "content": "/no_think\nYou are an operations assistant that follows procedures exactly."},
+                    {"role": "user", "content": prompt},
+                ],
                 "stream": False,
-                "options": {"num_predict": 2048, "num_ctx": 4096},
+                "options": {"num_predict": 8192, "num_ctx": 8192},
             },
             timeout=timeout,
         )

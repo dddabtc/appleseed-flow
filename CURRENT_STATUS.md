@@ -1,20 +1,25 @@
 # Current Status
 
-**Last updated:** 2025-07-20
-**Current round:** R0 (Research Program + Competitive Analysis + Initial Design)
+**Last updated:** 2025-07-21
+**Current round:** R1 (Baseline Measurement)
 **Status:** ✅ Complete
 
 ## What happened
-- Reviewed practical-autoresearch methodology
-- Conducted competitive analysis: LangGraph, Temporal.io, Prefect/Airflow, SOP-Bench, CrewAI, AutoGen
-- Wrote research program with 5 hypotheses and 6-round plan
-- Wrote initial DESIGN.md with core abstractions, YAML flow format, execution model, state persistence
+- Ran 60 baseline evals (20 flows × 3 runs) using prompt-only approach with qwen3.5:9b
+- All metrics at 100%: FCR, OCR, SCR all perfect; SR and HSR both 0%
+- Average response time: 63.4s, range 12.7s–135.3s
+- No domain or flow-length effects observed (4–8 steps, 4 domains)
 
 ## Key findings
-- SOP-Bench confirms: LLMs have significant gaps in long-horizon SOP compliance
-- No existing tool provides declarative YAML + deterministic execution + LLM-agnostic + lightweight
-- Temporal.io's insight "deterministic execution unlocks durability" directly applies
-- LangGraph proves state-machine approach works but is too coupled to LangChain
+- qwen3.5:9b can follow step-by-step procedures perfectly when given explicit instructions
+- This establishes a clean ceiling baseline: any R2 degradation is attributable to retrieval/memory, not instruction-following
+- The `/no_think` prompt format works reliably
+- Test suite may be too easy (simple, unambiguous flows) — future rounds should add adversarial cases
+
+## Artifacts
+- `research/results/r1_baseline_raw.jsonl` — 60 raw run results
+- `research/results/r1_baseline_summary.md` — metrics tables
+- `research/results/r1_analysis.md` — deep analysis and implications
 
 ## Next step
-- **R1: Baseline Measurement** — implement prompt-only SOP execution baseline, create test flow suite, measure FCR/SCR/OCR/SR/HSR
+- **R2: Flow-from-Memory** — test whether the model can execute procedures retrieved from memory/context rather than given inline
