@@ -1,0 +1,9 @@
+import argparse
+from runner import run
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('flow_path')
+    args = parser.parse_args()
+    state = run(args.flow_path)
+    print(state.to_dict())
