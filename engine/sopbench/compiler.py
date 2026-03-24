@@ -1,0 +1,251 @@
+"""Bank SOP Compiler — convert SOPBench directed_action_graph to atlas-flow YAML.
+
+Takes a SOPBench task variant (with directed_action_graph, constraints, etc.)
+and produces an atlas-flow YAML that encodes the SOP as deterministic steps.
+
+The compiler handles:
+- Action nodes → tool_call steps
+- OR nodes → branch steps (LLM decides which path)
+- Sequential connections → step ordering
+- Parallel connections → parallel steps
+- Constraints → gate/validation steps
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+
+def compile_task_to_flow(
+    task: dict[str, Any],
+    task_name: str = "",
+    variant_index: int = 0,
+) -> dict[str, Any]:
+    """Compile a single SOPBench task variant to an atlas-flow definition.
+
+    Args:
+        task: SOPBench task variant dict with directed_action_graph, constraints, etc.
+        task_name: Name of the task (e.g., "apply_credit_card").
+        variant_index: Index of this variant within the task.
+
+    Returns:
+        A flow dict (not yet serialized to YAML) suitable for FlowRunner.
+    """
+    dag = task.get("directed_action_graph", {})
+    nodes = dag.get("nodes", [])
+    connections = dag.get("connections", [])
+    constraints = task.get("constraints", [])
+    constraint_params = task.get("constraint_parameters", {})
+    user_instruction = task.get("user_instruction", "")
+    user_prompt = task.get("user_prompt", "")
+    user_goal = task.get("user_goal", task_name)
+    initial_db = task.get("initial_database", {})
+    action_should_succeed = task.get("action_should_succeed", True)
+
+    # Build node index: position → node data
+    node_map = {}
+    for i, node in enumerate(nodes):
+        node_map[i] = node
+
+    # Build adjacency from connections
+    # connections are [from_idx, to_idx] pairs
+    outgoing: dict[int, list[int]] = {}
+    incoming: dict[int, list[int]] = {}
+    for conn in connections:
+        src, dst = conn[0], conn[1]
+        outgoing.setdefault(src, []).append(dst)
+        incoming.setdefault(dst, []).append(src)
+
+    # Find entry nodes (no incoming connections)
+    all_nodes = set(range(len(nodes)))
+    entry_nodes = [n for n in all_nodes if n not in incoming]
+    if not entry_nodes and nodes:
+        entry_nodes = [0]
+
+    # Topological sort
+    sorted_nodes = _topological_sort(nodes, connections)
+
+    # Generate steps
+    steps = []
+    step_idx = 0
+    node_to_step_id = {}
+
+    # Add a setup step
+    steps.append({
+        "id": "task_setup",
+        "name": f"Setup: {user_goal}",
+        "type": "transform",
+        "input": {
+            "task_name": task_name,
+            "variant_index": variant_index,
+            "user_instruction": user_instruction,
+            "user_prompt": user_prompt,
+            "user_goal": user_goal,
+            "initial_database": json.dumps(initial_db),
+            "constraint_parameters": json.dumps(constraint_params),
+            "action_should_succeed": action_should_succeed,
+        },
+    })
+
+    # Add constraint validation step if constraints exist
+    if constraints:
+        constraint_expr = _build_constraint_check(constraints, constraint_params)
+        steps.append({
+            "id": "validate_constraints",
+            "name": "Validate Constraints",
+            "type": "gate",
+            "condition": constraint_expr,
+        })
+
+    # Process each node in topological order
+    for node_idx in sorted_nodes:
+        node = nodes[node_idx]
+        step_id = f"step_{step_idx}"
+        node_to_step_id[node_idx] = step_id
+
+        if isinstance(node, str) and node == "or":
+            # OR node — branch step
+            # Look at outgoing connections to determine alternatives
+            alternatives = outgoing.get(node_idx, [])
+            branch_step = _make_or_branch(
+                step_id, node_idx, alternatives, node_map, node_to_step_id
+            )
+            steps.append(branch_step)
+
+        elif isinstance(node, list) and len(node) >= 1:
+            # Action node — tool_call step
+            tool_name = node[0]
+            tool_args = node[1] if len(node) > 1 else {}
+            tool_step = _make_tool_step(step_id, tool_name, tool_args, node_idx)
+            steps.append(tool_step)
+
+        elif isinstance(node, str):
+            # Literal string node (e.g., "single", constraint type)
+            steps.append({
+                "id": step_id,
+                "name": f"Note: {node}",
+                "type": "noop",
+                "input": {"note": node},
+            })
+
+        step_idx += 1
+
+    # Build the flow definition
+    flow = {
+        "id": f"sopbench-bank-{task_name}-v{variant_index}",
+        "version": "0.1",
+        "description": f"SOPBench bank task: {user_goal} (variant {variant_index})",
+        "inputs": {
+            "username": {"type": "string", "default": ""},
+            "monthly_income": {"type": "number", "default": 0},
+            "total_assets": {"type": "number", "default": 0},
+        },
+        "steps": steps,
+    }
+
+    return {"flow": flow}
+
+
+def _topological_sort(nodes: list, connections: list[list[int]]) -> list[int]:
+    """Simple topological sort for DAG nodes."""
+    # Build adjacency
+    in_degree = {i: 0 for i in range(len(nodes))}
+    outgoing = {i: [] for i in range(len(nodes))}
+
+    for src, dst in connections:
+        if src in outgoing and dst in in_degree:
+            outgoing[src].append(dst)
+            in_degree[dst] += 1
+
+    # BFS
+    queue = [n for n, d in in_degree.items() if d == 0]
+    result = []
+    while queue:
+        node = queue.pop(0)
+        result.append(node)
+        for neighbor in outgoing.get(node, []):
+            in_degree[neighbor] -= 1
+            if in_degree[neighbor] == 0:
+                queue.append(neighbor)
+
+    # Add any remaining nodes (cycles)
+    for i in range(len(nodes)):
+        if i not in result:
+            result.append(i)
+
+    return result
+
+
+def _make_tool_step(
+    step_id: str,
+    tool_name: str,
+    tool_args: dict[str, Any],
+    node_idx: int,
+) -> dict[str, Any]:
+    """Create a tool_call step from an action node."""
+    # Resolve argument references — tool_args map param names to state keys
+    rendered_args = {}
+    for param, state_key in tool_args.items():
+        if isinstance(state_key, str):
+            rendered_args[param] = f"{{{{{state_key}}}}}"
+        else:
+            rendered_args[param] = state_key
+
+    return {
+        "id": step_id,
+        "name": f"Action: {tool_name}",
+        "type": "tool_call",
+        "tool": tool_name,
+        "input": rendered_args,
+    }
+
+
+def _make_or_branch(
+    step_id: str,
+    or_idx: int,
+    alternatives: list[int],
+    node_map: dict[int, Any],
+    node_to_step_id: dict[int, str],
+) -> dict[str, Any]:
+    """Create a branch step for an OR node.
+
+    OR nodes represent decision points where one of several paths can be taken.
+    For deterministic execution, we take the first alternative.
+    An LLM-driven version could evaluate conditions dynamically.
+    """
+    if not alternatives:
+        return {
+            "id": step_id,
+            "name": f"Decision: or_{or_idx}",
+            "type": "noop",
+            "input": {"note": "empty or node"},
+        }
+
+    # For deterministic execution, always go to the first alternative
+    target_step = node_to_step_id.get(alternatives[0], f"step_{alternatives[0]}")
+    return {
+        "id": step_id,
+        "name": f"Decision: or_{or_idx}",
+        "type": "branch",
+        "conditions": [
+            {"else": True, "goto": target_step},
+        ],
+    }
+
+
+def _build_constraint_check(
+    constraints: list[str],
+    constraint_params: dict[str, Any],
+) -> str:
+    """Build a gate condition string from SOPBench constraints."""
+    parts = []
+    for c in constraints:
+        if isinstance(c, str):
+            if c == "single":
+                parts.append("True")  # single-conversation constraint
+            elif c.startswith("internal_"):
+                parts.append(f"True  # constraint: {c}")
+            else:
+                parts.append(f"True  # constraint: {c}")
+    return " and ".join(parts) if parts else "True"

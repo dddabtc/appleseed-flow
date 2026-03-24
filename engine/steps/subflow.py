@@ -34,8 +34,20 @@ def execute_subflow(
     elif "flow_path" in step:
         path = Path(base_dir or ".") / step["flow_path"]
         flow_ref = {"flow_path": str(path)}
-    elif "flow_id" in step and loader is not None:
-        flow_ref = loader(step["flow_id"])
+    elif "flow_id" in step:
+        if loader is not None:
+            flow_ref = loader(step["flow_id"])
+        else:
+            # Default: resolve flow_id as a relative path (common convention)
+            path = Path(base_dir or ".") / step["flow_id"]
+            if path.exists():
+                flow_ref = {"flow_path": str(path)}
+            else:
+                raise FlowError(
+                    error_type=ErrorType.FATAL,
+                    message=f"Subflow step '{step.get('id')}' could not resolve flow_id '{step['flow_id']}' — file not found: {path}",
+                    step_id=step.get("id"),
+                )
     else:
         raise FlowError(
             error_type=ErrorType.FATAL,

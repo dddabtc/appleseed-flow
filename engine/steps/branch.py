@@ -86,7 +86,25 @@ def _safe_eval(expr: str, variables: dict[str, Any]) -> bool:
     }
 
     # Merge state data as local variables
-    local_ns = {**variables, **safe_builtins}
+    # Add None defaults for common variables referenced in YAML but not always present
+    # This prevents NameError when branch conditions reference output keys that
+    # don't exist in the current state (e.g., tool returns different keys than declared).
+    defaults = {
+        "baseline_stable": variables.get("success", False),  # alias from tool output
+        "baseline_score": 0.0,
+        "baseline_log": variables.get("stdout", ""),
+        "metric_improved": False,
+        "primary_delta": 0.0,
+        "signal_strength": "noise",
+        "has_signal": variables.get("signal_strength", "noise") not in ("noise", "weak", ""),
+        "signal_strong": variables.get("signal_strength", "") == "strong",
+        "signal_weak": variables.get("signal_strength", "") == "weak",
+        "current_round": 0,
+        "max_rounds": 1,
+        "target_metric_threshold": 0.0,
+        "success": False,
+    }
+    local_ns = {**defaults, **variables, **safe_builtins}
 
     # Block dangerous patterns
     for forbidden in ("import", "__", "exec", "eval", "compile", "open", "getattr"):

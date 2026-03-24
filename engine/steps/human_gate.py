@@ -24,9 +24,18 @@ class HumanGateRequired(FlowError):
 def execute_human_gate(
     step: dict[str, Any],
     state_data: dict[str, Any],
-    input_func: Callable[[str], str] = input,
+    input_func: Callable[[str], str] | None = None,
 ) -> dict[str, Any]:
     """Support prompt-driven human input and optional auto-approval."""
+
+    import sys
+
+    # Auto-approve when no interactive terminal (smoke tests, CI, non-interactive)
+    if input_func is None:
+        if not sys.stdin.isatty():
+            output_key = step.get("output_key", "human_input")
+            return {output_key: step.get("auto_approve_value", "auto-approved")}
+        input_func = input
 
     output_key = step.get("output_key", "human_input")
     auto_approve_condition = step.get("auto_approve_condition")

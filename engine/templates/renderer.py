@@ -12,6 +12,8 @@ from jinja2 import BaseLoader, Environment, StrictUndefined, TemplateSyntaxError
 
 
 # Sandboxed Jinja2 environment — no file system access
+# Use StrictUndefined so missing variables raise errors rather than silently
+# rendering as empty strings.
 _env = Environment(
     loader=BaseLoader(),
     undefined=StrictUndefined,

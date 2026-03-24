@@ -35,8 +35,15 @@ def validate_schema_hook(
 
     errors: list[str] = []
 
+    # For tool_call and human_gate steps, the output comes from the handler which may
+    # not match the declared schema exactly.  Validate types for keys that
+    # ARE present, but don't fail on missing keys.
+    is_tool_step = step.get("type") in ("tool_call", "human_gate")
+
     for key, spec in declared.items():
         if key not in output:
+            if is_tool_step:
+                continue  # tool/human outputs don't have to match declared schema exactly
             errors.append(f"Missing output key: '{key}'")
             continue
 

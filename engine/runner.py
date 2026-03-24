@@ -10,6 +10,7 @@ import asyncio
 import logging
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 
 from engine.budget import resolve_step_budget
@@ -55,18 +56,9 @@ class FlowRunner:
         flow_data: dict[str, Any] | None = None,
         inputs: dict[str, Any] | None = None,
         execution_id: str | None = None,
+        _no_budget: bool = False,
     ) -> ExecutionState:
-        """Run a flow from start or resume from checkpoint.
-
-        Args:
-            flow_path: Path to YAML flow file (mutually exclusive with flow_data).
-            flow_data: Pre-parsed flow dict (mutually exclusive with flow_path).
-            inputs: Input values for the flow.
-            execution_id: If provided, attempt to resume this execution.
-
-        Returns:
-            Final ExecutionState.
-        """
+        """Run a flow from start or resume from checkpoint."""
         # Load flow
         if flow_path:
             data = load_flow_file(flow_path)
@@ -77,6 +69,13 @@ class FlowRunner:
 
         flow = data["flow"]
         inputs = inputs or {}
+
+        # Store flow file's directory for subflow resolution
+        if flow_path:
+            self._flow_base_dir = str(Path(flow_path).parent)
+
+        self._no_budget = _no_budget
+
         persistence = PersistenceManager(
             flow.get("config", {}).get("persistence"),
             flow_id=flow["id"],
@@ -187,13 +186,17 @@ class FlowRunner:
         """Main execution loop."""
         steps = flow["steps"]
         step_index = {s["id"]: i for i, s in enumerate(steps)}
+        # Store for nested step lookup (loop body references)
+        self._step_index_map = {s["id"]: s for s in steps}
         budget = flow.get("config", {}).get("budget", {})
         max_cost = budget.get("max_cost_usd")
         warn_pct = budget.get("warn_at_pct", 80)
 
         # ── Step budget resolution ───────────────────────────────────
         step_budget_config = flow.get("config", {}).get("step_budget")
-        step_budget = resolve_step_budget(step_budget_config) if step_budget_config else None
+        step_budget = None
+        if not self._no_budget and step_budget_config:
+            step_budget = resolve_step_budget(step_budget_config)
         step_count = 0
 
         if step_budget and step_budget.optimal_steps > 0:
@@ -212,7 +215,7 @@ class FlowRunner:
                 state.updated_at = time.time()
 
                 # Budget check
-                if max_cost and state.cost_usd >= max_cost:
+                if not self._no_budget and max_cost and state.cost_usd >= max_cost:
                     raise BudgetExceededError(
                         spent=state.cost_usd,
                         limit=max_cost,
@@ -307,7 +310,6 @@ class FlowRunner:
 
                 # Advance
                 if step["type"] == "branch":
-                    # output is the goto step id
                     target_id = output
                     if target_id not in step_index:
                         raise FlowError(
@@ -316,8 +318,13 @@ class FlowRunner:
                             step_id=step["id"],
                         )
                     state.current_step_index = step_index[target_id]
+                elif step["type"] == "loop" and isinstance(output, dict) and "_loop_break" in output:
+                    break_target = output["_loop_break"]
+                    if break_target in step_index:
+                        state.current_step_index = step_index[break_target]
+                    else:
+                        state.current_step_index += 1
                 elif step.get("terminal"):
-                    # Terminal step — execution complete
                     state.current_step_index = len(steps)
                 else:
                     state.current_step_index += 1
@@ -379,20 +386,26 @@ class FlowRunner:
     def _execute_step(
         self, step: dict[str, Any], state: ExecutionState
     ) -> Any:
-        """Dispatch a single step to the appropriate handler.
-
-        Returns:
-            dict for tool_call/llm steps (output data)
-            str for branch steps (goto step id)
-        """
+        """Dispatch a single step to the appropriate handler."""
         step_type = step["type"]
 
-        # Render input templates
-        rendered_input = render_step_input(
-            step.get("input", {}), state.data
-        )
-        # Update step's input with rendered values for execution
-        step_with_rendered = {**step, "input": rendered_input}
+        # Render input templates — except for loop/parallel which manage
+        # their own rendering with loop-local variables
+        if step_type in ("loop", "parallel") or step.get("_skip_render"):
+            # For loop, still render top-level template keys like 'items'
+            if step_type == "loop":
+                rendered_step = dict(step)
+                for key in ("items", "items_var", "max_iterations", "exit_condition"):
+                    if key in rendered_step and isinstance(rendered_step[key], str) and "{{" in rendered_step[key]:
+                        rendered_step[key] = render_template(rendered_step[key], state.data)
+                step_with_rendered = rendered_step
+            else:
+                step_with_rendered = step
+        else:
+            rendered_input = render_step_input(
+                step.get("input", {}), state.data
+            )
+            step_with_rendered = {**step, "input": rendered_input}
 
         if step_type == "tool_call":
             return execute_tool_call(step_with_rendered, state.data)
@@ -448,7 +461,7 @@ class FlowRunner:
                 state.data,
                 self._run_subflow,
                 loader=self.subflow_loader,
-                base_dir=".",
+                base_dir=getattr(self, "_flow_base_dir", "."),
             )
 
         else:
@@ -489,14 +502,31 @@ class FlowRunner:
         step: dict[str, Any],
         state_data: dict[str, Any],
     ) -> dict[str, Any]:
+        # If this is a body step reference (has _ref), look up the actual
+        # step definition from the flow's step list
+        ref_id = step.get("_ref")
+        if ref_id and hasattr(self, "_step_index_map"):
+            actual_step = self._step_index_map.get(ref_id)
+            if actual_step:
+                step = {**actual_step}
+
+        # Build nested state that merges loop-local variables with global state
+        merged_data = dict(getattr(self, "_global_state_data", {}) or {})
+        merged_data.update(state_data)
+
         nested_state = ExecutionState(
             execution_id="nested",
             flow_id="nested",
             flow_version="0",
             status="running",
             current_step_id=step.get("id", "nested"),
-            data=dict(state_data),
+            data=merged_data,
         )
+
+        # Render input with merged state (includes loop_index etc.)
+        rendered_input = render_step_input(step.get("input", {}), merged_data)
+        step = {**step, "input": rendered_input, "_skip_render": True}
+
         result = self._execute_step(step, nested_state)
         return result if isinstance(result, dict) else {"result": result}
 
@@ -505,13 +535,23 @@ class FlowRunner:
         flow_ref: dict[str, Any],
         state_data: dict[str, Any],
     ) -> dict[str, Any]:
-        if "flow_path" in flow_ref:
-            result = self.run(flow_path=flow_ref["flow_path"], inputs=dict(state_data))
-        else:
-            flow_data = flow_ref.get("flow", flow_ref)
-            if "flow" not in flow_data:
-                flow_data = {"flow": flow_data}
-            result = self.run(flow_data=flow_data, inputs=dict(state_data))
+        # Save runner state that may be overwritten by re-entrant run()
+        saved_step_index_map = getattr(self, "_step_index_map", None)
+        saved_flow_base_dir = getattr(self, "_flow_base_dir", None)
+        try:
+            if "flow_path" in flow_ref:
+                result = self.run(flow_path=flow_ref["flow_path"], inputs=dict(state_data))
+            else:
+                flow_data = flow_ref.get("flow", flow_ref)
+                if "flow" not in flow_data:
+                    flow_data = {"flow": flow_data}
+                result = self.run(flow_data=flow_data, inputs=dict(state_data))
+        finally:
+            # Restore parent flow's state
+            if saved_step_index_map is not None:
+                self._step_index_map = saved_step_index_map
+            if saved_flow_base_dir is not None:
+                self._flow_base_dir = saved_flow_base_dir
 
         if result.status != "completed":
             raise FlowError(
