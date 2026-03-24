@@ -20,6 +20,7 @@ def create_litellm_adapter(
     api_key: str | None = None,
     temperature: float = 0.0,
     max_tokens: int = 4096,
+    think: bool | None = None,
     **kwargs: Any,
 ) -> Any:
     """Create an LLM adapter function using litellm.
@@ -31,6 +32,8 @@ def create_litellm_adapter(
         api_key: Optional API key.
         temperature: Sampling temperature.
         max_tokens: Maximum tokens to generate.
+        think: If False, disable thinking/reasoning (for Ollama thinking models).
+               If True, enable thinking. If None, use model default.
         **kwargs: Additional litellm.completion() parameters.
 
     Returns:
@@ -53,6 +56,8 @@ def create_litellm_adapter(
             call_kwargs["api_base"] = api_base
         if api_key:
             call_kwargs["api_key"] = api_key
+        if think is not None:
+            call_kwargs["think"] = think
 
         try:
             response = litellm.completion(**call_kwargs)
@@ -76,6 +81,7 @@ def wire_litellm(
     api_key: str | None = None,
     temperature: float = 0.0,
     max_tokens: int = 4096,
+    think: bool | None = None,
     **kwargs: Any,
 ) -> None:
     """Wire litellm as the global LLM adapter.
@@ -90,6 +96,7 @@ def wire_litellm(
         api_key=api_key,
         temperature=temperature,
         max_tokens=max_tokens,
+        think=think,
         **kwargs,
     )
     set_llm_adapter(adapter)

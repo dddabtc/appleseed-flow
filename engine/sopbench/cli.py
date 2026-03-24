@@ -33,11 +33,19 @@ def main() -> None:
     p_run.add_argument("--tasks", required=True, help="Path to bank_tasks.json")
     p_run.add_argument("--task-name", required=True, help="Task name to run")
     p_run.add_argument("--variant", type=int, default=0, help="Variant index")
+    p_run.add_argument("--mock-llm", action="store_true", help="Use mock LLM adapter")
+    p_run.add_argument("--llm-url", default=None, help="LLM API base URL (e.g. http://192.168.1.136:11434)")
+    p_run.add_argument("--llm-model", default=None, help="LLM model name (e.g. ollama/qwen3.5:9b)")
+    p_run.add_argument("--think", action=argparse.BooleanOptionalAction, default=False, help="Enable thinking mode")
 
     # run-all subcommand
     p_run_all = sub.add_parser("run-all", help="Run all tasks and report results")
     p_run_all.add_argument("--tasks", required=True, help="Path to bank_tasks.json")
     p_run_all.add_argument("--json", action="store_true", help="Output results as JSON")
+    p_run_all.add_argument("--mock-llm", action="store_true", help="Use mock LLM adapter")
+    p_run_all.add_argument("--llm-url", default=None, help="LLM API base URL")
+    p_run_all.add_argument("--llm-model", default=None, help="LLM model name")
+    p_run_all.add_argument("--think", action=argparse.BooleanOptionalAction, default=False, help="Enable thinking mode")
 
     args = parser.parse_args()
 
@@ -74,6 +82,17 @@ def _compile(args) -> None:
     print(f"\nCompiled {sum(len(v) for v in targets.values())} flows to {output_dir}")
 
 
+def _wire_llm(args) -> None:
+    """Wire LLM adapter based on CLI args."""
+    if getattr(args, "mock_llm", False):
+        from engine.llm_mock import wire_mock_llm
+        wire_mock_llm()
+    else:
+        from engine.llm_litellm import wire_litellm
+        think = getattr(args, "think", False)
+        wire_litellm(model=args.llm_model, api_base=args.llm_url, think=think)
+
+
 def _run_single(args) -> None:
     from engine.sopbench import load_bank_tasks, compile_task_to_flow, register_bank_tools
     from engine.runner import FlowRunner
@@ -92,6 +111,7 @@ def _run_single(args) -> None:
     flow_data = compile_task_to_flow(variant, args.task_name, args.variant)
 
     register_bank_tools()
+    _wire_llm(args)
     runner = FlowRunner(db_path=":memory:")
     state = runner.run(flow_data=flow_data, inputs={})
 
@@ -109,6 +129,7 @@ def _run_all(args) -> None:
     tasks = load_bank_tasks(args.tasks)
     flat = flatten_tasks(tasks)
     register_bank_tools()
+    _wire_llm(args)
 
     results = {"total": len(flat), "completed": 0, "failed": 0, "errors": [], "time_ms": 0}
     t0 = time.time()

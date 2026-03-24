@@ -70,6 +70,12 @@ def main() -> None:
                         help="Output final state as JSON")
     parser.add_argument("--mock-llm", action="store_true",
                         help="Use mock LLM adapter (returns canned JSON for testing)")
+    parser.add_argument("--llm-url", default=None,
+                        help="LLM API base URL (e.g. http://192.168.1.136:11434 for Ollama)")
+    parser.add_argument("--llm-model", default=None,
+                        help="LLM model name (e.g. ollama/qwen3.5:9b). Overrides --model.")
+    parser.add_argument("--think", action=argparse.BooleanOptionalAction, default=False,
+                        help="Enable thinking/reasoning mode for Ollama models (default: off)")
     parser.add_argument("--no-budget", action="store_true",
                         help="Disable step/cost budget checks (for testing)")
 
@@ -117,7 +123,8 @@ def main() -> None:
         wire_mock_llm()
     else:
         from engine.llm_litellm import wire_litellm
-        wire_litellm(model=args.model)
+        model = args.llm_model or args.model
+        wire_litellm(model=model, api_base=args.llm_url, think=args.think)
 
     # Run
     from engine.runner import FlowRunner
