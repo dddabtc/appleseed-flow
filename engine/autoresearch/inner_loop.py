@@ -89,7 +89,7 @@ class InnerLoop:
         result = RoundResult(round_num=round_num)
 
         # Phase 1: Smoke (5 tasks)
-        smoke_score, smoke_details = evaluate_fn(count=5, mode="smoke")
+        smoke_score, smoke_details = evaluate_fn(count=5, mode="smoke", hypothesis=hypothesis)
         result.smoke_score = smoke_score
         result.details["smoke"] = smoke_details
 
@@ -104,13 +104,13 @@ class InnerLoop:
             return result
 
         # Phase 2: POC (20 tasks)
-        poc_score, poc_details = evaluate_fn(count=20, mode="poc")
+        poc_score, poc_details = evaluate_fn(count=20, mode="poc", hypothesis=hypothesis)
         result.poc_score = poc_score
         result.details["poc"] = poc_details
 
         # Check poc → full gate
         poc_delta = poc_score - self.state.baseline_score
-        if poc_delta < -0.05:  # > 5pp regression
+        if poc_delta < -self.target_threshold:  # regression > threshold
             result.gate_decision = GateDecision(
                 verdict="REJECT",
                 confidence="high",
@@ -121,7 +121,7 @@ class InnerLoop:
             return result
 
         # Phase 3: Full (all tasks)
-        full_score, full_details = evaluate_fn(count=None, mode="full")
+        full_score, full_details = evaluate_fn(count=None, mode="full", hypothesis=hypothesis)
         result.full_score = full_score
         result.details["full"] = full_details
 

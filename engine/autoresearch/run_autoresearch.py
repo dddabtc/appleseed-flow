@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Autoresearch entry point for SOPBench evaluation.
+
+Wires InnerLoop with evaluate_fn, selects hypotheses, runs rounds,
+and writes ledger + summary. Supports resume from existing ledger.
+
+Baseline score comes from prior direct SOPBench runs (react/fc modes).
+Each round tests a hypothesis modification to the engine.
+
+Usage:
+    # Full run with baseline from prior fc run
+    python -m engine.autoresearch.run_autoresearch --baseline 0.42
+
+    # Override model / rounds / threshold
+    python -m engine.autoresearch.run_autoresearch \
+        --baseline 0.42 \
+        --model qwen3.5:9b \
+        --api-base http://192.168.1.136:11434 \
+        --max-rounds 10 \
+        --threshold 0.05
+
+    # Via wrapper script
+    ./run_autoresearch.sh --baseline 0.42 [--max-rounds 5]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+from pathlib import Path
+
+from engine.autoresearch.evaluate_fn import make_evaluate_fn
+from engine.autoresearch.hypothesis_selector import select_hypothesis
+from engine.autoresearch.inner_loop import InnerLoop
+
+logger = logging.getLogger("atlas_flow.autoresearch.runner")
+
+
+# ── Ledger helpers ────────────────────────────────────────────────────
+
+
+def _load_ledger(path: Path) -> list[dict]:
+    """Load existing ledger entries from JSONL."""
+    entries: list[dict] = []
+    if not path.exists():
+        return entries
+    with path.open() as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                try:
+                    entries.append(json.loads(line))
+                except json.JSONDecodeError:
+                    logger.warning("Skipping malformed ledger line: %s", line[:80])
+    return entries
+
+
+def _resume_state(ledger_entries: list[dict], loop: InnerLoop) -> int:
+    """Replay ledger entries into InnerLoop state for resume.
+
+    Returns the next round number to run.
+    """
+    if not ledger_entries:
+        return 0
+
+    for entry in ledger_entries:
+        from engine.autoresearch.inner_loop import RoundResult
+        from engine.autoresearch.acceptance_gates import GateDecision
+
+        rr = RoundResult(
+            round_num=entry["round"],
+            smoke_score=entry.get("smoke_score"),
+            poc_score=entry.get("poc_score"),
+            full_score=entry.get("full_score"),
+            elapsed_seconds=entry.get("elapsed_seconds", 0.0),
+            failure_distribution=entry.get("failure_distribution", {}),
+        )
+        if entry.get("verdict") and entry["verdict"] != "N/A":
+            rr.gate_decision = GateDecision(
+                verdict=entry["verdict"],
+                confidence=entry.get("confidence", "medium"),
+                reason=entry.get("reason", ""),
+                details={},
+            )
+
+        loop.state.rounds.append(rr)
+
+        # Update counters
+        v = entry.get("verdict", "")
+        if v == "ACCEPT":
+            loop.state.accept_count += 1
+            loop.state.current_score = entry.get("full_score", loop.state.current_score)
+        elif v == "REJECT":
+            loop.state.reject_count += 1
+        elif v == "EXPLORE":
+            loop.state.explore_count += 1
+
+    last_round = max(e["round"] for e in ledger_entries)
+    next_round = last_round + 1
+
+    return next_round
+
+
+# ── Main ──────────────────────────────────────────────────────────────
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run SOPBench autoresearch evaluation")
+    parser.add_argument("--baseline", type=float, required=True,
+                        help="Baseline pass rate from prior SOPBench run "
+                             "(react=0.6716, fc=0.5970)")
+    parser.add_argument("--mode", default="fc", choices=["react", "fc"],
+                        help="Evaluation mode: react or fc (default: fc)")
+    parser.add_argument("--model", default="qwen3.5:9b", help="Ollama model name")
+    parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="Ollama API base URL")
+    parser.add_argument("--tasks-path", default="data/bank_tasks.json", help="Bank tasks JSON path")
+    parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
+    parser.add_argument("--threshold", type=float, default=0.05, help="Target improvement threshold")
+    parser.add_argument("--max-steps", type=int, default=10, help="Max agent loop steps")
+    parser.add_argument("--project-dir", default=".", help="Project directory (for ledger)")
+    parser.add_argument("--ledger", default=None, help="Ledger path (default: project_dir/ledger.jsonl)")
+    parser.add_argument("--think", action="store_true", help="Enable Ollama think mode")
+    parser.add_argument("--fresh", action="store_true", help="Ignore existing ledger, start fresh")
+    args = parser.parse_args()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+
+    project_dir = Path(args.project_dir).resolve()
+    ledger_path = Path(args.ledger) if args.ledger else project_dir / "ledger.jsonl"
+
+    # ── Load existing ledger ──────────────────────────────────────────
+    ledger_entries = _load_ledger(ledger_path) if not args.fresh else []
+    if ledger_entries and not args.fresh:
+        print(f"📄 Found existing ledger with {len(ledger_entries)} round(s)")
+    elif args.fresh and ledger_path.exists():
+        print("🔄 --fresh: ignoring existing ledger")
+
+    # ── Create InnerLoop ──────────────────────────────────────────────
+    # baseline_score from prior direct SOPBench run (react/fc)
+    loop = InnerLoop(
+        baseline_score=args.baseline,
+        target_threshold=args.threshold,
+        max_rounds=args.max_rounds,
+        project_dir=str(project_dir),
+        ledger_path=str(ledger_path),
+    )
+
+    # ── Resume from ledger ────────────────────────────────────────────
+    start_round = _resume_state(ledger_entries, loop)
+    if start_round > 0:
+        print(f"⏩ Resuming from round {start_round}")
+    # Restore baseline from CLI arg (don't let resume override it)
+    loop.state.baseline_score = args.baseline
+
+    # ── Create evaluate_fn ────────────────────────────────────────────
+    eval_fn = make_evaluate_fn(
+        llm_url=args.api_base,
+        llm_model=f"ollama/{args.model}",
+        tasks_path=str(project_dir / args.tasks_path),
+        project_dir=str(project_dir),
+        think=args.think,
+        compile_mode="agent_loop",
+        agent_max_steps=args.max_steps,
+    )
+
+    # ── Autoresearch loop ─────────────────────────────────────────────
+    print(f"\n🔬 Autoresearch: mode={args.mode} model={args.model} baseline={args.baseline:.4f} "
+          f"max_rounds={args.max_rounds} threshold={args.threshold} max_steps={args.max_steps}")
+    print(f"   Ledger: {ledger_path}\n")
+
+    for round_num in range(start_round, args.max_rounds):
+        # Select hypothesis
+        hypothesis = select_hypothesis(round_num, loop.state)
+        print(f"═══ Round {round_num}: {hypothesis['name']} ═══")
+        print(f"    {hypothesis['description']}")
+        print(f"    Baseline: {loop.state.baseline_score:.4f}")
+
+        # Run round (smoke → poc → full)
+        result = loop.run_round(
+            round_num=round_num,
+            evaluate_fn=eval_fn,
+            hypothesis=hypothesis,
+        )
+
+        # Print results
+        verdict = result.gate_decision.verdict if result.gate_decision else "?"
+        emoji = {"ACCEPT": "✅", "REJECT": "❌", "EXPLORE": "🔍"}.get(verdict, "❓")
+        print(f"    Smoke: {result.smoke_score}  POC: {result.poc_score}  "
+              f"Full: {result.full_score}")
+        print(f"    {emoji} {verdict}: {result.gate_decision.reason if result.gate_decision else 'N/A'}")
+        print(f"    Elapsed: {result.elapsed_seconds:.1f}s")
+
+        if result.failure_distribution:
+            non_zero = {k: v for k, v in result.failure_distribution.items() if v > 0}
+            if non_zero:
+                print(f"    Failures: {non_zero}")
+                top_failure = max(result.failure_distribution, key=result.failure_distribution.get)
+                print(f"    📊 Top failure: {top_failure} ({result.failure_distribution[top_failure]})")
+
+        print()
+
+        # Check stop condition
+        should_stop, reason = loop.should_stop()
+        if should_stop:
+            print(f"🛑 Stopping: {reason}")
+            break
+
+    # ── Summary ───────────────────────────────────────────────────────
+    summary = loop.summary()
+    print("=" * 60)
+    print("📊 Autoresearch Summary")
+    print(f"   Baseline:  {summary['baseline_score']:.4f}")
+    print(f"   Current:   {summary['current_score']:.4f}")
+    print(f"   Delta:     {summary['improvement']:+.4f}")
+    print(f"   Rounds:    {summary['total_rounds']}")
+    print(f"   Accepts:   {summary['accepts']}  Rejects: {summary['rejects']}  "
+          f"Explores: {summary['explores']}")
+    print(f"   Elapsed:   {summary['elapsed_total']:.1f}s")
+    print("=" * 60)
+
+    # Write summary to file
+    summary_path = project_dir / "autoresearch_summary.json"
+    with summary_path.open("w") as f:
+        json.dump(summary, f, indent=2)
+    print(f"📄 Summary written to {summary_path}")
+
+    # ── Final Report ──────────────────────────────────────────────────
+    report_lines = [
+        "# Autoresearch Final Report\n",
+        f"**Model:** {args.model}  ",
+        f"**Baseline:** {summary['baseline_score']:.4f}  ",
+        f"**Current:** {summary['current_score']:.4f}  ",
+        f"**Delta:** {summary['improvement']:+.4f}  ",
+        f"**Rounds:** {summary['total_rounds']}  ",
+        f"**Elapsed:** {summary['elapsed_total']:.1f}s\n",
+        "## Round-by-Round Progression\n",
+        "| Round | Hypothesis | Smoke | POC | Full | Verdict |",
+        "|-------|-----------|-------|-----|------|---------|",
+    ]
+
+    best_score = summary['baseline_score']
+    best_hypothesis = "baseline"
+    for rr in loop.state.rounds:
+        v = rr.gate_decision.verdict if rr.gate_decision else "?"
+        hyp_name = ""
+        # Try to find hypothesis name from round details or use round number
+        if rr.full_score and rr.full_score > best_score:
+            best_score = rr.full_score
+            best_hypothesis = f"round_{rr.round_num}"
+        report_lines.append(
+            f"| {rr.round_num} | {hyp_name} | "
+            f"{rr.smoke_score or '-'} | {rr.poc_score or '-'} | "
+            f"{rr.full_score or '-'} | {v} |"
+        )
+
+    report_lines.extend([
+        f"\n## Best Result\n",
+        f"- **Score:** {best_score:.4f}",
+        f"- **Source:** {best_hypothesis}\n",
+        "## Recommendation\n",
+    ])
+    if summary['improvement'] > args.threshold:
+        report_lines.append("✅ **ACCEPT** — Significant improvement found. Recommend adopting the best hypothesis.")
+    elif summary['improvement'] > 0:
+        report_lines.append("🔍 **EXPLORE** — Marginal improvement. Consider more rounds or refined hypotheses.")
+    else:
+        report_lines.append("❌ **NO IMPROVEMENT** — No hypothesis beat the baseline. Review failure distributions.")
+
+    report_lines.append("")
+
+    report_path = project_dir / "autoresearch_report.md"
+    with report_path.open("w") as f:
+        f.write("\n".join(report_lines))
+    print(f"📄 Report written to {report_path}")
+
+
+if __name__ == "__main__":
+    main()

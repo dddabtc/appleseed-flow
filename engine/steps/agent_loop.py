@@ -100,6 +100,14 @@ def execute_agent_loop(
     system_msg = _build_system_message(user_instruction, tools_description, dag_procedure, user_known_values)
     conversation_history.append({"role": "system", "content": system_msg})
 
+    # Inject few-shot examples if provided
+    few_shot = initial_state.get("few_shot", []) if initial_state else []
+    for msg in few_shot:
+        conversation_history.append(msg)
+
+    # Read max_history_tools limit (0 or absent = no limit)
+    max_history_tools = int(initial_state.get("max_history_tools", 0)) if initial_state else 0
+
     for iteration in range(max_steps):
         steps_taken = iteration + 1
 
@@ -112,6 +120,7 @@ def execute_agent_loop(
             current_state_str,
             dag_procedure,
             user_known_values,
+            max_history_tools,
         )
 
         # Call LLM
@@ -325,12 +334,33 @@ def _build_prompt(
     current_state: str,
     dag_procedure: str = "",
     user_known_values: dict[str, Any] | None = None,
+    max_history_tools: int = 0,
 ) -> str:
     """Build the full prompt from conversation state."""
     parts = []
 
+    # If max_history_tools > 0, filter tool messages to keep only the last N
+    if max_history_tools > 0:
+        tool_indices = [
+            i for i, msg in enumerate(conversation_history)
+            if msg.get("role") == "tool"
+        ]
+        if len(tool_indices) > max_history_tools:
+            # Mark older tool messages (and their preceding assistant messages) for exclusion
+            exclude = set()
+            for idx in tool_indices[: len(tool_indices) - max_history_tools]:
+                exclude.add(idx)
+                # Also exclude the assistant message right before each tool result
+                if idx > 0 and conversation_history[idx - 1].get("role") == "assistant":
+                    exclude.add(idx - 1)
+            filtered = [m for i, m in enumerate(conversation_history) if i not in exclude]
+        else:
+            filtered = conversation_history
+    else:
+        filtered = conversation_history
+
     # Include system messages as context (they contain tool schemas and instructions)
-    for msg in conversation_history:
+    for msg in filtered:
         role = msg.get("role", "user")
         content = msg.get("content", "")
         name = msg.get("name", "")

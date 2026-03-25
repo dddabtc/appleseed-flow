@@ -232,6 +232,7 @@ class EvaluateFn:
         self.timeout_per_task = timeout_per_task
         self.compile_mode = compile_mode  # "deterministic" or "agent_loop"
         self.agent_max_steps = agent_max_steps
+        self._current_hypothesis: dict[str, Any] = {}
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
@@ -246,18 +247,21 @@ class EvaluateFn:
         self,
         count: int | None = None,
         mode: str = "full",
+        hypothesis: dict[str, Any] | None = None,
     ) -> tuple[float, dict[str, Any]]:
         """Run SOPBench evaluation on a task subset.
 
         Args:
             count: Number of tasks to run (None = all).
             mode: "smoke", "poc", or "full".
+            hypothesis: Hypothesis dict with engine modifications to apply.
 
         Returns:
             (pass_rate, details) tuple.
             pass_rate: 0.0 to 1.0
             details: Dict with task_results, error_breakdown, etc.
         """
+        self._current_hypothesis = hypothesis or {}
         subset = _select_subset(self._flat_tasks, count, mode)
         logger.info("evaluate_fn: mode=%s, count=%s, running %d tasks", mode, count, len(subset))
 
@@ -375,9 +379,11 @@ class EvaluateFn:
 
             # Compile task to flow based on mode
             if self.compile_mode == "agent_loop":
+                mods = self._current_hypothesis.get("modifications", {}) if self._current_hypothesis else {}
                 flow_data = compile_agent_loop(
                     task, task_name, variant,
                     max_steps=self.agent_max_steps,
+                    modifications=mods,
                 )
             else:
                 flow_data = compile_task_to_flow(task, task_name, variant)

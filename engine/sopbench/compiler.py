@@ -349,6 +349,7 @@ def compile_agent_loop(
     variant_index: int = 0,
     max_steps: int = 10,
     tool_schemas: list[dict[str, Any]] | None = None,
+    modifications: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compile a SOPBench task variant to an agent loop flow.
 
@@ -362,10 +363,17 @@ def compile_agent_loop(
         variant_index: Index of this variant.
         max_steps: Maximum agent loop iterations (default 10).
         tool_schemas: Optional override for tool schemas. If None, uses BANK_TOOLS.
+        modifications: Optional hypothesis modifications to apply to the agent loop.
+            Supported keys under "agent_loop":
+            - prompt_suffix: str — appended to user_instruction
+            - few_shot: list[dict] — few-shot examples added to initial_state
+            - max_steps: int — override max_steps
+            - max_history_tools: int — limit tool history in conversation
 
     Returns:
         A flow dict suitable for FlowRunner.
     """
+    modifications = modifications or {}
     user_instruction = task.get("user_instruction", "")
     user_prompt = task.get("user_prompt", "")
     user_goal = task.get("user_goal", task_name)
@@ -418,6 +426,23 @@ def compile_agent_loop(
     if not filtered_tools:
         filtered_tools = tools
 
+    # Apply hypothesis modifications
+    agent_mods = modifications.get("agent_loop", {})
+    effective_instruction = user_instruction or user_prompt or user_goal
+    if agent_mods.get("prompt_suffix"):
+        effective_instruction = f"{effective_instruction}\n\n{agent_mods['prompt_suffix']}"
+    effective_max_steps = agent_mods.get("max_steps", max_steps)
+
+    initial_state: dict[str, Any] = {
+        "initial_database": initial_db,
+        "constraint_parameters": constraint_params,
+        "user_known": user_known,
+    }
+    if agent_mods.get("few_shot"):
+        initial_state["few_shot"] = agent_mods["few_shot"]
+    if agent_mods.get("max_history_tools"):
+        initial_state["max_history_tools"] = agent_mods["max_history_tools"]
+
     # Step 3: Agent loop — LLM-driven tool selection
     # The agent_loop step type handles:
     # - Building the prompt from conversation state
@@ -429,15 +454,11 @@ def compile_agent_loop(
         "id": "agent_step",
         "name": f"Agent Loop: {user_goal}",
         "type": "agent_loop",
-        "user_instruction": user_instruction or user_prompt or user_goal,
+        "user_instruction": effective_instruction,
         "available_tools": filtered_tools,
-        "max_steps": max_steps,
+        "max_steps": effective_max_steps,
         "dag_steps": dag_steps,
-        "initial_state": {
-            "initial_database": initial_db,
-            "constraint_parameters": constraint_params,
-            "user_known": user_known,
-        },
+        "initial_state": initial_state,
         "output_key": "agent_result",
     })
 
