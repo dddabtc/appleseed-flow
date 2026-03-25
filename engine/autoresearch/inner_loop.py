@@ -126,8 +126,15 @@ class InnerLoop:
         result.details["full"] = full_details
 
         # Failure classification
-        if "task_results" in full_details:
-            batch_result = classify_batch(full_details["task_results"])
+        if "failure_classification" in full_details:
+            result.failure_distribution = full_details["failure_classification"].get("category_counts", {})
+        elif "task_results" in full_details:
+            # Fallback: extract classify-compatible tuples from task_results
+            classify_input = [
+                (tr.get("label", ""), tr.get("_task_data", {}), tr.get("_tool_calls", []))
+                for tr in full_details["task_results"]
+            ]
+            batch_result = classify_batch(classify_input)
             result.failure_distribution = batch_result.get("category_counts", {})
 
         # Acceptance gate

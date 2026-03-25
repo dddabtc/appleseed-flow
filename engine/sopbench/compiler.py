@@ -133,9 +133,21 @@ def compile_task_to_flow(
         step_idx += 1
 
     # Build default input values from user_known
-    input_defaults = {"username": "", "monthly_income": 0, "total_assets": 0}
+    input_defaults = {}
     for key, val in user_known.items():
         input_defaults[key] = val
+
+    # Collect ALL variables referenced in tool_call args across the DAG,
+    # and inject defaults for any not already in user_known.
+    # This prevents Jinja2 StrictUndefined errors when variants omit
+    # fields that tools still reference (e.g. admin_password, identification).
+    for node in nodes:
+        if isinstance(node, list) and len(node) > 1:
+            tool_args = node[1]
+            if isinstance(tool_args, dict):
+                for _param, state_key in tool_args.items():
+                    if isinstance(state_key, str) and state_key not in input_defaults:
+                        input_defaults[state_key] = ""
 
     # Build the flow definition
     flow = {
