@@ -647,6 +647,12 @@ def compile_agent_loop(
         "constraint_parameters": constraint_params,
         "user_known": user_known,
     }
+    # Store user_prompt (the actual user-facing message) so agent_loop can use it
+    # as the first user turn in SOPBench mode (matching SOPBench's run_simulation flow).
+    # user_instruction is the third-person goal description used in the system prompt;
+    # user_prompt is the first-person message the user sends to start the conversation.
+    if user_prompt:
+        initial_state["user_prompt"] = user_prompt
     if constraint_desc:
         initial_state["constraint_description"] = constraint_desc
     if agent_mods.get("few_shot"):

@@ -111,6 +111,17 @@ def execute_agent_loop(
         )
     conversation_history.append({"role": "system", "content": system_msg})
 
+    # In SOPBench mode, add the user's task request as the first user turn.
+    # SOPBench's run_simulation starts the conversation with:
+    #   messages = [{"role": "user", "content": task["user_prompt"]}]
+    # user_prompt is the first-person message; user_instruction is the third-person
+    # goal description used in the system prompt — we want the former here.
+    # Without this, the messages array is [system] only which most APIs reject.
+    if prebuilt_system_prompt:
+        first_user_msg = (initial_state or {}).get("user_prompt") or user_instruction
+        if first_user_msg:
+            conversation_history.append({"role": "user", "content": first_user_msg})
+
     # Inject few-shot examples if provided
     few_shot = initial_state.get("few_shot", []) if initial_state else []
     for msg in few_shot:
@@ -122,21 +133,27 @@ def execute_agent_loop(
     for iteration in range(max_steps):
         steps_taken = iteration + 1
 
-        # Build prompt from conversation history
-        prompt = _build_prompt(
-            user_instruction,
-            tools_description,
-            conversation_history,
-            tool_calls_made,
-            current_state_str,
-            dag_procedure,
-            user_known_values,
-            max_history_tools,
-        )
+        # Build prompt / messages for LLM call.
+        # SOPBench mode: pass conversation_history as messages array directly — no
+        # flattening, no appended noise (procedure refs, reminders, "which step" lines).
+        # Legacy mode: use _build_prompt() to flatten into a single string as before.
+        if prebuilt_system_prompt:
+            llm_input: "str | list[dict[str, Any]]" = conversation_history
+        else:
+            llm_input = _build_prompt(
+                user_instruction,
+                tools_description,
+                conversation_history,
+                tool_calls_made,
+                current_state_str,
+                dag_procedure,
+                user_known_values,
+                max_history_tools,
+            )
 
         # Call LLM
         try:
-            llm_response = llm_fn(prompt)
+            llm_response = llm_fn(llm_input)
         except Exception as exc:
             logger.error("LLM call failed at step %d: %s", steps_taken, exc)
             conversation_history.append({

@@ -55,10 +55,18 @@ def create_ollama_adapter(model: str, api_base: str, think: bool = False):
         stats["completion_tokens"] += usage["completion_tokens"]
         stats["total_tokens"] += usage["total_tokens"]
 
-    def _call_with_metadata(prompt: str) -> dict[str, Any]:
+    def _call_with_metadata(prompt_or_messages: "str | list[dict[str, Any]]") -> dict[str, Any]:
+        if isinstance(prompt_or_messages, list):
+            messages = prompt_or_messages
+            prompt_text = " ".join(
+                m.get("content") or "" for m in messages if isinstance(m.get("content"), str)
+            )
+        else:
+            messages = [{"role": "user", "content": prompt_or_messages}]
+            prompt_text = prompt_or_messages
         payload = {
             "model": model.replace("ollama/", ""),
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "stream": False,
         }
         if not think:
@@ -67,12 +75,12 @@ def create_ollama_adapter(model: str, api_base: str, think: bool = False):
         resp.raise_for_status()
         data = resp.json()
         content = data["choices"][0]["message"]["content"]
-        usage = _extract_usage(data, prompt, content)
+        usage = _extract_usage(data, prompt_text, content)
         _record_usage(usage)
         return {"content": content, "usage": usage, "raw_response": data}
 
-    def adapter(prompt: str) -> str:
-        return _call_with_metadata(prompt)["content"]
+    def adapter(prompt_or_messages: "str | list[dict[str, Any]]") -> str:
+        return _call_with_metadata(prompt_or_messages)["content"]
 
     def chat_with_tools(
         messages: list[dict[str, Any]],

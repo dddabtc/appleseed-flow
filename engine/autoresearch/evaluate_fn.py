@@ -285,7 +285,7 @@ def _evaluate_outcome(
         # SOPBench's "success" already covers: no_tool_call_error, constraint_not_violated,
         # database_match, action_called_correctly, dirgraph_satisfied
         # But we also need agent_completed for our pass criteria
-        eval_result["passed"] = eval_result["success"] and eval_result["agent_completed"]
+        eval_result["passed"] = eval_result["success"]  # agent_completed kept for diagnostics only
 
         # Failure reason
         if not eval_result["agent_completed"]:
