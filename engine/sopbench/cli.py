@@ -119,6 +119,11 @@ def _run_single(args) -> None:
     print(f"Status: {state.status}")
     if state.error:
         print(f"Error: {state.error}")
+    # Show key result fields
+    skip_keys = {'initial_database', 'constraint_parameters', 'user_instruction', 'user_prompt', 'task_name', 'variant_index', 'action_should_succeed'}
+    result = {k: v for k, v in state.data.items() if k not in skip_keys}
+    if result:
+        print(f"Result: {json.dumps(result, indent=2, default=str)}")
     runner.close()
 
 

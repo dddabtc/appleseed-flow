@@ -42,6 +42,7 @@ def compile_task_to_flow(
     user_goal = task.get("user_goal", task_name)
     initial_db = task.get("initial_database", {})
     action_should_succeed = task.get("action_should_succeed", True)
+    user_known = task.get("user_known", {})
 
     # Build node index: position → node data
     node_map = {}
@@ -131,16 +132,17 @@ def compile_task_to_flow(
 
         step_idx += 1
 
+    # Build default input values from user_known
+    input_defaults = {"username": "", "monthly_income": 0, "total_assets": 0}
+    for key, val in user_known.items():
+        input_defaults[key] = val
+
     # Build the flow definition
     flow = {
         "id": f"sopbench-bank-{task_name}-v{variant_index}",
         "version": "0.1",
         "description": f"SOPBench bank task: {user_goal} (variant {variant_index})",
-        "inputs": {
-            "username": {"type": "string", "default": ""},
-            "monthly_income": {"type": "number", "default": 0},
-            "total_assets": {"type": "number", "default": 0},
-        },
+        "inputs": {k: {"default": v} for k, v in input_defaults.items()},
         "steps": steps,
     }
 
