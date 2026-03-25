@@ -553,15 +553,15 @@ def compile_agent_loop(
     constraint_params = task.get("constraint_parameters", {})
     user_known = task.get("user_known", {})
 
-    # Use provided tool schemas, or import directly from SOPBench (preferred).
+    # Get all SOPBench tool schemas (correct param names, exact format).
     # get_sopbench_tool_schemas() returns [{"type": "function", "function": {...}}]
     # which is the exact format SOPBench ReAct mode uses for func_str.
     if tool_schemas is not None:
-        tools = tool_schemas
+        all_tools = tool_schemas
     else:
-        tools = get_sopbench_tool_schemas()
-        if not tools:
-            tools = BANK_TOOLS  # final fallback
+        all_tools = get_sopbench_tool_schemas()
+        if not all_tools:
+            all_tools = BANK_TOOLS  # final fallback
 
     # Apply hypothesis modifications
     agent_mods = modifications.get("agent_loop", {})
@@ -573,15 +573,45 @@ def compile_agent_loop(
     if not effective_max_steps or effective_max_steps < 1:
         effective_max_steps = max_steps
 
+    # Extract DAG steps for the agent loop prompt (also used for tool filtering)
+    dag = task.get("directed_action_graph", {})
+    dag_nodes = dag.get("nodes", [])
+    dag_connections = dag.get("connections", [])
+    dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
+
+    # Extract tool names referenced in this task's DAG.
+    # DAG nodes are: list nodes like ["tool_name", {...}] or string nodes like "or".
+    dag_tool_names: set[str] = set()
+    for node in dag_nodes:
+        if isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
+            dag_tool_names.add(node[0])
+
+    # Always include these regardless of DAG presence.
+    ALWAYS_INCLUDE = {"login_user", "logout_user", "exit_conversation"}
+    allowed_names = dag_tool_names | ALWAYS_INCLUDE
+
+    # Filter SOPBench schemas to only task-relevant tools.
+    # This fixes 33x prompt inflation (26 tools → ~4-6 tools per task).
+    def _tool_name(t: dict) -> str:
+        if "function" in t:
+            return t["function"]["name"]
+        return t.get("id", t.get("name", ""))
+
+    filtered_tools = [t for t in all_tools if _tool_name(t) in allowed_names]
+
+    # Fallback: if filtering produced nothing (e.g. schema format mismatch), use all tools.
+    if not filtered_tools:
+        filtered_tools = all_tools
+
     # Build constraint dependency description (matching SOPBench system prompt format)
     constraint_desc = _build_constraint_description(task, domain="bank")
 
-    # Build SOPBench-native system prompt.
+    # Build SOPBench-native system prompt with FILTERED tools.
     # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:
     # base instructions + ReAct format instructions with func_str/func_list injected.
     # constraint_desc is appended at the end (matches SOPBench's gather_dependency_instructions).
     sopbench_system_prompt = _build_sopbench_system_prompt(
-        task, tools, constraint_desc=constraint_desc
+        task, filtered_tools, constraint_desc=constraint_desc
     )
 
     # Build steps
@@ -611,16 +641,6 @@ def compile_agent_loop(
             "type": "gate",
             "condition": constraint_expr,
         })
-
-    # Extract DAG steps for the agent loop prompt
-    dag = task.get("directed_action_graph", {})
-    dag_nodes = dag.get("nodes", [])
-    dag_connections = dag.get("connections", [])
-    dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
-
-    # Use all tools (no DAG filtering) — SOPBench exposes all tools to the model.
-    # Filtering was causing the model to miss needed tools.
-    filtered_tools = tools
 
     initial_state: dict[str, Any] = {
         "initial_database": initial_db,
