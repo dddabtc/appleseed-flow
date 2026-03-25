@@ -1,3 +1,7 @@
+# REFERENCE DESIGN ONLY.
+# Runtime execution lives in engine/autoresearch/*.py, which mirrors the
+# telescope phases below directly in Python. This YAML remains as a design doc.
+#
 # Telescope subflow: Coarse → Fine-Tune → Scale
 # Methodology §2 — like using a telescope: coarse adjustment finds the star
 # field, fine adjustment resolves the target, then you observe.

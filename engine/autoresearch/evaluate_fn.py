@@ -20,8 +20,8 @@ Usage:
         tasks_path="data/bank_tasks.json",
     )
 
-    # InnerLoop calls: eval_fn(count=5, mode="smoke")
-    score, details = eval_fn(count=5, mode="smoke")
+    # InnerLoop calls: eval_fn(count=5, mode="coarse")
+    score, details = eval_fn(count=5, mode="coarse")
 """
 
 from __future__ import annotations
@@ -34,16 +34,27 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from engine.autoresearch.llm_utils import LLMPricing, snapshot_usage, usage_delta
 from engine.sopbench import load_bank_tasks, compile_task_to_flow, compile_agent_loop, register_bank_tools, flatten_tasks
 from engine.runner import FlowRunner
 
 logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
 
-# Subset sizes
+# Subset sizes — aligned with telescope phases
 SUBSET_SIZES = {
-    "smoke": 5,
-    "poc": 20,
-    "full": None,  # all tasks
+    "smoke": 5,   # legacy alias → same as coarse
+    "poc": 20,    # legacy alias → same as fine
+    "coarse": 5,  # Phase 1: quick sanity (5 tasks)
+    "fine": 20,   # Phase 2: broader sample (20 tasks)
+    "full": None, # Phase 3: all tasks
+}
+
+MODE_ALIASES = {
+    "smoke": "coarse",  # legacy → coarse
+    "poc": "fine",      # legacy → fine
+    "coarse": "coarse",
+    "fine": "fine",
+    "full": "full",
 }
 
 # Deterministic seed ordering for reproducible subsets
@@ -67,7 +78,7 @@ def _select_subset(
         return list(flat_tasks)
 
     # For smoke, try to get even coverage across task names
-    if mode == "smoke":
+    if mode in {"smoke", "coarse"}:
         # Group by task name
         by_name: dict[str, list[dict]] = {}
         for t in flat_tasks:
@@ -222,6 +233,7 @@ class EvaluateFn:
         timeout_per_task: float = 120.0,
         compile_mode: str = "deterministic",
         agent_max_steps: int = 10,
+        pricing: LLMPricing | None = None,
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
@@ -233,6 +245,7 @@ class EvaluateFn:
         self.compile_mode = compile_mode  # "deterministic" or "agent_loop"
         self.agent_max_steps = agent_max_steps
         self._current_hypothesis: dict[str, Any] = {}
+        self.pricing = pricing or LLMPricing()
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
@@ -253,7 +266,7 @@ class EvaluateFn:
 
         Args:
             count: Number of tasks to run (None = all).
-            mode: "smoke", "poc", or "full".
+            mode: "coarse", "fine", or "full".
             hypothesis: Hypothesis dict with engine modifications to apply.
 
         Returns:
@@ -261,12 +274,14 @@ class EvaluateFn:
             pass_rate: 0.0 to 1.0
             details: Dict with task_results, error_breakdown, etc.
         """
+        mode = MODE_ALIASES.get(mode, mode)
         self._current_hypothesis = hypothesis or {}
         subset = _select_subset(self._flat_tasks, count, mode)
         logger.info("evaluate_fn: mode=%s, count=%s, running %d tasks", mode, count, len(subset))
 
         # Wire LLM
-        self._wire_llm()
+        adapter = self._wire_llm()
+        eval_usage_before = snapshot_usage(adapter)
 
         # Register bank tools
         register_bank_tools()
@@ -282,7 +297,13 @@ class EvaluateFn:
 
             logger.info("  [%d/%d] Running %s", i + 1, len(subset), label)
 
+            task_usage_before = snapshot_usage(adapter)
             result = self._run_single_task(task, task_name, variant, label)
+            result["llm_usage"] = usage_delta(
+                task_usage_before,
+                snapshot_usage(adapter),
+                pricing=self.pricing,
+            ).to_dict()
             task_results.append(result)
 
             if result.get("passed"):
@@ -347,6 +368,11 @@ class EvaluateFn:
             "mode": mode,
             "subset": mode,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "llm_usage": usage_delta(
+                eval_usage_before,
+                snapshot_usage(adapter),
+                pricing=self.pricing,
+            ).to_dict(),
         }
 
         logger.info(
@@ -464,23 +490,30 @@ class EvaluateFn:
                 "_tool_calls": [],
             }
 
-    def _wire_llm(self) -> None:
+    def _wire_llm(self) -> Any:
         """Wire the LLM adapter for this evaluation run."""
         from engine.llm_ollama import wire_ollama
-        wire_ollama(
+        return wire_ollama(
             model=self.llm_model,
             api_base=self.llm_url,
             think=self.think,
         )
 
     def run_full_evaluation(self) -> dict[str, Any]:
-        """Run all three phases and return comprehensive results.
+        """Debug-only helper that bypasses the autoresearch loop.
 
-        Returns dict with smoke, poc, and full results.
+        WARNING:
+            This path is only for local debugging. It intentionally bypasses
+            hypothesis selection, telescope analyses, deep analysis, acceptance
+            gates, and SOTA scan. Real evaluation must use run_autoresearch.py.
         """
+        logger.warning(
+            "run_full_evaluation() is debug-only and bypasses the autoresearch loop; "
+            "use engine.autoresearch.run_autoresearch for real runs"
+        )
         results = {}
 
-        for mode in ("smoke", "poc", "full"):
+        for mode in ("coarse", "fine", "full"):
             expected_size = SUBSET_SIZES[mode]
             score, details = self(count=expected_size, mode=mode)
             results[mode] = {
@@ -491,12 +524,13 @@ class EvaluateFn:
                 "completed": details.get("completed", 0),
                 "completion_rate": details.get("completion_rate", 0.0),
                 "error_breakdown": details["error_breakdown"],
+                "llm_usage": details.get("llm_usage", {}),
             }
 
-            # Early abort on smoke failure
-            if mode == "smoke" and score == 0.0:
-                logger.warning("Smoke test failed — aborting full evaluation")
-                results["poc"] = {"pass_rate": 0.0, "skipped": True}
+            # Early abort on coarse failure
+            if mode == "coarse" and score == 0.0:
+                logger.warning("Coarse test failed — aborting debug full evaluation")
+                results["fine"] = {"pass_rate": 0.0, "skipped": True}
                 results["full"] = {"pass_rate": 0.0, "skipped": True}
                 break
 
@@ -511,6 +545,7 @@ def make_evaluate_fn(
     think: bool = False,
     compile_mode: str = "deterministic",
     agent_max_steps: int = 10,
+    pricing: LLMPricing | None = None,
 ) -> EvaluateFn:
     """Factory function to create an evaluate_fn for InnerLoop.
 
@@ -531,6 +566,7 @@ def make_evaluate_fn(
         think=think,
         compile_mode=compile_mode,
         agent_max_steps=agent_max_steps,
+        pricing=pricing,
     )
 
 

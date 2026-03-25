@@ -29,8 +29,10 @@ def acceptance_gate(
     pass_rate: float,
     failure_distribution: dict[str, int] | None = None,
     signal_strength: str = "moderate",
+    recommended_next_move: str | None = None,
     consecutive_rejects: int = 0,
     consecutive_accepts: int = 0,
+    regression_reject_threshold: float = 0.05,
 ) -> GateDecision:
     """Three-outcome acceptance gate (§20).
 
@@ -41,8 +43,10 @@ def acceptance_gate(
         pass_rate: Pass rate for the current round (0.0-1.0).
         failure_distribution: Dict of failure_category → count.
         signal_strength: "strong", "moderate", "weak", or "noise".
+        recommended_next_move: LLM recommendation from deep analysis.
         consecutive_rejects: Number of consecutive REJECTs.
         consecutive_accepts: Number of consecutive ACCEPTs.
+        regression_reject_threshold: Reject if regression exceeds this absolute delta.
 
     Returns:
         GateDecision with verdict, confidence, and reason.
@@ -80,7 +84,7 @@ def acceptance_gate(
     # Rejection criteria
     if delta < 0 or signal_strength == "noise":
         # Check if it's a regression
-        if delta < -0.01:  # > 1pp regression
+        if delta <= -regression_reject_threshold:
             return GateDecision(
                 verdict="REJECT",
                 confidence="high",
@@ -88,6 +92,7 @@ def acceptance_gate(
                 details={
                     "delta": delta,
                     "regression": True,
+                    "regression_reject_threshold": regression_reject_threshold,
                     "recommendation": "Rollback, sample failures, refine hypothesis",
                 },
             )
@@ -98,6 +103,7 @@ def acceptance_gate(
             details={
                 "delta": delta,
                 "signal_strength": signal_strength,
+                "recommended_next_move": recommended_next_move,
             },
         )
 
@@ -110,7 +116,7 @@ def acceptance_gate(
             details={
                 "delta": delta,
                 "signal_strength": signal_strength,
-                "recommendation": "Gather more data, refine approach",
+                "recommendation": recommended_next_move or "Gather more data, refine approach",
             },
         )
 

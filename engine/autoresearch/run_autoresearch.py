@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Autoresearch entry point for SOPBench evaluation.
 
-Wires InnerLoop with evaluate_fn, selects hypotheses, runs rounds,
-and writes ledger + summary. Supports resume from existing ledger.
-
-Baseline score comes from prior direct SOPBench runs (react/fc modes).
-Each round tests a hypothesis modification to the engine.
+This Python runner is the supported execution path. The YAML files under
+`examples/practical-autoresearch/` are design references only; they are not
+loaded at runtime. This module mirrors that design with explicit Python steps:
+hypothesis selection, telescope phases, deep analysis, acceptance gates,
+round logging, and SOTA scanning.
 
 Usage:
     # Full run with baseline from prior fc run
@@ -32,7 +32,9 @@ from pathlib import Path
 
 from engine.autoresearch.evaluate_fn import make_evaluate_fn
 from engine.autoresearch.hypothesis_selector import select_hypothesis
-from engine.autoresearch.inner_loop import InnerLoop
+from engine.autoresearch.inner_loop import InnerLoop, RoundResult
+from engine.autoresearch.acceptance_gates import GateDecision
+from engine.autoresearch.llm_utils import LLMPricing
 
 logger = logging.getLogger("atlas_flow.autoresearch.runner")
 
@@ -65,16 +67,24 @@ def _resume_state(ledger_entries: list[dict], loop: InnerLoop) -> int:
         return 0
 
     for entry in ledger_entries:
-        from engine.autoresearch.inner_loop import RoundResult
-        from engine.autoresearch.acceptance_gates import GateDecision
-
         rr = RoundResult(
             round_num=entry["round"],
-            smoke_score=entry.get("smoke_score"),
-            poc_score=entry.get("poc_score"),
+            coarse_score=entry.get("coarse_score", entry.get("smoke_score")),
+            fine_score=entry.get("fine_score", entry.get("poc_score")),
             full_score=entry.get("full_score"),
             elapsed_seconds=entry.get("elapsed_seconds", 0.0),
             failure_distribution=entry.get("failure_distribution", {}),
+            cost_usd=entry.get("cost_usd", 0.0),
+            llm_usage=entry.get("llm_usage", {}),
+            details={
+                "hypothesis": entry.get("hypothesis", {}),
+                "phase_scores": entry.get("phase_scores", {}),
+                "phase_analyses": entry.get("phase_analyses", {}),
+                "telescope_summary": entry.get("telescope_summary", {}),
+                "deep_analysis": entry.get("deep_analysis", {}),
+                "sota_scan": entry.get("sota_scan", {}),
+                "budget_exceeded": entry.get("budget_exceeded", False),
+            },
         )
         if entry.get("verdict") and entry["verdict"] != "N/A":
             rr.gate_decision = GateDecision(
@@ -85,12 +95,19 @@ def _resume_state(ledger_entries: list[dict], loop: InnerLoop) -> int:
             )
 
         loop.state.rounds.append(rr)
+        loop.state.total_cost_usd += rr.cost_usd
 
         # Update counters
         v = entry.get("verdict", "")
         if v == "ACCEPT":
             loop.state.accept_count += 1
-            loop.state.current_score = entry.get("full_score", loop.state.current_score)
+            accepted_score = entry.get("full_score")
+            if accepted_score is None:
+                accepted_score = entry.get("fine_score", entry.get("poc_score"))
+            if accepted_score is None:
+                accepted_score = entry.get("coarse_score", entry.get("smoke_score"))
+            if accepted_score is not None:
+                loop.state.current_score = accepted_score
         elif v == "REJECT":
             loop.state.reject_count += 1
         elif v == "EXPLORE":
@@ -118,6 +135,14 @@ def main() -> None:
     parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
     parser.add_argument("--threshold", type=float, default=0.05, help="Target improvement threshold")
     parser.add_argument("--max-steps", type=int, default=10, help="Max agent loop steps")
+    parser.add_argument("--regression-threshold", type=float, default=0.05,
+                        help="Reject if regression exceeds this absolute delta")
+    parser.add_argument("--max-cost-usd", type=float, default=50.0,
+                        help="Maximum total autoresearch LLM budget in USD")
+    parser.add_argument("--input-cost-per-m", type=float, default=15.0,
+                        help="Estimated USD cost per 1M prompt tokens")
+    parser.add_argument("--output-cost-per-m", type=float, default=75.0,
+                        help="Estimated USD cost per 1M completion tokens")
     parser.add_argument("--project-dir", default=".", help="Project directory (for ledger)")
     parser.add_argument("--ledger", default=None, help="Ledger path (default: project_dir/ledger.jsonl)")
     parser.add_argument("--think", action="store_true", help="Enable Ollama think mode")
@@ -132,6 +157,14 @@ def main() -> None:
 
     project_dir = Path(args.project_dir).resolve()
     ledger_path = Path(args.ledger) if args.ledger else project_dir / "ledger.jsonl"
+
+    # Shared LLM config
+    llm_url = args.api_base
+    llm_model = f"ollama/{args.model}"
+    pricing = LLMPricing(
+        input_per_m_tokens=args.input_cost_per_m,
+        output_per_m_tokens=args.output_cost_per_m,
+    )
 
     # ── Load existing ledger ──────────────────────────────────────────
     ledger_entries = _load_ledger(ledger_path) if not args.fresh else []
@@ -148,6 +181,12 @@ def main() -> None:
         max_rounds=args.max_rounds,
         project_dir=str(project_dir),
         ledger_path=str(ledger_path),
+        llm_url=llm_url,
+        llm_model=llm_model,
+        think=args.think,
+        max_cost_usd=args.max_cost_usd,
+        pricing=pricing,
+        regression_reject_threshold=args.regression_threshold,
     )
 
     # ── Resume from ledger ────────────────────────────────────────────
@@ -160,27 +199,37 @@ def main() -> None:
     # ── Create evaluate_fn ────────────────────────────────────────────
     eval_fn = make_evaluate_fn(
         llm_url=args.api_base,
-        llm_model=f"ollama/{args.model}",
+        llm_model=llm_model,
         tasks_path=str(project_dir / args.tasks_path),
         project_dir=str(project_dir),
         think=args.think,
         compile_mode="agent_loop",
         agent_max_steps=args.max_steps,
+        pricing=pricing,
     )
 
     # ── Autoresearch loop ─────────────────────────────────────────────
     print(f"\n🔬 Autoresearch: mode={args.mode} model={args.model} baseline={args.baseline:.4f} "
           f"max_rounds={args.max_rounds} threshold={args.threshold} max_steps={args.max_steps}")
-    print(f"   Ledger: {ledger_path}\n")
+    print(f"   Budget: ${args.max_cost_usd:.2f}  Ledger: {ledger_path}\n")
 
     for round_num in range(start_round, args.max_rounds):
-        # Select hypothesis
-        hypothesis = select_hypothesis(round_num, loop.state)
+        # Select hypothesis (LLM-guided)
+        hypothesis = select_hypothesis(
+            round_num,
+            loop.state,
+            llm_url=llm_url,
+            llm_model=llm_model,
+            think=args.think,
+            pricing=pricing,
+        )
         print(f"═══ Round {round_num}: {hypothesis['name']} ═══")
         print(f"    {hypothesis['description']}")
         print(f"    Baseline: {loop.state.baseline_score:.4f}")
+        if hypothesis.get("rationale"):
+            print(f"    Why: {hypothesis['rationale']}")
 
-        # Run round (smoke → poc → full)
+        # Run round (coarse → fine → full)
         result = loop.run_round(
             round_num=round_num,
             evaluate_fn=eval_fn,
@@ -190,9 +239,10 @@ def main() -> None:
         # Print results
         verdict = result.gate_decision.verdict if result.gate_decision else "?"
         emoji = {"ACCEPT": "✅", "REJECT": "❌", "EXPLORE": "🔍"}.get(verdict, "❓")
-        print(f"    Smoke: {result.smoke_score}  POC: {result.poc_score}  "
+        print(f"    Coarse: {result.coarse_score}  Fine: {result.fine_score}  "
               f"Full: {result.full_score}")
         print(f"    {emoji} {verdict}: {result.gate_decision.reason if result.gate_decision else 'N/A'}")
+        print(f"    Cost: ${result.cost_usd:.4f} (total ${loop.state.total_cost_usd:.4f})")
         print(f"    Elapsed: {result.elapsed_seconds:.1f}s")
 
         if result.failure_distribution:
@@ -201,6 +251,14 @@ def main() -> None:
                 print(f"    Failures: {non_zero}")
                 top_failure = max(result.failure_distribution, key=result.failure_distribution.get)
                 print(f"    📊 Top failure: {top_failure} ({result.failure_distribution[top_failure]})")
+
+        # Deep analysis summary
+        deep = result.details.get("deep_analysis", {})
+        if deep.get("evidence_summary"):
+            print(f"    Analysis: {deep['evidence_summary']}")
+        sota = result.details.get("sota_scan", {})
+        if sota.get("scan_summary"):
+            print(f"    SOTA: {sota['scan_summary']}")
 
         print()
 
@@ -220,6 +278,7 @@ def main() -> None:
     print(f"   Rounds:    {summary['total_rounds']}")
     print(f"   Accepts:   {summary['accepts']}  Rejects: {summary['rejects']}  "
           f"Explores: {summary['explores']}")
+    print(f"   Cost:      ${summary['total_cost_usd']:.4f}")
     print(f"   Elapsed:   {summary['elapsed_total']:.1f}s")
     print("=" * 60)
 
@@ -237,25 +296,27 @@ def main() -> None:
         f"**Current:** {summary['current_score']:.4f}  ",
         f"**Delta:** {summary['improvement']:+.4f}  ",
         f"**Rounds:** {summary['total_rounds']}  ",
+        f"**Cost:** ${summary['total_cost_usd']:.4f}  ",
         f"**Elapsed:** {summary['elapsed_total']:.1f}s\n",
         "## Round-by-Round Progression\n",
-        "| Round | Hypothesis | Smoke | POC | Full | Verdict |",
-        "|-------|-----------|-------|-----|------|---------|",
+        "| Round | Hypothesis | Coarse | Fine | Full | Verdict |",
+        "|-------|-----------|--------|------|------|---------|",
     ]
 
     best_score = summary['baseline_score']
     best_hypothesis = "baseline"
     for rr in loop.state.rounds:
         v = rr.gate_decision.verdict if rr.gate_decision else "?"
-        hyp_name = ""
-        # Try to find hypothesis name from round details or use round number
-        if rr.full_score and rr.full_score > best_score:
-            best_score = rr.full_score
-            best_hypothesis = f"round_{rr.round_num}"
+        hyp_name = (rr.details.get("hypothesis") or {}).get("name", "")
+        candidate_best = rr.full_score if rr.full_score is not None else rr.fine_score if rr.fine_score is not None else rr.coarse_score
+        if candidate_best is not None and candidate_best > best_score:
+            best_score = candidate_best
+            best_hypothesis = hyp_name or f"round_{rr.round_num}"
         report_lines.append(
             f"| {rr.round_num} | {hyp_name} | "
-            f"{rr.smoke_score or '-'} | {rr.poc_score or '-'} | "
-            f"{rr.full_score or '-'} | {v} |"
+            f"{rr.coarse_score if rr.coarse_score is not None else '-'} | "
+            f"{rr.fine_score if rr.fine_score is not None else '-'} | "
+            f"{rr.full_score if rr.full_score is not None else '-'} | {v} |"
         )
 
     report_lines.extend([

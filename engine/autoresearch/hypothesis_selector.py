@@ -1,19 +1,12 @@
-"""Hypothesis selector for SOPBench autoresearch.
-
-Provides hypothesis dicts that describe engine modifications to test
-in each autoresearch round. Extensible for future hypothesis types.
-
-Usage:
-    from engine.autoresearch.hypothesis_selector import select_hypothesis
-    hypothesis = select_hypothesis(round_num=0, experiment_state=loop.state)
-"""
+"""LLM-guided hypothesis selection for SOPBench autoresearch."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from engine.autoresearch.llm_utils import LLMPricing, call_json
 
-# ── Hypothesis catalog ────────────────────────────────────────────────
 
 _HYPOTHESES = {
     0: {
@@ -45,11 +38,7 @@ _HYPOTHESES = {
     2: {
         "name": "max_steps_15",
         "description": "Increase agent loop max_steps from 10 to 15 for longer tasks",
-        "modifications": {
-            "agent_loop": {
-                "max_steps": 15,
-            },
-        },
+        "modifications": {"agent_loop": {"max_steps": 15}},
     },
     3: {
         "name": "strict_json_prompt",
@@ -67,11 +56,7 @@ _HYPOTHESES = {
     4: {
         "name": "compact_history",
         "description": "Only keep last 3 tool results in conversation history to reduce token growth",
-        "modifications": {
-            "agent_loop": {
-                "max_history_tools": 3,
-            },
-        },
+        "modifications": {"agent_loop": {"max_history_tools": 3}},
     },
     5: {
         "name": "prompt_plus_strict",
@@ -173,29 +158,156 @@ _HYPOTHESES = {
 }
 
 
+def _catalog() -> list[dict[str, Any]]:
+    return [dict(item) for item in _HYPOTHESES.values()]
+
+
+def _catalog_by_name() -> dict[str, dict[str, Any]]:
+    return {item["name"]: dict(item) for item in _catalog()}
+
+
 def _default_hypothesis(round_num: int) -> dict[str, Any]:
-    """Fallback: cycle through base hypotheses for rounds beyond catalog."""
-    idx = round_num % len(_HYPOTHESES)
-    base = dict(list(_HYPOTHESES.values())[idx])
-    base["name"] = f"round_{round_num}_{base['name']}"
+    """Fallback: cycle through the seed catalog if LLM selection fails."""
+    seeds = _catalog()
+    base = dict(seeds[round_num % len(seeds)])
+    base.setdefault("selection_source", "fallback_seed")
     return base
+
+
+def _top_failures(counts: dict[str, int], limit: int = 3) -> list[dict[str, Any]]:
+    items = sorted(counts.items(), key=lambda item: item[1], reverse=True)
+    return [{"category": category, "count": count} for category, count in items[:limit]]
+
+
+def _summarize_round(round_result: Any) -> dict[str, Any]:
+    details = getattr(round_result, "details", {}) or {}
+    deep_analysis = details.get("deep_analysis", {})
+    phase_scores = details.get("phase_scores", {})
+    hypothesis = details.get("hypothesis", {})
+    gate = getattr(round_result, "gate_decision", None)
+    return {
+        "round": getattr(round_result, "round_num", None),
+        "hypothesis": hypothesis.get("name"),
+        "verdict": gate.verdict if gate else None,
+        "coarse_score": phase_scores.get("coarse"),
+        "fine_score": phase_scores.get("fine"),
+        "full_score": phase_scores.get("full"),
+        "signal_strength": deep_analysis.get("signal_strength"),
+        "top_failures": _top_failures(getattr(round_result, "failure_distribution", {}) or {}),
+        "budget_exceeded": details.get("budget_exceeded", False),
+    }
+
+
+def _merge_modifications(base: dict[str, Any], override: dict[str, Any] | None) -> dict[str, Any]:
+    merged = json.loads(json.dumps(base))
+    if not override:
+        return merged
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key].update(value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _normalize_hypothesis(
+    round_num: int,
+    parsed: dict[str, Any],
+    fallback: dict[str, Any],
+) -> dict[str, Any]:
+    catalog_by_name = _catalog_by_name()
+    seed_name = parsed.get("seed_hypothesis_name")
+    seed = catalog_by_name.get(seed_name) if isinstance(seed_name, str) else None
+    base = seed or fallback
+
+    modifications = parsed.get("modifications")
+    if not isinstance(modifications, dict):
+        modifications = None
+
+    hypothesis = {
+        "name": parsed.get("name") or base["name"],
+        "description": parsed.get("description") or parsed.get("hypothesis") or base["description"],
+        "rationale": parsed.get("rationale", ""),
+        "expected_direction": parsed.get("expected_direction", ""),
+        "modifications": _merge_modifications(base["modifications"], modifications),
+        "selection_source": "llm",
+        "seed_hypothesis_name": base["name"],
+    }
+    hypothesis["name"] = f"round_{round_num}_{hypothesis['name']}"
+    return hypothesis
 
 
 def select_hypothesis(
     round_num: int,
     experiment_state: Any | None = None,
+    *,
+    llm_url: str | None = None,
+    llm_model: str | None = None,
+    think: bool = False,
+    pricing: LLMPricing | None = None,
 ) -> dict[str, Any]:
-    """Select a hypothesis for the given round.
+    """Select a hypothesis using prior evidence, with seed fallback."""
+    fallback = _default_hypothesis(round_num)
+    prior_rounds = getattr(experiment_state, "rounds", []) if experiment_state is not None else []
+    recent_rounds = [_summarize_round(round_result) for round_result in prior_rounds[-8:]]
+    current_score = getattr(experiment_state, "current_score", None)
+    baseline_score = getattr(experiment_state, "baseline_score", None)
+    accept_count = getattr(experiment_state, "accept_count", 0)
+    reject_count = getattr(experiment_state, "reject_count", 0)
+    explore_count = getattr(experiment_state, "explore_count", 0)
 
-    Args:
-        round_num: Current round number (0-indexed).
-        experiment_state: ExperimentState from InnerLoop (for future
-            adaptive selection based on failure distribution, etc.).
+    prompt = f"""
+You are selecting the next autoresearch hypothesis for SOPBench.
 
-    Returns:
-        Hypothesis dict with name, description, and modifications.
-    """
-    if round_num in _HYPOTHESES:
-        return dict(_HYPOTHESES[round_num])
+Round: {round_num}
+Baseline score: {baseline_score}
+Current accepted score: {current_score}
+Accept / Reject / Explore counts: {accept_count} / {reject_count} / {explore_count}
 
-    return _default_hypothesis(round_num)
+Recent round evidence:
+{json.dumps(recent_rounds, indent=2)}
+
+Seed hypothesis catalog:
+{json.dumps(_catalog(), indent=2)}
+
+Rules:
+- Use the evidence from failures, verdict history, and pass-rate movement.
+- Prefer one attributable change for the next round.
+- If a seed hypothesis fits, set seed_hypothesis_name to that seed's name.
+- You may adapt a seed hypothesis, but stay within the supported modification surface:
+  agent_loop.prompt_suffix, agent_loop.few_shot, agent_loop.max_steps, agent_loop.max_history_tools.
+- Avoid repeating a seed that already failed unless you explain a concrete adaptation.
+
+Respond with JSON:
+{{
+  "seed_hypothesis_name": "<seed name or empty>",
+  "name": "<short machine-friendly name>",
+  "description": "<one sentence>",
+  "rationale": "<why this is the best next test>",
+  "expected_direction": "<what should improve and why>",
+  "modifications": {{
+    "agent_loop": {{
+      "prompt_suffix": "<optional string>",
+      "few_shot": [],
+      "max_steps": 0,
+      "max_history_tools": 0
+    }}
+  }}
+}}
+""".strip()
+
+    try:
+        parsed, metadata = call_json(
+            prompt,
+            llm_url=llm_url,
+            llm_model=llm_model,
+            think=think,
+            pricing=pricing,
+        )
+    except Exception:
+        fallback["selection_source"] = "fallback_seed"
+        return fallback
+
+    hypothesis = _normalize_hypothesis(round_num, parsed, fallback)
+    hypothesis["selection_metadata"] = metadata
+    return hypothesis
