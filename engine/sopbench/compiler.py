@@ -1,20 +1,31 @@
-"""Bank SOP Compiler — convert SOPBench directed_action_graph to atlas-flow YAML.
+"""Bank SOP Compiler - convert SOPBench directed_action_graph to atlas-flow YAML.
 
 Takes a SOPBench task variant (with directed_action_graph, constraints, etc.)
 and produces an atlas-flow YAML that encodes the SOP as deterministic steps.
 
 The compiler handles:
-- Action nodes → tool_call steps
-- OR nodes → branch steps (LLM decides which path)
-- Sequential connections → step ordering
-- Parallel connections → parallel steps
-- Constraints → gate/validation steps
+- Action nodes -> tool_call steps
+- OR nodes -> branch steps (LLM decides which path)
+- Sequential connections -> step ordering
+- Parallel connections -> parallel steps
+- Constraints -> gate/validation steps
+
+Two compilation modes:
+1. **deterministic** (default): Pre-baked tool call sequence from the DAG.
+2. **agent_loop**: LLM-driven tool selection loop - the LLM sees user instruction
+   + available tool schemas and decides which tool to call each iteration.
 """
 
 from __future__ import annotations
 
 import json
 from typing import Any
+
+# Import BANK_TOOLS for agent loop mode tool schemas
+try:
+    from engine.tools.bank.domain_tools import BANK_TOOLS
+except ImportError:
+    BANK_TOOLS = []
 
 
 def compile_task_to_flow(
@@ -248,6 +259,73 @@ def _make_or_branch(
     }
 
 
+def _extract_dag_steps(
+    nodes: list,
+    connections: list[list[int]],
+) -> list[dict[str, Any]]:
+    """Extract ordered DAG steps for the agent loop prompt.
+
+    Returns a list of step descriptors in topological order,
+    suitable for embedding in the LLM prompt as a procedure guide.
+    """
+    if not nodes:
+        return []
+
+    sorted_indices = _topological_sort(nodes, connections)
+
+    # Build adjacency for branch detection
+    outgoing: dict[int, list[int]] = {}
+    for src, dst in connections:
+        outgoing.setdefault(src, []).append(dst)
+
+    dag_steps = []
+    step_num = 0
+    for idx in sorted_indices:
+        node = nodes[idx]
+
+        if isinstance(node, str) and node == "or":
+            # OR branch — describe the alternatives
+            alternatives = outgoing.get(idx, [])
+            alt_names = []
+            for alt_idx in alternatives:
+                alt_node = nodes[alt_idx] if alt_idx < len(nodes) else None
+                if isinstance(alt_node, list) and len(alt_node) >= 1:
+                    alt_names.append(alt_node[0])
+                elif isinstance(alt_node, str):
+                    alt_names.append(alt_node)
+            step_num += 1
+            dag_steps.append({
+                "type": "branch",
+                "step": step_num,
+                "description": f"Branch: proceed to {', '.join(alt_names)} depending on previous result",
+            })
+        elif isinstance(node, str) and node in ("and", "single"):
+            step_num += 1
+            dag_steps.append({
+                "type": "constraint",
+                "step": step_num,
+                "description": f"Constraint: {node}",
+            })
+        elif isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
+            tool_name = node[0]
+            tool_args = node[1] if len(node) > 1 else {}
+            step_num += 1
+            # Build a human-readable description
+            args_str = ", ".join(f"{k}={v}" for k, v in tool_args.items()) if tool_args else ""
+            desc = f"Call {tool_name}"
+            if args_str:
+                desc += f" with {args_str}"
+            dag_steps.append({
+                "type": "tool",
+                "step": step_num,
+                "tool": tool_name,
+                "description": desc,
+            })
+        # Skip literal string nodes that aren't keywords
+
+    return dag_steps
+
+
 def _build_constraint_check(
     constraints: list[str],
     constraint_params: dict[str, Any],
@@ -263,3 +341,125 @@ def _build_constraint_check(
             else:
                 parts.append(f"True  # constraint: {c}")
     return " and ".join(parts) if parts else "True"
+
+
+def compile_agent_loop(
+    task: dict[str, Any],
+    task_name: str = "",
+    variant_index: int = 0,
+    max_steps: int = 10,
+    tool_schemas: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Compile a SOPBench task variant to an agent loop flow.
+
+    Instead of pre-baked tool call steps, this generates a single agent_loop step
+    where the LLM sees the user instruction, available tool schemas, and decides
+    which tool to call each iteration.
+
+    Args:
+        task: SOPBench task variant dict.
+        task_name: Name of the task.
+        variant_index: Index of this variant.
+        max_steps: Maximum agent loop iterations (default 10).
+        tool_schemas: Optional override for tool schemas. If None, uses BANK_TOOLS.
+
+    Returns:
+        A flow dict suitable for FlowRunner.
+    """
+    user_instruction = task.get("user_instruction", "")
+    user_prompt = task.get("user_prompt", "")
+    user_goal = task.get("user_goal", task_name)
+    initial_db = task.get("initial_database", {})
+    constraints = task.get("constraints", [])
+    constraint_params = task.get("constraint_parameters", {})
+    user_known = task.get("user_known", {})
+
+    # Use provided tool schemas or default bank tools
+    tools = tool_schemas if tool_schemas is not None else BANK_TOOLS
+
+    # Build steps
+    steps = []
+
+    # Step 1: Setup — prepare initial state
+    setup_input = {
+        "user_instruction": user_instruction or user_prompt or user_goal,
+        "initial_database": json.dumps(initial_db),
+        "constraint_parameters": json.dumps(constraint_params),
+    }
+    setup_input.update(user_known)
+
+    steps.append({
+        "id": "task_setup",
+        "name": f"Setup: {user_goal}",
+        "type": "transform",
+        "input": setup_input,
+    })
+
+    # Step 2: Constraint validation (if constraints exist)
+    if constraints:
+        constraint_expr = _build_constraint_check(constraints, constraint_params)
+        steps.append({
+            "id": "validate_constraints",
+            "name": "Validate Constraints",
+            "type": "gate",
+            "condition": constraint_expr,
+        })
+
+    # Extract DAG steps for the agent loop prompt
+    dag = task.get("directed_action_graph", {})
+    dag_nodes = dag.get("nodes", [])
+    dag_connections = dag.get("connections", [])
+    dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
+
+    # Filter tools to only those referenced in the DAG (plus internal_* tools)
+    dag_tool_names = {s["tool"] for s in dag_steps if "tool" in s}
+    filtered_tools = [t for t in tools if t.get("id", t.get("name", "")) in dag_tool_names]
+    # If filtering produced empty list, fall back to all tools
+    if not filtered_tools:
+        filtered_tools = tools
+
+    # Step 3: Agent loop — LLM-driven tool selection
+    # The agent_loop step type handles:
+    # - Building the prompt from conversation state
+    # - Calling the LLM to decide next tool
+    # - Executing the chosen tool
+    # - Updating conversation history
+    # - Looping until done or max_steps
+    steps.append({
+        "id": "agent_step",
+        "name": f"Agent Loop: {user_goal}",
+        "type": "agent_loop",
+        "user_instruction": user_instruction or user_prompt or user_goal,
+        "available_tools": filtered_tools,
+        "max_steps": max_steps,
+        "dag_steps": dag_steps,
+        "initial_state": {
+            "initial_database": initial_db,
+            "constraint_parameters": constraint_params,
+            "user_known": user_known,
+        },
+        "output_key": "agent_result",
+    })
+
+    # Step 4: Done
+    steps.append({
+        "id": "done",
+        "name": "Task Complete",
+        "type": "noop",
+        "terminal": True,
+    })
+
+    # Build input defaults from user_known
+    input_defaults = {}
+    for key, val in user_known.items():
+        input_defaults[key] = val
+
+    flow = {
+        "id": f"sopbench-agent-{task_name}-v{variant_index}",
+        "version": "0.1",
+        "description": f"SOPBench agent loop: {user_goal} (variant {variant_index})",
+        "inputs": {k: {"default": v} for k, v in input_defaults.items()},
+        "steps": steps,
+    }
+
+    return {"flow": flow}

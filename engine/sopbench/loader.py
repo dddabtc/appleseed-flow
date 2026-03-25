@@ -1,4 +1,4 @@
-"""SOPBench task loader — parse bank domain task JSON."""
+"""SOPBench task loader - parse bank domain task JSON."""
 
 from __future__ import annotations
 

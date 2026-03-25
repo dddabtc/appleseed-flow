@@ -248,6 +248,7 @@ FLOW_SCHEMA: dict[str, Any] = {
                         "checkpoint",
                         "transform",
                         "noop",
+                        "agent_loop",
                     ],
                 },
                 "tool": {"type": "string"},

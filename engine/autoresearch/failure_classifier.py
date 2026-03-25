@@ -63,8 +63,8 @@ def classify_failure(
                     "args": node[1] if len(node) > 1 else {},
                 })
 
-    # Extract actual actions
-    actual_actions = [tc["name"] for tc in tool_calls if tc.get("name")]
+    # Extract actual actions (handle both "name" and "tool" key formats)
+    actual_actions = [tc.get("name") or tc.get("tool") for tc in tool_calls if tc.get("name") or tc.get("tool")]
 
     # If eval_result says pass, it's a success
     if eval_result and eval_result.get("pass", False):

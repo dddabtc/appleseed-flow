@@ -88,9 +88,9 @@ def _wire_llm(args) -> None:
         from engine.llm_mock import wire_mock_llm
         wire_mock_llm()
     else:
-        from engine.llm_litellm import wire_litellm
+        from engine.llm_ollama import wire_ollama
         think = getattr(args, "think", False)
-        wire_litellm(model=args.llm_model, api_base=args.llm_url, think=think)
+        wire_ollama(model=args.llm_model, api_base=args.llm_url, think=think)
 
 
 def _run_single(args) -> None:

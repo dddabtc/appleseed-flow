@@ -1,0 +1,438 @@
+"""Step type: agent_loop - LLM-driven tool selection loop.
+
+The LLM sees:
+- User instruction
+- Available tool schemas
+- Conversation history (previous tool calls + results)
+
+Each iteration:
+1. Build prompt from state
+2. Call LLM -> JSON: {"tool": "name", "args": {...}} or {"done": true}
+3. If done -> exit loop
+4. Execute the chosen tool
+5. Append result to conversation history
+6. Increment step counter
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Callable
+
+from engine.errors import ErrorType, FlowError
+from engine.templates.renderer import render_template
+
+logger = logging.getLogger("atlas_flow.steps.agent_loop")
+
+
+def execute_agent_loop(
+    step: dict[str, Any],
+    state_data: dict[str, Any],
+) -> dict[str, Any]:
+    """Execute an agent loop step.
+
+    Required step fields:
+        - llm_fn: callable(prompt: str) -> str (injected by runner)
+        - tool_executor: callable(tool_name: str, args: dict) -> dict (injected by runner)
+        - user_instruction: str or template
+        - available_tools: list[dict] tool schema definitions
+        - max_steps: int (default 10)
+        - initial_state: dict (optional)
+        - output_key: str (default "agent_result")
+
+    Returns:
+        Dict with:
+            - conversation_history: list of {role, content} dicts
+            - tool_calls_made: list of {tool, args, result} dicts
+            - final_response: str (last LLM message if it said done)
+            - steps_taken: int
+            - task_complete: bool
+    """
+    # Resolve callable references from step
+    llm_fn = step.get("_llm_fn")
+    tool_executor = step.get("_tool_executor")
+
+    if llm_fn is None:
+        raise FlowError(
+            error_type=ErrorType.FATAL,
+            message="agent_loop requires _llm_fn to be injected by runner",
+            step_id=step.get("id"),
+        )
+    if tool_executor is None:
+        raise FlowError(
+            error_type=ErrorType.FATAL,
+            message="agent_loop requires _tool_executor to be injected by runner",
+            step_id=step.get("id"),
+        )
+
+    # Resolve parameters (already rendered by runner, but handle both cases)
+    user_instruction = step.get("user_instruction", "")
+    available_tools = step.get("available_tools", [])
+    max_steps = int(step.get("max_steps", 10))
+    output_key = step.get("output_key", "agent_result")
+    initial_state = step.get("initial_state", {})
+    dag_steps = step.get("dag_steps", [])
+
+    # Ensure available_tools is a list
+    if isinstance(available_tools, str):
+        try:
+            available_tools = json.loads(available_tools)
+        except (json.JSONDecodeError, TypeError):
+            available_tools = []
+
+    # Build tool schemas string for the prompt
+    tools_description = _format_tool_schemas(available_tools)
+
+    # Build DAG procedure string
+    dag_procedure = _format_dag_procedure(dag_steps)
+
+    # Initialize conversation
+    conversation_history: list[dict[str, Any]] = []
+    tool_calls_made: list[dict[str, Any]] = []
+    steps_taken = 0
+    task_complete = False
+    final_response = ""
+    current_state_str = json.dumps(initial_state) if initial_state else "{}"
+
+    # Add system context to conversation
+    system_msg = _build_system_message(user_instruction, tools_description, dag_procedure)
+    conversation_history.append({"role": "system", "content": system_msg})
+
+    for iteration in range(max_steps):
+        steps_taken = iteration + 1
+
+        # Build prompt from conversation history
+        prompt = _build_prompt(
+            user_instruction,
+            tools_description,
+            conversation_history,
+            tool_calls_made,
+            current_state_str,
+            dag_procedure,
+        )
+
+        # Call LLM
+        try:
+            llm_response = llm_fn(prompt)
+        except Exception as exc:
+            logger.error("LLM call failed at step %d: %s", steps_taken, exc)
+            conversation_history.append({
+                "role": "assistant",
+                "content": f"[ERROR: LLM call failed: {exc}]",
+            })
+            break
+
+        # Parse LLM response
+        decision = _parse_llm_response(llm_response)
+
+        if decision is None:
+            # Couldn't parse — record the raw response and ask again
+            conversation_history.append({
+                "role": "assistant",
+                "content": llm_response,
+            })
+            conversation_history.append({
+                "role": "system",
+                "content": "Invalid response format. Please respond with JSON: "
+                           '{"tool": "tool_name", "args": {"param": "value"}} '
+                           'or {"done": true}',
+            })
+            continue
+
+        if decision.get("done"):
+            # Agent decided task is complete
+            task_complete = True
+            final_response = decision.get("message", "Task completed.")
+            conversation_history.append({
+                "role": "assistant",
+                "content": final_response,
+            })
+            logger.info("Agent loop completed after %d steps", steps_taken)
+            break
+
+        # Execute tool
+        tool_name = decision.get("tool", "")
+        tool_args = decision.get("args", {})
+
+        # Validate tool exists
+        if not _validate_tool_name(tool_name, available_tools):
+            conversation_history.append({
+                "role": "assistant",
+                "content": f"I'll call {tool_name} with {json.dumps(tool_args)}",
+            })
+            conversation_history.append({
+                "role": "system",
+                "content": f"Tool '{tool_name}' is not available. Choose from the available tools.",
+            })
+            continue
+
+        # Record the agent's decision
+        conversation_history.append({
+            "role": "assistant",
+            "content": f"Calling {tool_name}({json.dumps(tool_args)})",
+        })
+
+        # Execute the tool
+        try:
+            tool_result = tool_executor(tool_name, tool_args)
+        except Exception as exc:
+            logger.error("Tool %s failed: %s", tool_name, exc)
+            tool_result = {"success": False, "error": str(exc)}
+
+        # Record the result
+        tool_call_record = {
+            "tool": tool_name,
+            "args": tool_args,
+            "result": tool_result,
+        }
+        tool_calls_made.append(tool_call_record)
+
+        # Add tool result to conversation
+        result_str = json.dumps(tool_result) if isinstance(tool_result, dict) else str(tool_result)
+        conversation_history.append({
+            "role": "tool",
+            "name": tool_name,
+            "content": result_str,
+        })
+
+        logger.info("Step %d: %s(%s) → %s", steps_taken, tool_name, json.dumps(tool_args)[:100], result_str[:200])
+
+    if not task_complete and steps_taken >= max_steps:
+        logger.warning("Agent loop hit max_steps=%d without completion", max_steps)
+        final_response = final_response or "Max steps reached without task completion."
+
+    return {
+        output_key: {
+            "conversation_history": conversation_history,
+            "tool_calls_made": tool_calls_made,
+            "final_response": final_response,
+            "steps_taken": steps_taken,
+            "task_complete": task_complete,
+        },
+        "conversation_history": conversation_history,
+        "tool_calls_made": tool_calls_made,
+        "steps_taken": steps_taken,
+        "task_complete": task_complete,
+        "final_response": final_response,
+    }
+
+
+def _format_tool_schemas(tools: list[dict[str, Any]]) -> str:
+    """Format tool schemas into a readable string for the LLM prompt."""
+    if not tools:
+        return "No tools available."
+
+    lines = []
+    for tool in tools:
+        tool_id = tool.get("id", tool.get("name", "unknown"))
+        desc = tool.get("description", "")
+        schema = tool.get("input_schema", {})
+
+        lines.append(f"- {tool_id}: {desc}")
+        if schema:
+            params = []
+            for param_name, param_info in schema.items():
+                if isinstance(param_info, dict):
+                    ptype = param_info.get("type", "string")
+                    required = param_info.get("required", False)
+                    req_marker = " (required)" if required else ""
+                    params.append(f"  - {param_name}: {ptype}{req_marker}")
+                else:
+                    params.append(f"  - {param_name}: {param_info}")
+            if params:
+                lines.append("  Parameters:")
+                lines.extend(params)
+
+    return "\n".join(lines)
+
+
+def _format_dag_procedure(dag_steps: list[dict[str, Any]]) -> str:
+    """Format DAG steps into a numbered procedure for the LLM prompt."""
+    if not dag_steps:
+        return ""
+
+    lines = []
+    for ds in dag_steps:
+        step_num = ds.get("step", "?")
+        step_type = ds.get("type", "")
+        desc = ds.get("description", "")
+
+        if step_type == "branch":
+            lines.append(f"Step {step_num}: [BRANCH] {desc}")
+        elif step_type == "constraint":
+            lines.append(f"Step {step_num}: [CONSTRAINT] {desc}")
+        elif step_type == "tool":
+            tool_name = ds.get("tool", "unknown")
+            lines.append(f"Step {step_num}: {tool_name} — {desc}")
+        else:
+            lines.append(f"Step {step_num}: {desc}")
+
+    return "\n".join(lines)
+
+
+def _build_system_message(user_instruction: str, tools_description: str, dag_procedure: str = "") -> str:
+    """Build the initial system message."""
+    dag_section = ""
+    if dag_procedure:
+        dag_section = (
+            f"\nYou MUST follow this exact procedure:\n{dag_procedure}\n"
+            f"Only call tools listed in the procedure above. Do NOT call any other tools.\n"
+        )
+
+    return (
+        f"You are a bank assistant. Your task is: {user_instruction}\n\n"
+        f"Available tools:\n{tools_description}\n"
+        f"{dag_section}\n"
+        "Instructions:\n"
+        "1. Follow the procedure steps in order\n"
+        "2. Call the exact tool for the current step\n"
+        "3. Use results to determine next actions\n"
+        "4. When all steps are done, respond with {\"done\": true}\n\n"
+        "Respond with ONLY a JSON object:\n"
+        '  {"tool": "tool_name", "args": {"param": "value"}}\n'
+        '  or {"done": true}'
+    )
+
+
+def _build_prompt(
+    user_instruction: str,
+    tools_description: str,
+    conversation_history: list[dict[str, Any]],
+    tool_calls_made: list[dict[str, Any]],
+    current_state: str,
+    dag_procedure: str = "",
+) -> str:
+    """Build the full prompt from conversation state."""
+    parts = []
+
+    # Include system messages as context (they contain tool schemas and instructions)
+    for msg in conversation_history:
+        role = msg.get("role", "user")
+        content = msg.get("content", "")
+        name = msg.get("name", "")
+
+        if role == "system":
+            parts.append(content)  # Include system messages as-is
+        elif role == "tool":
+            parts.append(f"[Tool Result from {name}]: {content}")
+        elif role == "assistant":
+            parts.append(f"Assistant: {content}")
+        else:
+            parts.append(f"{role}: {content}")
+
+    # Add DAG progress tracking
+    if dag_procedure and tool_calls_made:
+        completed_tools = [tc.get("tool", "") for tc in tool_calls_made]
+        parts.append(f"\nTools already called: {', '.join(completed_tools)}")
+        parts.append("Refer to the procedure above to determine the next step.")
+
+    # Add instruction to act
+    if not tool_calls_made:
+        parts.append("\nWhich tool should you call first? Follow Step 1 of the procedure. Respond with JSON only.")
+    else:
+        parts.append("\nWhich tool should you call next? Follow the next step in the procedure. Respond with JSON only.")
+
+    return "\n".join(parts)
+
+
+def _parse_llm_response(response: str) -> dict[str, Any] | None:
+    """Parse LLM response into a decision dict.
+
+    Expected format: {"tool": "name", "args": {...}} or {"done": true}
+    Also handles markdown code blocks and extra text around JSON.
+    """
+    if not response:
+        return None
+
+    text = response.strip()
+
+    # Try to extract JSON from markdown code blocks
+    if "```" in text:
+        # Extract content between ``` markers
+        parts = text.split("```")
+        for i, part in enumerate(parts):
+            if i % 2 == 1:  # inside code block
+                # Remove language hint
+                if part.startswith("json\n"):
+                    part = part[5:]
+                elif part.startswith("json "):
+                    part = part[5:]
+                text = part.strip()
+                break
+
+    # Try direct JSON parse first
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, dict):
+            return _normalize_decision(parsed)
+    except json.JSONDecodeError:
+        pass
+
+    # Try to find JSON object in the text
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            parsed = json.loads(text[start:end + 1])
+            if isinstance(parsed, dict):
+                return _normalize_decision(parsed)
+        except json.JSONDecodeError:
+            pass
+
+    return None
+
+
+def _normalize_decision(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Normalize LLM decision dict to expected format.
+
+    Handles common alternative keys from various LLMs:
+    - "action", "call", "function" → "tool"
+    - "parameters", "params", "input" → "args"
+    - "finish", "complete", "done" (as value) → {"done": true}
+    """
+    # Already has "tool" key — good
+    if "tool" in parsed:
+        # Normalize args alternatives
+        if "args" not in parsed:
+            for alt in ("parameters", "params", "input", "arguments"):
+                if alt in parsed:
+                    parsed["args"] = parsed.pop(alt)
+                    break
+            else:
+                parsed["args"] = {}
+        return parsed
+
+    # Already has "done" key — good
+    if "done" in parsed:
+        return parsed
+
+    # Check for "finish"/"complete" as signal
+    for done_key in ("finish", "complete", "completed"):
+        if done_key in parsed and parsed[done_key] is True:
+            return {"done": True, "message": parsed.get("message", "Task completed.")}
+
+    # Map alternative tool keys
+    for alt_tool in ("action", "call", "function", "function_call", "name"):
+        if alt_tool in parsed:
+            tool_val = parsed[alt_tool]
+            # If the value is a descriptive string (not a tool name), skip
+            if isinstance(tool_val, str) and len(tool_val) < 100:
+                # Try to extract tool name from the value
+                result = {"tool": tool_val, "args": {}}
+                for alt_args in ("parameters", "params", "input", "arguments", "args"):
+                    if alt_args in parsed:
+                        result["args"] = parsed[alt_args] if isinstance(parsed[alt_args], dict) else {}
+                        break
+                return result
+
+    # Return as-is (will fail validation downstream)
+    return parsed
+
+
+def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -> bool:
+    """Check if tool_name is in the available tools list."""
+    if not available_tools:
+        return True  # No restriction if no tools list provided
+    available_ids = {t.get("id", t.get("name", "")) for t in available_tools}
+    return tool_name in available_ids

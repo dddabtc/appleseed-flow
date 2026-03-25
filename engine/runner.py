@@ -21,6 +21,7 @@ from engine.persistence import PersistenceManager
 from engine.hooks.validate_schema import validate_schema_hook
 from engine.schema import load_flow_file, validate_flow
 from engine.state import ExecutionState, SQLiteStateStore
+from engine.steps.agent_loop import execute_agent_loop
 from engine.steps.branch import execute_branch
 from engine.steps.checkpoint import execute_checkpoint
 from engine.steps.human_gate import HumanGateRequired, execute_human_gate
@@ -389,11 +390,18 @@ class FlowRunner:
         """Dispatch a single step to the appropriate handler."""
         step_type = step["type"]
 
-        # Render input templates — except for loop/parallel which manage
+        # Render input templates — except for loop/parallel/agent_loop which manage
         # their own rendering with loop-local variables
-        if step_type in ("loop", "parallel") or step.get("_skip_render"):
+        if step_type in ("loop", "parallel", "agent_loop") or step.get("_skip_render"):
+            # For agent_loop, render scalar template fields
+            if step_type == "agent_loop":
+                rendered_step = dict(step)
+                for key in ("user_instruction", "max_steps"):
+                    if key in rendered_step and isinstance(rendered_step[key], str) and "{{" in rendered_step[key]:
+                        rendered_step[key] = render_template(rendered_step[key], state.data)
+                step_with_rendered = rendered_step
             # For loop, still render top-level template keys like 'items'
-            if step_type == "loop":
+            elif step_type == "loop":
                 rendered_step = dict(step)
                 for key in ("items", "items_var", "max_iterations", "exit_condition"):
                     if key in rendered_step and isinstance(rendered_step[key], str) and "{{" in rendered_step[key]:
@@ -420,6 +428,9 @@ class FlowRunner:
 
         elif step_type == "gate":
             return self._execute_gate(step_with_rendered, state)
+
+        elif step_type == "agent_loop":
+            return self._execute_agent_loop(step_with_rendered, state)
 
         elif step_type == "human":
             raise HumanGateRequired(
@@ -496,6 +507,41 @@ class FlowRunner:
             )
 
         return {"gate_passed": True}
+
+    def _execute_agent_loop(
+        self, step: dict[str, Any], state: ExecutionState
+    ) -> dict[str, Any]:
+        """Execute an agent_loop step — LLM-driven tool selection.
+
+        Injects the LLM adapter and tool executor into the step dict,
+        then delegates to execute_agent_loop.
+        """
+        from engine.steps.llm_call import get_llm_adapter
+        from engine.tools.registry import get_tool
+
+        # Inject LLM adapter
+        llm_adapter = get_llm_adapter()
+        if llm_adapter is None:
+            raise FlowError(
+                error_type=ErrorType.FATAL,
+                message="agent_loop requires an LLM adapter. Call set_llm_adapter() first.",
+                step_id=step.get("id"),
+            )
+
+        def llm_fn(prompt: str) -> str:
+            return llm_adapter(prompt)
+
+        # Inject tool executor
+        def tool_executor(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
+            tool_fn = get_tool(tool_name)
+            if tool_fn is None:
+                return {"success": False, "error": f"Tool '{tool_name}' not found"}
+            return tool_fn(args)
+
+        # Inject callables into the step (not serializable, but used at runtime)
+        step_with_fns = {**step, "_llm_fn": llm_fn, "_tool_executor": tool_executor}
+
+        return execute_agent_loop(step_with_fns, state.data)
 
     def _execute_nested_step(
         self,

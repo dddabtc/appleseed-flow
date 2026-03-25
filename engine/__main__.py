@@ -122,9 +122,9 @@ def main() -> None:
         from engine.llm_mock import wire_mock_llm
         wire_mock_llm()
     else:
-        from engine.llm_litellm import wire_litellm
+        from engine.llm_ollama import wire_ollama
         model = args.llm_model or args.model
-        wire_litellm(model=model, api_base=args.llm_url, think=args.think)
+        wire_ollama(model=model, api_base=args.llm_url, think=args.think)
 
     # Run
     from engine.runner import FlowRunner
