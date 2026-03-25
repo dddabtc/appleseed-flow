@@ -92,6 +92,59 @@ def create_openai_compat_adapter(
     def adapter(prompt: str) -> str:
         return _call_with_metadata(prompt)["content"]
 
+    def chat_with_tools(
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Chat completion with optional OpenAI function calling tools.
+
+        Returns dict with:
+            - content: str (text response, may be None if tool_calls)
+            - tool_calls: list[dict] (each with id, function.name, function.arguments)
+            - usage: dict
+        """
+        payload: dict[str, Any] = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+
+        resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        message = data["choices"][0]["message"]
+        content = message.get("content")
+        raw_tool_calls = message.get("tool_calls") or []
+
+        # Normalize tool_calls to consistent format
+        normalized_tool_calls = []
+        for tc in raw_tool_calls:
+            normalized_tool_calls.append({
+                "id": tc.get("id", ""),
+                "type": tc.get("type", "function"),
+                "function": {
+                    "name": tc.get("function", {}).get("name", ""),
+                    "arguments": tc.get("function", {}).get("arguments", "{}"),
+                },
+            })
+
+        # Build usage from a pseudo-prompt for accounting
+        prompt_text = " ".join(
+            m.get("content") or "" for m in messages if isinstance(m.get("content"), str)
+        )
+        usage = _extract_usage(data, prompt_text, content or "")
+        _record_usage(usage)
+
+        return {
+            "content": content,
+            "tool_calls": normalized_tool_calls,
+            "usage": usage,
+            "raw_response": data,
+        }
+
     def snapshot_usage() -> dict[str, int]:
         return dict(stats)
 
@@ -100,6 +153,7 @@ def create_openai_compat_adapter(
             stats[key] = 0
 
     adapter.call_with_metadata = _call_with_metadata  # type: ignore[attr-defined]
+    adapter.chat_with_tools = chat_with_tools  # type: ignore[attr-defined]
     adapter.snapshot_usage = snapshot_usage  # type: ignore[attr-defined]
     adapter.reset_usage = reset_usage  # type: ignore[attr-defined]
     return adapter

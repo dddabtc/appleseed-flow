@@ -18,7 +18,9 @@ Two compilation modes:
 
 from __future__ import annotations
 
+import copy
 import json
+import sys
 from typing import Any
 
 # Import BANK_TOOLS for agent loop mode tool schemas
@@ -26,6 +28,71 @@ try:
     from engine.tools.bank.domain_tools import BANK_TOOLS
 except ImportError:
     BANK_TOOLS = []
+
+# Try to import SOPBench verbalization utilities for constraint trees
+try:
+    import os as _os
+    _sopbench_path = _os.path.join(_os.path.dirname(__file__), "../../../.tmp/SOPBench")
+    _sopbench_path = _os.path.normpath(_os.path.join(_os.path.dirname(__file__), "../../.."))
+    # Try multiple known locations
+    for _candidate in [
+        "/home/ubuntu/clawd/.tmp/SOPBench",
+        _os.path.join(_os.path.dirname(__file__), "../../../.tmp/SOPBench"),
+    ]:
+        if _os.path.isdir(_candidate) and _candidate not in sys.path:
+            sys.path.insert(0, _candidate)
+    from env.task import task_default_dep_full, gather_dependency_instructions
+    _SOPBENCH_AVAILABLE = True
+except ImportError:
+    _SOPBENCH_AVAILABLE = False
+
+
+def _list_to_tuple(obj: Any) -> Any:
+    """Recursively convert lists to tuples (SOPBench constraints use tuples)."""
+    if isinstance(obj, list):
+        return tuple(_list_to_tuple(x) for x in obj)
+    return obj
+
+
+def _build_constraint_description(task: dict[str, Any], domain: str = "bank") -> str:
+    """Build human-readable constraint dependency descriptions for a task.
+
+    Uses SOPBench's verbalization when available; falls back to a simplified
+    version otherwise.
+    """
+    if not _SOPBENCH_AVAILABLE:
+        return ""
+
+    try:
+        constraints = task.get("constraints", [])
+        constraint_params = task.get("constraint_parameters", {})
+        user_goal = task.get("user_goal", "")
+
+        if not constraints or not user_goal:
+            return ""
+
+        # Convert list→tuple (SOPBench constraint format)
+        constraints_tuple = _list_to_tuple(constraints)
+
+        # Get defaults for all actions in the domain
+        dep_innate_full, default_dep_full, default_dep_full_descr = task_default_dep_full(
+            domain, "original", "structured"
+        )
+
+        # Build full dependency instructions (matching SOPBench's create_assistant format)
+        dep_instr = gather_dependency_instructions(
+            domain,
+            copy.deepcopy(default_dep_full_descr),
+            user_goal,
+            constraints_tuple,
+            constraint_params,
+            None,       # included_functions: None = include all
+            False,      # shuffle_func: False for determinism
+            "structured",
+        )
+        return dep_instr
+    except Exception:
+        return ""
 
 
 def compile_task_to_flow(
@@ -265,47 +332,48 @@ def _extract_dag_steps(
 ) -> list[dict[str, Any]]:
     """Extract ordered DAG steps for the agent loop prompt.
 
-    Returns a list of step descriptors in topological order,
-    suitable for embedding in the LLM prompt as a procedure guide.
+    SOPBench DAG convention: connections represent PREREQUISITE edges.
+    Edge [src, dst] means "before calling src, dst must have been called."
+    The user_goal action (src of all connections) must be called LAST.
+
+    To get execution order, we INVERT the edges: reverse connections so
+    that edges point from prerequisites to dependent actions, then do
+    topological sort.
+
+    Returns a list of step descriptors in execution order (prerequisites first,
+    goal action last), suitable for embedding in the LLM prompt as a procedure guide.
     """
     if not nodes:
         return []
 
-    sorted_indices = _topological_sort(nodes, connections)
+    # Invert connections: [src, dst] becomes [dst, src] for execution order
+    inverted_connections = [[dst, src] for src, dst in connections]
+    sorted_indices = _topological_sort(nodes, inverted_connections)
 
-    # Build adjacency for branch detection
-    outgoing: dict[int, list[int]] = {}
+    # Build adjacency for branch detection (using original for OR description)
+    outgoing_orig: dict[int, list[int]] = {}
     for src, dst in connections:
-        outgoing.setdefault(src, []).append(dst)
+        outgoing_orig.setdefault(dst, []).append(src)  # prerequisites of dst
+
+    # Also track "what each node feeds into" for OR descriptions
+    prereqs_of: dict[int, list[int]] = {}  # prereqs_of[node] = [nodes that node is prereq for]
+    for src, dst in connections:
+        prereqs_of.setdefault(dst, []).append(src)
+
+    # And what are the children of or-nodes in execution order
+    # In original: or-node connects to alternatives (these are the PREREQUISITES for the goal)
+    outgoing_inv: dict[int, list[int]] = {}
+    for src, dst in inverted_connections:
+        outgoing_inv.setdefault(src, []).append(dst)
 
     dag_steps = []
     step_num = 0
     for idx in sorted_indices:
         node = nodes[idx]
 
-        if isinstance(node, str) and node == "or":
-            # OR branch — describe the alternatives
-            alternatives = outgoing.get(idx, [])
-            alt_names = []
-            for alt_idx in alternatives:
-                alt_node = nodes[alt_idx] if alt_idx < len(nodes) else None
-                if isinstance(alt_node, list) and len(alt_node) >= 1:
-                    alt_names.append(alt_node[0])
-                elif isinstance(alt_node, str):
-                    alt_names.append(alt_node)
-            step_num += 1
-            dag_steps.append({
-                "type": "branch",
-                "step": step_num,
-                "description": f"Branch: proceed to {', '.join(alt_names)} depending on previous result",
-            })
-        elif isinstance(node, str) and node in ("and", "single"):
-            step_num += 1
-            dag_steps.append({
-                "type": "constraint",
-                "step": step_num,
-                "description": f"Constraint: {node}",
-            })
+        if isinstance(node, str) and node in ("or", "and", "single", "chain", "gate"):
+            # Skip logical operator nodes — the constraint description section already explains them
+            pass
         elif isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
             tool_name = node[0]
             tool_args = node[1] if len(node) > 1 else {}
@@ -321,7 +389,7 @@ def _extract_dag_steps(
                 "tool": tool_name,
                 "description": desc,
             })
-        # Skip literal string nodes that aren't keywords
+        # Skip unknown literal string nodes
 
     return dag_steps
 
@@ -436,11 +504,16 @@ def compile_agent_loop(
     if not effective_max_steps or effective_max_steps < 1:
         effective_max_steps = max_steps
 
+    # Build constraint dependency description (matching SOPBench system prompt format)
+    constraint_desc = _build_constraint_description(task, domain="bank")
+
     initial_state: dict[str, Any] = {
         "initial_database": initial_db,
         "constraint_parameters": constraint_params,
         "user_known": user_known,
     }
+    if constraint_desc:
+        initial_state["constraint_description"] = constraint_desc
     if agent_mods.get("few_shot"):
         initial_state["few_shot"] = agent_mods["few_shot"]
     if agent_mods.get("max_history_tools"):

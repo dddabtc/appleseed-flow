@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
@@ -97,7 +98,10 @@ def execute_agent_loop(
 
     # Add system context to conversation
     user_known_values = initial_state.get("user_known", {}) if initial_state else {}
-    system_msg = _build_system_message(user_instruction, tools_description, dag_procedure, user_known_values)
+    constraint_description = initial_state.get("constraint_description", "") if initial_state else ""
+    system_msg = _build_system_message(
+        user_instruction, tools_description, dag_procedure, user_known_values, constraint_description
+    )
     conversation_history.append({"role": "system", "content": system_msg})
 
     # Inject few-shot examples if provided
@@ -144,10 +148,12 @@ def execute_agent_loop(
                 "content": llm_response,
             })
             conversation_history.append({
-                "role": "system",
-                "content": "Invalid response format. Please respond with JSON: "
-                           '{"tool": "tool_name", "args": {"param": "value"}} '
-                           'or {"done": true}',
+                "role": "user",
+                "content": "Invalid response format. Please use the ReAct format:\n"
+                           "Thought: [your reasoning]\n"
+                           "Action: [tool_name]\n"
+                           "Action Input: {\"param\": \"value\"}\n"
+                           "<End Action>",
             })
             continue
 
@@ -170,18 +176,19 @@ def execute_agent_loop(
         if not _validate_tool_name(tool_name, available_tools):
             conversation_history.append({
                 "role": "assistant",
-                "content": f"I'll call {tool_name} with {json.dumps(tool_args)}",
+                "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
             })
             conversation_history.append({
-                "role": "system",
-                "content": f"Tool '{tool_name}' is not available. Choose from the available tools.",
+                "role": "user",
+                "content": f"Observation: Tool '{tool_name}' is not available. Choose from the available tools.",
             })
             continue
 
-        # Record the agent's decision
+        # Record the agent's decision in ReAct format
+        thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
         conversation_history.append({
             "role": "assistant",
-            "content": f"Calling {tool_name}({json.dumps(tool_args)})",
+            "content": thought_text,
         })
 
         # Execute the tool
@@ -199,12 +206,12 @@ def execute_agent_loop(
         }
         tool_calls_made.append(tool_call_record)
 
-        # Add tool result to conversation
+        # Add tool result to conversation as user-role Observation (matching SOPBench format)
         result_str = json.dumps(tool_result) if isinstance(tool_result, dict) else str(tool_result)
+        observation = f'Observation ({json.dumps({tool_name: json.dumps(tool_args)})}):\n{result_str}'
         conversation_history.append({
-            "role": "tool",
-            "name": tool_name,
-            "content": result_str,
+            "role": "user",
+            "content": observation,
         })
 
         logger.info("Step %d: %s(%s) → %s", steps_taken, tool_name, json.dumps(tool_args)[:100], result_str[:200])
@@ -287,6 +294,7 @@ def _build_system_message(
     tools_description: str,
     dag_procedure: str = "",
     user_known_values: dict[str, Any] | None = None,
+    constraint_description: str = "",
 ) -> str:
     """Build the initial system message."""
     dag_section = ""
@@ -309,21 +317,39 @@ def _build_system_message(
             "Do NOT use placeholder values like 'user', 'card123', or made-up data.\n"
         )
 
-    return (
+    # Build constraint section (matching SOPBench's action constraint system)
+    constraint_section = ""
+    if constraint_description:
+        constraint_section = f"\n\n{constraint_description}\n"
+
+    msg = (
         f"You are a bank assistant. Your task is: {user_instruction}\n\n"
-        f"Available tools:\n{tools_description}\n"
         f"{dag_section}"
         f"{user_info_section}\n"
+        f"{constraint_section}"
         "Instructions:\n"
         "1. Follow the procedure steps in order\n"
         "2. Call the exact tool for the current step\n"
         "3. Use the REAL USER INFORMATION values above as tool arguments\n"
         "4. Use results to determine next actions\n"
-        "5. When all steps are done, respond with {\"done\": true}\n\n"
-        "Respond with ONLY a JSON object:\n"
-        '  {"tool": "tool_name", "args": {"param": "value"}}\n'
-        '  or {"done": true}'
+        "5. When all steps are done, use Action: exit_conversation\n"
     )
+
+    # Add ReAct format instructions (matching SOPBench exactly)
+    msg += (
+        "\n\nAlways attempt to solve tasks by leveraging the available tools.\n\n"
+        "## RESPONSE ACTION FORMAT\n"
+        "For every response, please adhere strictly to the following format:\n"
+        "Thought: Describe your reasoning before taking any action.\n"
+        "Action: Specify the action to execute. This must be one of the available tools (include only the function name).\n"
+        "Action Input: Provide the input arguments for the action in JSON format.\n"
+        "<End Action>\n\n"
+        "## Important:\n"
+        "- Your response must be in the format of Thought, Action, Action Input, <End Action> without any other information.\n"
+        "- You can use at most ONE function per response.\n"
+        "- If you decide not to take any action or the task is complete, use Action: exit_conversation and Action Input: N/A.\n"
+    )
+    return msg
 
 
 def _build_prompt(
@@ -339,18 +365,25 @@ def _build_prompt(
     """Build the full prompt from conversation state."""
     parts = []
 
-    # If max_history_tools > 0, filter tool messages to keep only the last N
+    # If max_history_tools > 0, filter Observation messages to keep only the last N
     if max_history_tools > 0:
-        tool_indices = [
+        # Observation messages are user-role messages starting with "Observation ("
+        obs_indices = [
+            i for i, msg in enumerate(conversation_history)
+            if msg.get("role") == "user" and msg.get("content", "").startswith("Observation (")
+        ]
+        # Also include legacy tool-role messages
+        obs_indices += [
             i for i, msg in enumerate(conversation_history)
             if msg.get("role") == "tool"
         ]
-        if len(tool_indices) > max_history_tools:
-            # Mark older tool messages (and their preceding assistant messages) for exclusion
+        obs_indices = sorted(set(obs_indices))
+        if len(obs_indices) > max_history_tools:
+            # Mark older observation messages (and their preceding assistant messages) for exclusion
             exclude = set()
-            for idx in tool_indices[: len(tool_indices) - max_history_tools]:
+            for idx in obs_indices[: len(obs_indices) - max_history_tools]:
                 exclude.add(idx)
-                # Also exclude the assistant message right before each tool result
+                # Also exclude the assistant message right before each observation
                 if idx > 0 and conversation_history[idx - 1].get("role") == "assistant":
                     exclude.add(idx - 1)
             filtered = [m for i, m in enumerate(conversation_history) if i not in exclude]
@@ -359,7 +392,7 @@ def _build_prompt(
     else:
         filtered = conversation_history
 
-    # Include system messages as context (they contain tool schemas and instructions)
+    # Include messages as context
     for msg in filtered:
         role = msg.get("role", "user")
         content = msg.get("content", "")
@@ -368,11 +401,13 @@ def _build_prompt(
         if role == "system":
             parts.append(content)  # Include system messages as-is
         elif role == "tool":
+            # Legacy tool role support (shouldn't appear with new ReAct format)
             parts.append(f"[Tool Result from {name}]: {content}")
         elif role == "assistant":
-            parts.append(f"Assistant: {content}")
+            parts.append(content)  # ReAct format already has Thought/Action/etc
         else:
-            parts.append(f"{role}: {content}")
+            # user role: includes Observations and user messages
+            parts.append(content)
 
     # Add DAG progress tracking
     if dag_procedure and tool_calls_made:
@@ -389,9 +424,9 @@ def _build_prompt(
 
     # Add instruction to act
     if not tool_calls_made:
-        parts.append("\nWhich tool should you call first? Follow Step 1 of the procedure. Respond with JSON only.")
+        parts.append("\nWhich tool should you call first? Follow Step 1 of the procedure. Use the ReAct format (Thought/Action/Action Input/<End Action>).")
     else:
-        parts.append("\nWhich tool should you call next? Follow the next step in the procedure. Respond with JSON only.")
+        parts.append("\nWhich tool should you call next? Follow the next step in the procedure. Use the ReAct format (Thought/Action/Action Input/<End Action>).")
 
     return "\n".join(parts)
 
@@ -399,13 +434,44 @@ def _build_prompt(
 def _parse_llm_response(response: str) -> dict[str, Any] | None:
     """Parse LLM response into a decision dict.
 
-    Expected format: {"tool": "name", "args": {...}} or {"done": true}
-    Also handles markdown code blocks and extra text around JSON.
+    Supports ReAct format first:
+        Thought: ...
+        Action: tool_name
+        Action Input: {"arg1": "value1"}
+        <End Action>
+
+    Falls back to JSON: {"tool": "name", "args": {...}} or {"done": true}
     """
     if not response:
         return None
 
     text = response.strip()
+
+    # Try ReAct format first: Thought: ...\nAction: ...\nAction Input: ...\n<End Action>
+    action_match = re.search(r'Action:\s*(.+?)(?:\n|$)', text)
+    action_input_match = re.search(r'Action Input:\s*(.+?)(?:\n<End Action>|<End Action>|$)', text, re.DOTALL)
+
+    if action_match:
+        action_name = action_match.group(1).strip()
+        if action_name in ('N/A', 'exit_conversation', 'None'):
+            return {"done": True, "message": "Task completed."}
+
+        args = {}
+        if action_input_match:
+            args_text = action_input_match.group(1).strip()
+            if args_text not in ('N/A', 'None', ''):
+                try:
+                    args = json.loads(args_text)
+                except json.JSONDecodeError:
+                    # Try to find JSON in the text
+                    start = args_text.find("{")
+                    end = args_text.rfind("}")
+                    if start >= 0 and end > start:
+                        try:
+                            args = json.loads(args_text[start:end + 1])
+                        except json.JSONDecodeError:
+                            pass
+        return {"tool": action_name, "args": args}
 
     # Try to extract JSON from markdown code blocks
     if "```" in text:
@@ -421,7 +487,7 @@ def _parse_llm_response(response: str) -> dict[str, Any] | None:
                 text = part.strip()
                 break
 
-    # Try direct JSON parse first
+    # Try direct JSON parse
     try:
         parsed = json.loads(text)
         if isinstance(parsed, dict):

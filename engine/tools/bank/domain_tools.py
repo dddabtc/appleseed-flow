@@ -254,6 +254,42 @@ BANK_TOOLS: list[dict[str, Any]] = [
 ]
 
 
+def get_openai_tools_schema() -> list[dict]:
+    """Convert BANK_TOOLS to OpenAI function calling format."""
+    tools = []
+    seen_ids: set[str] = set()
+    for tool in BANK_TOOLS:
+        tool_id = tool["id"]
+        # Skip duplicates (authenticate_admin_password appears twice)
+        if tool_id in seen_ids:
+            continue
+        seen_ids.add(tool_id)
+
+        properties: dict[str, Any] = {}
+        required: list[str] = []
+        for param_name, param_info in tool.get("input_schema", {}).items():
+            if isinstance(param_info, dict):
+                properties[param_name] = {"type": param_info.get("type", "string")}
+                if param_info.get("required"):
+                    required.append(param_name)
+            else:
+                properties[param_name] = {"type": "string"}
+
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": tool_id,
+                "description": tool.get("description", ""),
+                "parameters": {
+                    "type": "object",
+                    "properties": properties,
+                    "required": required,
+                },
+            },
+        })
+    return tools
+
+
 def register_bank_tools() -> None:
     """Register all bank-domain tools as stub handlers in the tool registry."""
     from engine.tools.registry import ToolDefinition, register_tool

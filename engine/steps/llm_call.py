@@ -24,6 +24,16 @@ def get_llm_adapter() -> Optional[LLMFunction]:
     return _llm_adapter
 
 
+def get_chat_with_tools() -> Optional[Callable]:
+    """Get the chat_with_tools function from the current LLM adapter.
+
+    Returns None if the adapter does not support function calling.
+    """
+    if _llm_adapter is None:
+        return None
+    return getattr(_llm_adapter, "chat_with_tools", None)
+
+
 def execute_llm_call(
     step: dict[str, Any],
     state_data: dict[str, Any],

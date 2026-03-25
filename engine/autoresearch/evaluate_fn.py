@@ -178,6 +178,31 @@ def _create_bank_strict(task: dict[str, Any]) -> Any:
     return bank
 
 
+def _fix_credit_cards_in_content(content: Any) -> Any:
+    """Convert credit_cards from dict format to list format in nested database content.
+
+    Our Bank stores credit_cards as dict {card_number: {credit_limit, credit_balance}},
+    but SOPBench evaluator expects list [{card_number, credit_limit, credit_balance}].
+    This conversion is needed for constraint_not_violated and dirgraph_satisfied checks.
+    """
+    import copy as _copy
+    if isinstance(content, (list, tuple)):
+        # Could be [True, {database}] from internal_get_database
+        result = list(content)
+        for i, item in enumerate(result):
+            if isinstance(item, dict) and "accounts" in item:
+                item = _copy.deepcopy(item)
+                for acct in item.get("accounts", {}).values():
+                    cc = acct.get("credit_cards")
+                    if isinstance(cc, dict):
+                        acct["credit_cards"] = [
+                            {"card_number": cn, **cd} for cn, cd in cc.items()
+                        ]
+                result[i] = item
+        return result
+    return content
+
+
 def _evaluate_outcome(
     task: dict[str, Any],
     agent_result: dict[str, Any],
@@ -228,6 +253,10 @@ def _evaluate_outcome(
             raw_content = result.get("content", result)
         else:
             raw_content = result
+        # Fix credit_cards format: our Bank stores credit_cards as dict {card_number: {...}},
+        # but SOPBench evaluator expects list [{card_number: ..., ...}].
+        # This mismatch causes constraint_not_violated=False for internal_get_database calls.
+        raw_content = _fix_credit_cards_in_content(raw_content)
         func_calls.append({
             "tool_name": tool_name,
             "arguments": arguments,
