@@ -48,7 +48,7 @@ class TestDirectImports:
         assert hasattr(InnerLoop, "should_stop")
         assert hasattr(InnerLoop, "PHASE_SIZES")
         assert isinstance(InnerLoop.PHASE_SIZES, dict)
-        assert "coarse" in InnerLoop.PHASE_SIZES
+        assert "smoke" in InnerLoop.PHASE_SIZES
 
     def test_acceptance_gates_module(self):
         from engine.autoresearch.acceptance_gates import GateDecision, acceptance_gate, check_stop_condition
@@ -63,9 +63,15 @@ class TestDirectImports:
         from engine.autoresearch.evaluate_fn import (
             EvaluateFn, make_evaluate_fn, SUBSET_SIZES, MODE_ALIASES, _select_subset, _evaluate_outcome
         )
-        assert "coarse" in SUBSET_SIZES
-        assert MODE_ALIASES["smoke"] == "coarse"
-        assert MODE_ALIASES["poc"] == "fine"
+        assert "smoke" in SUBSET_SIZES
+        assert "poc" in SUBSET_SIZES
+        assert SUBSET_SIZES["smoke"] == 5
+        assert SUBSET_SIZES["poc"] == 20
+        assert MODE_ALIASES["smoke"] == "smoke"
+        assert MODE_ALIASES["poc"] == "poc"
+        # Legacy aliases map to canonical names
+        assert MODE_ALIASES["coarse"] == "smoke"
+        assert MODE_ALIASES["fine"] == "poc"
 
     def test_hypothesis_selector_module(self):
         from engine.autoresearch.hypothesis_selector import select_hypothesis, _catalog, _default_hypothesis

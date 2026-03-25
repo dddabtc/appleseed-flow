@@ -15,33 +15,36 @@ class TestRoundResult:
     def test_default_creation(self):
         r = RoundResult(round_num=0)
         assert r.round_num == 0
-        assert r.coarse_score is None
-        assert r.fine_score is None
+        assert r.smoke_score is None
+        assert r.poc_score is None
         assert r.full_score is None
         assert r.gate_decision is None
         assert r.failure_distribution == {}
         assert r.elapsed_seconds == 0.0
         assert r.cost_usd == 0.0
 
-    def test_smoke_score_alias(self):
-        r = RoundResult(round_num=0, coarse_score=0.75)
-        assert r.smoke_score == 0.75
+    def test_backward_compat_coarse_alias(self):
+        """coarse_score is a backward compat property alias for smoke_score."""
+        r = RoundResult(round_num=0, smoke_score=0.75)
+        assert r.coarse_score == 0.75
 
-    def test_poc_score_alias(self):
-        r = RoundResult(round_num=0, fine_score=0.80)
-        assert r.poc_score == 0.80
+    def test_backward_compat_fine_alias(self):
+        """fine_score is a backward compat property alias for poc_score."""
+        r = RoundResult(round_num=0, poc_score=0.80)
+        assert r.fine_score == 0.80
 
     def test_with_details(self):
         r = RoundResult(
             round_num=1,
-            coarse_score=0.5,
-            fine_score=0.6,
+            smoke_score=0.5,
+            poc_score=0.6,
             full_score=0.65,
             failure_distribution={"retrieval_miss": 3},
             elapsed_seconds=10.5,
             cost_usd=0.01,
         )
-        assert r.coarse_score == 0.5
+        assert r.smoke_score == 0.5
+        assert r.poc_score == 0.6
         assert r.full_score == 0.65
         assert r.failure_distribution["retrieval_miss"] == 3
 
@@ -100,8 +103,8 @@ class TestInnerLoopInstantiation:
         assert loop.regression_reject_threshold == 0.03
 
     def test_phase_sizes(self):
-        assert InnerLoop.PHASE_SIZES["coarse"] == 20
-        assert InnerLoop.PHASE_SIZES["fine"] == 50
+        assert InnerLoop.PHASE_SIZES["smoke"] == 5
+        assert InnerLoop.PHASE_SIZES["poc"] == 20
         assert InnerLoop.PHASE_SIZES["full"] is None
 
     def test_should_stop_initially(self):

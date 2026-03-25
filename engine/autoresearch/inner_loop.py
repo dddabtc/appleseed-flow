@@ -18,8 +18,8 @@ class RoundResult:
     """Result of one autoresearch round."""
 
     round_num: int
-    coarse_score: float | None = None
-    fine_score: float | None = None
+    smoke_score: float | None = None
+    poc_score: float | None = None
     full_score: float | None = None
     gate_decision: GateDecision | None = None
     failure_distribution: dict[str, int] = field(default_factory=dict)
@@ -29,12 +29,14 @@ class RoundResult:
     details: dict[str, Any] = field(default_factory=dict)
 
     @property
-    def smoke_score(self) -> float | None:
-        return self.coarse_score
+    def coarse_score(self) -> float | None:
+        """Backward compat alias for smoke_score."""
+        return self.smoke_score
 
     @property
-    def poc_score(self) -> float | None:
-        return self.fine_score
+    def fine_score(self) -> float | None:
+        """Backward compat alias for poc_score."""
+        return self.poc_score
 
 
 @dataclass
@@ -57,7 +59,7 @@ class ExperimentState:
 class InnerLoop:
     """Implements the Python equivalent of the YAML autoresearch flow."""
 
-    PHASE_SIZES = {"coarse": 20, "fine": 50, "full": None}
+    PHASE_SIZES = {"smoke": 5, "poc": 20, "full": None}
 
     def __init__(
         self,
@@ -107,68 +109,68 @@ class InnerLoop:
             result.details["hypothesis_selection"] = (hypothesis or {}).get("selection_metadata", {})
         self._budget_gate(result, phase="hypothesis_selection")
 
-        coarse_score, coarse_details = evaluate_fn(
-            count=self.PHASE_SIZES["coarse"],
-            mode="coarse",
+        smoke_score, smoke_details = evaluate_fn(
+            count=self.PHASE_SIZES["smoke"],
+            mode="smoke",
             hypothesis=hypothesis,
         )
-        result.coarse_score = coarse_score
-        result.details["coarse"] = coarse_details
-        result.details["phase_scores"]["coarse"] = coarse_score
-        self._add_usage(result, coarse_details.get("llm_usage"))
-        self._budget_gate(result, phase="coarse")
+        result.smoke_score = smoke_score
+        result.details["smoke"] = smoke_details
+        result.details["phase_scores"]["smoke"] = smoke_score
+        self._add_usage(result, smoke_details.get("llm_usage"))
+        self._budget_gate(result, phase="smoke")
 
-        coarse_analysis, coarse_usage = self._analyze_phase(
-            phase="coarse",
+        smoke_analysis, smoke_usage = self._analyze_phase(
+            phase="smoke",
             hypothesis=hypothesis or {},
-            score=coarse_score,
-            details=coarse_details,
+            score=smoke_score,
+            details=smoke_details,
         )
-        result.details["phase_analyses"]["coarse"] = coarse_analysis
-        self._add_usage(result, coarse_usage)
-        self._budget_gate(result, phase="coarse_analysis")
+        result.details["phase_analyses"]["smoke"] = smoke_analysis
+        self._add_usage(result, smoke_usage)
+        self._budget_gate(result, phase="smoke_analysis")
 
         stop_after_phase = False
         stopped_at = None
-        if coarse_score is None or coarse_score == 0.0:
+        if smoke_score is None or smoke_score == 0.0:
             stop_after_phase = True
-            stopped_at = "coarse"
-        elif not coarse_analysis.get("has_signal", coarse_score > self.state.baseline_score):
+            stopped_at = "smoke"
+        elif not smoke_analysis.get("has_signal", smoke_score > self.state.baseline_score):
             stop_after_phase = True
-            stopped_at = "coarse"
-        elif coarse_analysis.get("recommendation") == "abort":
+            stopped_at = "smoke"
+        elif smoke_analysis.get("recommendation") == "abort":
             stop_after_phase = True
-            stopped_at = "coarse"
+            stopped_at = "smoke"
 
         if not stop_after_phase:
-            fine_score, fine_details = evaluate_fn(
-                count=self.PHASE_SIZES["fine"],
-                mode="fine",
+            poc_score, poc_details = evaluate_fn(
+                count=self.PHASE_SIZES["poc"],
+                mode="poc",
                 hypothesis=hypothesis,
             )
-            result.fine_score = fine_score
-            result.details["fine"] = fine_details
-            result.details["phase_scores"]["fine"] = fine_score
-            self._add_usage(result, fine_details.get("llm_usage"))
-            self._budget_gate(result, phase="fine")
+            result.poc_score = poc_score
+            result.details["poc"] = poc_details
+            result.details["phase_scores"]["poc"] = poc_score
+            self._add_usage(result, poc_details.get("llm_usage"))
+            self._budget_gate(result, phase="poc")
 
-            fine_analysis, fine_usage = self._analyze_phase(
-                phase="fine",
+            poc_analysis, poc_usage = self._analyze_phase(
+                phase="poc",
                 hypothesis=hypothesis or {},
-                score=fine_score,
-                details=fine_details,
-                coarse_analysis=coarse_analysis,
+                score=poc_score,
+                details=poc_details,
+                smoke_analysis=smoke_analysis,
             )
-            result.details["phase_analyses"]["fine"] = fine_analysis
-            self._add_usage(result, fine_usage)
-            self._budget_gate(result, phase="fine_analysis")
+            result.details["phase_analyses"]["poc"] = poc_analysis
+            self._add_usage(result, poc_usage)
+            self._budget_gate(result, phase="poc_analysis")
 
-            if fine_analysis.get("recommendation") == "abort":
+            if poc_analysis.get("recommendation") == "abort":
                 stop_after_phase = True
-                stopped_at = "fine"
-            elif not fine_analysis.get("viable_for_scale", fine_score >= self.state.baseline_score):
+                stopped_at = "poc"
+            elif not poc_analysis.get("viable_for_scale", poc_score >= self.state.baseline_score):
                 stop_after_phase = True
-                stopped_at = "fine"
+                stopped_at = "poc"
 
         if not stop_after_phase:
             full_score, full_details = evaluate_fn(
@@ -183,7 +185,7 @@ class InnerLoop:
             self._budget_gate(result, phase="full")
             result.failure_distribution = self._extract_failure_distribution(full_details)
         else:
-            last_phase_details = result.details.get(stopped_at or "coarse", {})
+            last_phase_details = result.details.get(stopped_at or "smoke", {})
             result.failure_distribution = self._extract_failure_distribution(last_phase_details)
 
         telescope_summary, telescope_usage = self._summarize_telescope(result, stopped_at=stopped_at)
@@ -200,7 +202,7 @@ class InnerLoop:
         if current_score is None:
             current_score = telescope_summary.get("final_score")
         if current_score is None:
-            current_score = result.fine_score if result.fine_score is not None else (result.coarse_score or 0.0)
+            current_score = result.poc_score if result.poc_score is not None else (result.smoke_score or 0.0)
 
         consecutive_rejects = sum(
             1 for previous in reversed(self.state.rounds)
@@ -265,20 +267,20 @@ class InnerLoop:
         hypothesis: dict[str, Any],
         score: float | None,
         details: dict[str, Any],
-        coarse_analysis: dict[str, Any] | None = None,
+        smoke_analysis: dict[str, Any] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         summary = self._compact_eval_summary(score, details)
         base_delta = (score or 0.0) - self.state.baseline_score
 
-        if phase == "coarse":
+        if phase == "smoke":
             prompt = f"""
-Analyze the coarse autoresearch phase.
+Analyze the smoke autoresearch phase.
 
 Hypothesis:
 {json.dumps(hypothesis, indent=2)}
 
 Baseline score: {self.state.baseline_score}
-Coarse summary:
+Smoke summary:
 {json.dumps(summary, indent=2)}
 
 Respond with JSON:
@@ -287,8 +289,8 @@ Respond with JSON:
   "signal_categories": ["..."],
   "weak_categories": ["..."],
   "dead_categories": ["..."],
-  "coarse_delta": {base_delta},
-  "recommendation": "fine_tune|skip_to_analysis|abort"
+  "smoke_delta": {base_delta},
+  "recommendation": "poc|skip_to_analysis|abort"
 }}
 """.strip()
             fallback = {
@@ -296,21 +298,20 @@ Respond with JSON:
                 "signal_categories": [],
                 "weak_categories": list(summary["error_breakdown"].keys())[:3],
                 "dead_categories": [],
-                "coarse_delta": base_delta,
-                "recommendation": "fine_tune" if base_delta > 0 else "skip_to_analysis",
+                "smoke_delta": base_delta,
+                "recommendation": "poc" if base_delta > 0 else "skip_to_analysis",
             }
         else:
             prompt = f"""
-Analyze the fine autoresearch phase.
+Analyze the poc autoresearch phase.
 
 Hypothesis:
 {json.dumps(hypothesis, indent=2)}
 
-Baseline score: {self.state.baseline_score}
-Coarse analysis:
-{json.dumps(coarse_analysis or {}, indent=2)}
+Smoke analysis:
+{json.dumps(smoke_analysis or {}, indent=2)}
 
-Fine summary:
+POC summary:
 {json.dumps(summary, indent=2)}
 
 Respond with JSON:
@@ -318,18 +319,17 @@ Respond with JSON:
   "weak_spots_resolved": true,
   "new_regressions": [],
   "viable_for_scale": true,
-  "fine_tune_delta": {base_delta},
-  "recommendation": "scale|iterate_fine_tune|abort"
+  "poc_delta": {base_delta},
+  "recommendation": "scale|iterate_poc|abort"
 }}
 """.strip()
             fallback = {
                 "weak_spots_resolved": base_delta >= 0,
                 "new_regressions": [],
                 "viable_for_scale": base_delta >= -self.regression_reject_threshold,
-                "fine_tune_delta": base_delta,
-                "recommendation": "scale" if base_delta >= 0 else "iterate_fine_tune",
+                "poc_delta": base_delta,
+                "recommendation": "scale" if base_delta >= 0 else "iterate_poc",
             }
-
         try:
             parsed, metadata = call_json(
                 prompt,
@@ -353,11 +353,11 @@ Respond with JSON:
         final_score = (
             result.full_score
             if result.full_score is not None
-            else result.fine_score
-            if result.fine_score is not None
-            else result.coarse_score
+            else result.poc_score
+            if result.poc_score is not None
+            else result.smoke_score
         )
-        completed_phases = [phase for phase in ("coarse", "fine", "full") if phase_scores.get(phase) is not None]
+        completed_phases = [phase for phase in ("smoke", "poc", "full") if phase_scores.get(phase) is not None]
         prompt = f"""
 Summarize the telescope evaluation for this round.
 
@@ -380,7 +380,7 @@ Respond with JSON:
   "metric_improved": true,
   "signal_strength": "strong|moderate|weak|noise",
   "per_category": {{}},
-  "sample_sizes": {{"coarse": 20, "fine": 50, "full": 134}}
+  "sample_sizes": {{"smoke": 5, "poc": 20, "full": 134}}
 }}
 """.strip()
         fallback = {
@@ -389,9 +389,9 @@ Respond with JSON:
             "stopped_at": stopped_at,
             "primary_delta": (final_score or 0.0) - self.state.baseline_score,
             "metric_improved": (final_score or 0.0) > self.state.baseline_score,
-            "signal_strength": self._heuristic_signal_strength(final_score or 0.0, result.coarse_score, result.fine_score),
+            "signal_strength": self._heuristic_signal_strength(final_score or 0.0, result.smoke_score, result.poc_score),
             "per_category": result.failure_distribution,
-            "sample_sizes": {"coarse": 20, "fine": 50, "full": 134},
+            "sample_sizes": {"smoke": 5, "poc": 20, "full": 134},
         }
         try:
             parsed, metadata = call_json(
@@ -446,10 +446,10 @@ Answer all five questions in JSON:
             "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
             "signal_strength": telescope_summary.get(
                 "signal_strength",
-                self._heuristic_signal_strength(result.full_score or 0.0, result.coarse_score, result.fine_score),
+                self._heuristic_signal_strength(result.full_score or 0.0, result.smoke_score, result.poc_score),
             ),
             "recommended_next_move": "accept"
-            if (result.full_score or result.fine_score or result.coarse_score or 0.0) - self.state.baseline_score >= self.target_threshold
+            if (result.full_score or result.poc_score or result.smoke_score or 0.0) - self.state.baseline_score >= self.target_threshold
             else "explore",
             "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
         }
@@ -550,10 +550,10 @@ Respond with JSON:
     def _heuristic_signal_strength(
         self,
         full_score: float,
-        coarse_score: float | None,
-        fine_score: float | None,
+        smoke_score: float | None,
+        poc_score: float | None,
     ) -> str:
-        scores = [score for score in [coarse_score, fine_score, full_score] if score is not None]
+        scores = [score for score in [smoke_score, poc_score, full_score] if score is not None]
         if not scores:
             return "noise"
         delta = full_score - self.state.baseline_score
@@ -603,11 +603,12 @@ Respond with JSON:
         entry = {
             "round": result.round_num,
             "timestamp": time.time(),
-            "coarse_score": result.coarse_score,
-            "fine_score": result.fine_score,
+            "smoke_score": result.smoke_score,
+            "poc_score": result.poc_score,
             "full_score": result.full_score,
-            "smoke_score": result.coarse_score,
-            "poc_score": result.fine_score,
+            # backward compat aliases
+            "coarse_score": result.smoke_score,
+            "fine_score": result.poc_score,
             "verdict": result.gate_decision.verdict if result.gate_decision else "N/A",
             "confidence": result.gate_decision.confidence if result.gate_decision else "N/A",
             "reason": result.gate_decision.reason if result.gate_decision else "",

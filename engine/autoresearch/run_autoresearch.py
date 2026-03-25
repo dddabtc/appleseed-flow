@@ -69,8 +69,8 @@ def _resume_state(ledger_entries: list[dict], loop: InnerLoop) -> int:
     for entry in ledger_entries:
         rr = RoundResult(
             round_num=entry["round"],
-            coarse_score=entry.get("coarse_score", entry.get("smoke_score")),
-            fine_score=entry.get("fine_score", entry.get("poc_score")),
+            smoke_score=entry.get("smoke_score", entry.get("coarse_score")),
+            poc_score=entry.get("poc_score", entry.get("fine_score")),
             full_score=entry.get("full_score"),
             elapsed_seconds=entry.get("elapsed_seconds", 0.0),
             failure_distribution=entry.get("failure_distribution", {}),
@@ -103,9 +103,9 @@ def _resume_state(ledger_entries: list[dict], loop: InnerLoop) -> int:
             loop.state.accept_count += 1
             accepted_score = entry.get("full_score")
             if accepted_score is None:
-                accepted_score = entry.get("fine_score", entry.get("poc_score"))
+                accepted_score = entry.get("poc_score", entry.get("fine_score"))
             if accepted_score is None:
-                accepted_score = entry.get("coarse_score", entry.get("smoke_score"))
+                accepted_score = entry.get("smoke_score", entry.get("coarse_score"))
             if accepted_score is not None:
                 loop.state.current_score = accepted_score
         elif v == "REJECT":
@@ -229,7 +229,7 @@ def main() -> None:
         if hypothesis.get("rationale"):
             print(f"    Why: {hypothesis['rationale']}")
 
-        # Run round (coarse → fine → full)
+        # Run round (smoke → poc → full)
         result = loop.run_round(
             round_num=round_num,
             evaluate_fn=eval_fn,
@@ -239,7 +239,7 @@ def main() -> None:
         # Print results
         verdict = result.gate_decision.verdict if result.gate_decision else "?"
         emoji = {"ACCEPT": "✅", "REJECT": "❌", "EXPLORE": "🔍"}.get(verdict, "❓")
-        print(f"    Coarse: {result.coarse_score}  Fine: {result.fine_score}  "
+        print(f"    Smoke: {result.smoke_score}  POC: {result.poc_score}  "
               f"Full: {result.full_score}")
         print(f"    {emoji} {verdict}: {result.gate_decision.reason if result.gate_decision else 'N/A'}")
         print(f"    Cost: ${result.cost_usd:.4f} (total ${loop.state.total_cost_usd:.4f})")
@@ -299,8 +299,8 @@ def main() -> None:
         f"**Cost:** ${summary['total_cost_usd']:.4f}  ",
         f"**Elapsed:** {summary['elapsed_total']:.1f}s\n",
         "## Round-by-Round Progression\n",
-        "| Round | Hypothesis | Coarse | Fine | Full | Verdict |",
-        "|-------|-----------|--------|------|------|---------|",
+        "| Round | Hypothesis | Smoke | POC | Full | Verdict |",
+        "|-------|-----------|-------|-----|------|---------|",
     ]
 
     best_score = summary['baseline_score']
@@ -308,14 +308,14 @@ def main() -> None:
     for rr in loop.state.rounds:
         v = rr.gate_decision.verdict if rr.gate_decision else "?"
         hyp_name = (rr.details.get("hypothesis") or {}).get("name", "")
-        candidate_best = rr.full_score if rr.full_score is not None else rr.fine_score if rr.fine_score is not None else rr.coarse_score
+        candidate_best = rr.full_score if rr.full_score is not None else rr.poc_score if rr.poc_score is not None else rr.smoke_score
         if candidate_best is not None and candidate_best > best_score:
             best_score = candidate_best
             best_hypothesis = hyp_name or f"round_{rr.round_num}"
         report_lines.append(
             f"| {rr.round_num} | {hyp_name} | "
-            f"{rr.coarse_score if rr.coarse_score is not None else '-'} | "
-            f"{rr.fine_score if rr.fine_score is not None else '-'} | "
+            f"{rr.smoke_score if rr.smoke_score is not None else '-'} | "
+            f"{rr.poc_score if rr.poc_score is not None else '-'} | "
             f"{rr.full_score if rr.full_score is not None else '-'} | {v} |"
         )
 

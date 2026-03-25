@@ -15,39 +15,33 @@ from engine.autoresearch.evaluate_fn import (
 class TestSubsetSizes:
     """Test subset size constants."""
 
-    def test_coarse_size(self):
-        assert SUBSET_SIZES["coarse"] == 20
-
-    def test_fine_size(self):
-        assert SUBSET_SIZES["fine"] == 50
-
-    def test_full_is_none(self):
-        assert SUBSET_SIZES["full"] is None
-
     def test_smoke_is_5(self):
         assert SUBSET_SIZES["smoke"] == 5
 
     def test_poc_is_20(self):
         assert SUBSET_SIZES["poc"] == 20
 
+    def test_full_is_none(self):
+        assert SUBSET_SIZES["full"] is None
+
 
 class TestModeAliases:
     """Test mode alias mappings."""
 
-    def test_smoke_to_coarse(self):
-        assert MODE_ALIASES["smoke"] == "coarse"
+    def test_smoke_to_smoke(self):
+        assert MODE_ALIASES["smoke"] == "smoke"
 
-    def test_poc_to_fine(self):
-        assert MODE_ALIASES["poc"] == "fine"
-
-    def test_coarse_to_coarse(self):
-        assert MODE_ALIASES["coarse"] == "coarse"
-
-    def test_fine_to_fine(self):
-        assert MODE_ALIASES["fine"] == "fine"
+    def test_poc_to_poc(self):
+        assert MODE_ALIASES["poc"] == "poc"
 
     def test_full_to_full(self):
         assert MODE_ALIASES["full"] == "full"
+
+    def test_legacy_coarse_to_smoke(self):
+        assert MODE_ALIASES["coarse"] == "smoke"
+
+    def test_legacy_fine_to_poc(self):
+        assert MODE_ALIASES["fine"] == "poc"
 
 
 class TestSelectSubset:
@@ -63,23 +57,23 @@ class TestSelectSubset:
 
     def test_count_larger_than_tasks(self):
         tasks = self._make_tasks(5)
-        result = _select_subset(tasks, 100, "coarse")
+        result = _select_subset(tasks, 100, "smoke")
         assert len(result) == 5
 
-    def test_coarse_returns_count(self):
+    def test_smoke_returns_count(self):
         tasks = self._make_tasks(50)
-        result = _select_subset(tasks, 10, "coarse")
+        result = _select_subset(tasks, 10, "smoke")
         assert len(result) == 10
 
-    def test_fine_returns_count(self):
+    def test_poc_returns_count(self):
         tasks = self._make_tasks(50)
-        result = _select_subset(tasks, 10, "fine")
+        result = _select_subset(tasks, 10, "poc")
         assert len(result) == 10
 
-    def test_coarse_coverage(self):
-        """Coarse should try to spread across task names."""
+    def test_smoke_coverage(self):
+        """Smoke should try to spread across task names."""
         tasks = self._make_tasks(50)
-        result = _select_subset(tasks, 10, "coarse")
+        result = _select_subset(tasks, 10, "smoke")
         names = set(t["task_name"] for t in result)
         # With 5 task names and 10 tasks, should hit multiple
         assert len(names) >= 3

@@ -20,8 +20,8 @@ Usage:
         tasks_path="data/bank_tasks.json",
     )
 
-    # InnerLoop calls: eval_fn(count=20, mode="coarse")
-    score, details = eval_fn(count=20, mode="coarse")
+    # InnerLoop calls: eval_fn(count=5, mode="smoke")
+    score, details = eval_fn(count=5, mode="smoke")
 """
 
 from __future__ import annotations
@@ -42,23 +42,23 @@ logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
 
 # Subset sizes — aligned with telescope phases
 SUBSET_SIZES = {
-    "smoke": 5,    # legacy debug alias retained
-    "poc": 20,     # legacy debug alias retained
-    "coarse": 20,  # Phase 1: coarse scan
-    "fine": 50,    # Phase 2: fine evaluation
+    "smoke": 5,    # Phase 1: smoke test (sanity check)
+    "poc": 20,     # Phase 2: proof of concept
     "full": None,  # Phase 3: all tasks
 }
 
 MODE_ALIASES = {
-    "smoke": "coarse",  # legacy → coarse
-    "poc": "fine",      # legacy → fine
-    "coarse": "coarse",
-    "fine": "fine",
+    # Legacy aliases → canonical names
+    "coarse": "smoke",
+    "fine": "poc",
+    # Canonical names
+    "smoke": "smoke",
+    "poc": "poc",
     "full": "full",
 }
 
 # Deterministic seed ordering for reproducible subsets.
-# Coarse spreads across task names, fine takes the first N total,
+# Smoke spreads across task names, poc takes the first N total,
 # and full takes the full benchmark.
 
 
@@ -70,15 +70,15 @@ def _select_subset(
     """Select a task subset for the given mode.
 
     Strategy:
-    - coarse: Take first `count` tasks with broad task-name coverage
-    - fine: Take first `count` tasks
+    - smoke: Take first `count` tasks with broad task-name coverage
+    - poc: Take first `count` tasks
     - full: Take all tasks
     """
     if count is None or count >= len(flat_tasks):
         return list(flat_tasks)
 
-    # For coarse, try to get even coverage across task names
-    if mode in {"smoke", "coarse"}:
+    # For smoke, try to get even coverage across task names
+    if mode == "smoke":
         # Group by task name
         by_name: dict[str, list[dict]] = {}
         for t in flat_tasks:
@@ -101,7 +101,7 @@ def _select_subset(
             idx += 1
         return selected[:count]
 
-    # For fine and others, just take first N
+    # For poc and full, just take first N
     return flat_tasks[:count]
 
 
@@ -266,7 +266,7 @@ class EvaluateFn:
 
         Args:
             count: Number of tasks to run (None = all).
-            mode: "coarse", "fine", or "full".
+            mode: "smoke", "poc", or "full".
             hypothesis: Hypothesis dict with engine modifications to apply.
 
         Returns:
@@ -513,7 +513,7 @@ class EvaluateFn:
         )
         results = {}
 
-        for mode in ("coarse", "fine", "full"):
+        for mode in ("smoke", "poc", "full"):
             expected_size = SUBSET_SIZES[mode]
             score, details = self(count=expected_size, mode=mode)
             results[mode] = {
@@ -527,10 +527,10 @@ class EvaluateFn:
                 "llm_usage": details.get("llm_usage", {}),
             }
 
-            # Early abort on coarse failure
-            if mode == "coarse" and score == 0.0:
-                logger.warning("Coarse test failed — aborting debug full evaluation")
-                results["fine"] = {"pass_rate": 0.0, "skipped": True}
+            # Early abort on smoke failure
+            if mode == "smoke" and score == 0.0:
+                logger.warning("Smoke test failed — aborting debug full evaluation")
+                results["poc"] = {"pass_rate": 0.0, "skipped": True}
                 results["full"] = {"pass_rate": 0.0, "skipped": True}
                 break
 

@@ -1,7 +1,7 @@
 """Autoresearch inner loop for Atlas Flow.
 
 Modules:
-    inner_loop          — Round orchestration (coarse → fine → full)
+    inner_loop          — Round orchestration (smoke → poc → full)
     acceptance_gates    — Three-outcome gate logic (ACCEPT/REJECT/EXPLORE)
     failure_classifier  — Categorize SOPBench failures
     evaluate_fn         — Glue between autoresearch loop and SOPBench evaluation

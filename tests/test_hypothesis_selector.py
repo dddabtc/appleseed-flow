@@ -71,19 +71,19 @@ class TestHelperFunctions:
         gate = GateDecision(verdict="ACCEPT", confidence="high", reason="good", details={})
         r = RoundResult(
             round_num=0,
-            coarse_score=0.7,
+            smoke_score=0.7,
             gate_decision=gate,
             failure_distribution={"missing_action": 2},
         )
         r.details = {
             "deep_analysis": {"signal_strength": "strong"},
-            "phase_scores": {"coarse": 0.7},
+            "phase_scores": {"smoke": 0.7},
             "hypothesis": {"name": "test_hypo"},
         }
         summary = _summarize_round(r)
         assert summary["round"] == 0
         assert summary["verdict"] == "ACCEPT"
-        assert summary["coarse_score"] == 0.7
+        assert summary["smoke_score"] == 0.7
 
     def test_normalize_hypothesis_basic(self):
         parsed = {
@@ -124,8 +124,8 @@ class TestSelectHypothesisWithMock:
 
     def test_with_prior_rounds(self):
         gate = GateDecision(verdict="REJECT", confidence="medium", reason="bad", details={})
-        r = RoundResult(round_num=0, coarse_score=0.3, gate_decision=gate, failure_distribution={"missing_action": 5})
-        r.details = {"phase_scores": {"coarse": 0.3}, "hypothesis": {"name": "old"}}
+        r = RoundResult(round_num=0, smoke_score=0.3, gate_decision=gate, failure_distribution={"missing_action": 5})
+        r.details = {"phase_scores": {"smoke": 0.3}, "hypothesis": {"name": "old"}}
         state = ExperimentState(baseline_score=0.5, current_score=0.5, rounds=[r], reject_count=1)
         h = select_hypothesis(round_num=1, experiment_state=state)
         assert isinstance(h, dict)
