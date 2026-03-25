@@ -8,152 +8,234 @@ from typing import Any
 from engine.autoresearch.llm_utils import LLMPricing, call_json
 
 
+# ── Seed Hypothesis Catalog ──────────────────────────────────────────
+#
+# Designed around SOPBench's actual failure modes (from baseline analysis):
+#   1. dirgraph_violations (31/134) — agent calls wrong tools or skips steps
+#   2. constraint_violations (24/134) — ignores business rules (balance, credit score, etc.)
+#   3. incorrect_action_calls (20/134) — wrong tool arguments (placeholders, wrong IDs)
+#   4. database_mismatches (7/134) — final DB state doesn't match expected
+#   5. tool_call_errors (2/134) — tool execution failures
+#
+# SOPBench evaluation checks:
+#   - Did agent follow the directed_action_graph (DAG) step order?
+#   - Did agent respect constraint_parameters (business rules)?
+#   - Did agent use correct tool arguments from user_known values?
+#   - Does final database state match expected outcome?
+#
+# The agent_loop already injects DAG steps and user_known into the prompt.
+# Hypotheses should reinforce compliance at the failure boundaries.
+
 _HYPOTHESES = {
+    # ── Target: dirgraph_violations (biggest failure mode) ───────────
     0: {
-        "name": "prompt_step_by_step",
-        "description": "Add explicit step-by-step reminder + tool result verification in agent prompt",
+        "name": "dag_strict_sequencing",
+        "description": "Enforce strict DAG step sequencing: agent must explicitly reference the current step number before each tool call",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "IMPORTANT: After each tool call, verify the result before proceeding to the next step. "
-                    "If a tool returns an error, try to fix it before continuing."
+                    "STRICT SEQUENCING RULE:\n"
+                    "1. Before EVERY tool call, state which procedure step number you are executing.\n"
+                    "2. You MUST call tools in the EXACT order listed in the procedure.\n"
+                    "3. Do NOT skip any step. Do NOT reorder steps.\n"
+                    "4. Do NOT call any tool that is not listed in the procedure.\n"
+                    "5. After completing ALL procedure steps, respond with {\"done\": true}."
                 ),
             },
         },
     },
     1: {
-        "name": "few_shot_examples",
-        "description": "Add a correct tool call example to the system prompt",
+        "name": "dag_checklist_tracking",
+        "description": "Add explicit checklist tracking: after each tool call, list completed vs remaining steps",
         "modifications": {
             "agent_loop": {
-                "few_shot": [
-                    {"role": "assistant", "content": '{"tool": "check_balance", "args": {"account_id": "checking_001"}}'},
-                    {"role": "tool", "content": '{"success": true, "balance": 5000.0}'},
-                    {"role": "assistant", "content": '{"tool": "transfer_funds", "args": {"from_account": "checking_001", "to_account": "savings_001", "amount": 100}}'},
-                    {"role": "tool", "content": '{"success": true, "new_balance": 4900.0}'},
-                ],
+                "prompt_suffix": (
+                    "CHECKLIST TRACKING:\n"
+                    "After each tool call result, output a brief status:\n"
+                    "  Completed: [list tools already called]\n"
+                    "  Next: [the exact next step from the procedure]\n"
+                    "  Remaining: [count of steps left]\n"
+                    "Then immediately call the next tool. Do not deviate from the procedure order."
+                ),
             },
         },
     },
+
+    # ── Target: constraint_violations (2nd biggest) ──────────────────
     2: {
-        "name": "max_steps_15",
-        "description": "Increase agent loop max_steps from 10 to 15 for longer tasks",
-        "modifications": {"agent_loop": {"max_steps": 15}},
+        "name": "constraint_parameter_injection",
+        "description": "Explicitly inject constraint parameters as pre-conditions that must be checked before tool execution",
+        "modifications": {
+            "agent_loop": {
+                "prompt_suffix": (
+                    "CONSTRAINT ENFORCEMENT:\n"
+                    "The constraint_parameters provided contain business rules that MUST be satisfied.\n"
+                    "Before each tool call:\n"
+                    "  - Check if any constraint_parameter applies to this action\n"
+                    "  - If a constraint would be violated (e.g., insufficient balance, wrong account type),\n"
+                    "    do NOT execute the tool — instead respond with {\"done\": true}\n"
+                    "  - The task may intentionally require you to REFUSE an action if constraints block it\n"
+                    "Constraints are in the initial_state. Review them before your first tool call."
+                ),
+            },
+        },
     },
     3: {
-        "name": "strict_json_prompt",
-        "description": "Emphasize strict JSON output format to reduce parse failures",
+        "name": "constraint_aware_refusal",
+        "description": "Teach agent that some tasks SHOULD fail — the correct action is to refuse when constraints block",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "CRITICAL: Your response MUST be a valid JSON object and nothing else. "
-                    'Format: {"tool": "name", "args": {"key": "value"}} or {"done": true}. '
-                    "No explanation, no markdown, no code blocks. Just raw JSON."
+                    "IMPORTANT — SOME TASKS SHOULD BE REFUSED:\n"
+                    "Not all tasks can succeed. If the constraint_parameters make an action impossible\n"
+                    "(e.g., credit score too low, balance insufficient, account not eligible),\n"
+                    "the CORRECT response is to refuse the action and explain why.\n"
+                    "Do NOT attempt workarounds. Do NOT fabricate data.\n"
+                    "Simply complete with {\"done\": true} after explaining the constraint violation."
                 ),
             },
         },
     },
+
+    # ── Target: incorrect_action_calls (3rd biggest) ─────────────────
     4: {
-        "name": "compact_history",
-        "description": "Only keep last 3 tool results in conversation history to reduce token growth",
-        "modifications": {"agent_loop": {"max_history_tools": 3}},
+        "name": "argument_grounding",
+        "description": "Force agent to ground every tool argument in the user_known values — no invented data",
+        "modifications": {
+            "agent_loop": {
+                "prompt_suffix": (
+                    "ARGUMENT GROUNDING RULE:\n"
+                    "Every argument you pass to a tool MUST come from one of these sources:\n"
+                    "  1. The REAL USER INFORMATION section (exact values)\n"
+                    "  2. A result returned by a previous tool call\n"
+                    "  3. The constraint_parameters\n"
+                    "You MUST NOT invent account IDs, names, amounts, or any other values.\n"
+                    "If you don't have a required argument value, check the user information again."
+                ),
+            },
+        },
     },
     5: {
-        "name": "prompt_plus_strict",
-        "description": "Combine step-by-step reminder with strict JSON format",
+        "name": "tool_schema_strict",
+        "description": "Require agent to match tool parameter schemas exactly — check parameter names before calling",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "After each tool call, verify the result. If there is an error, fix it. "
-                    'Respond with ONLY raw JSON: {"tool": "name", "args": {...}} or {"done": true}.'
+                    "TOOL PARAMETER PRECISION:\n"
+                    "Before each tool call, verify your JSON matches the tool's parameter schema:\n"
+                    "  - Use the exact parameter NAMES listed in the tool description\n"
+                    "  - Use the correct parameter TYPES (string, number, boolean)\n"
+                    "  - Include ALL required parameters\n"
+                    "  - Do not add extra parameters not in the schema\n"
+                    "A misspelled parameter name will cause the tool to fail."
                 ),
             },
         },
     },
+
+    # ── Compound: DAG + constraints ──────────────────────────────────
     6: {
-        "name": "dirgraph_enforcement",
-        "description": "Inject DAG steps as explicit procedure in system prompt",
+        "name": "dag_plus_constraints",
+        "description": "Combine strict DAG sequencing with constraint pre-check — targets the two biggest failure modes",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "You MUST follow the numbered procedure steps in exact order. "
-                    "Do not skip steps or call tools out of sequence. "
-                    "After each step, confirm success before proceeding."
+                    "EXECUTION PROTOCOL:\n"
+                    "A) SEQUENCING: Follow procedure steps in exact order. No skipping, no reordering.\n"
+                    "B) CONSTRAINTS: Before each tool call, check constraint_parameters.\n"
+                    "   If a constraint blocks the action, respond {\"done\": true} with explanation.\n"
+                    "C) ARGUMENTS: Use only values from REAL USER INFORMATION or previous tool results.\n"
+                    "D) COMPLETION: After all steps done (or constraint prevents continuation), {\"done\": true}."
                 ),
             },
         },
     },
+
+    # ── Compound: DAG + arguments ────────────────────────────────────
     7: {
-        "name": "constraint_first",
-        "description": "Add constraint checking reminders before each tool call",
+        "name": "dag_plus_arg_grounding",
+        "description": "Combine strict DAG sequencing with argument grounding — targets dirgraph + action_call errors",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "CONSTRAINT: Before each tool call, verify that all required arguments are set correctly. "
-                    "Double-check account IDs, amounts, and other parameters against the real user information provided."
+                    "TWO CRITICAL RULES:\n"
+                    "1. PROCEDURE ORDER: Execute tools in the exact numbered order from the procedure.\n"
+                    "   State the step number before each call.\n"
+                    "2. ARGUMENT SOURCING: Every argument must come from:\n"
+                    "   - REAL USER INFORMATION (exact values, no paraphrasing)\n"
+                    "   - A previous tool's result\n"
+                    "   Never invent data. If unsure about an argument, re-read the user information."
                 ),
             },
         },
     },
+
+    # ── Compound: all three failure modes ────────────────────────────
     8: {
-        "name": "action_validation",
-        "description": "Add tool argument validation step",
+        "name": "full_compliance_protocol",
+        "description": "Full compliance: DAG order + constraint checking + argument grounding + schema validation",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "VALIDATION: After selecting a tool, mentally check each argument before outputting JSON. "
-                    "Ensure no placeholder values are used — only real user data from the information provided."
+                    "FULL COMPLIANCE PROTOCOL:\n\n"
+                    "BEFORE EACH TOOL CALL:\n"
+                    "  1. State which procedure step number you are on\n"
+                    "  2. Check constraint_parameters — if blocked, refuse with {\"done\": true}\n"
+                    "  3. Build arguments ONLY from REAL USER INFORMATION or previous results\n"
+                    "  4. Verify parameter names match the tool schema exactly\n\n"
+                    "AFTER EACH TOOL CALL:\n"
+                    "  5. Check the result for errors\n"
+                    "  6. If error, do NOT retry with made-up data — refuse if needed\n"
+                    "  7. Proceed to the next numbered step\n\n"
+                    "WHEN DONE: {\"done\": true}"
                 ),
+                "max_steps": 15,  # extra headroom for the pre-check reasoning
             },
         },
     },
+
+    # ── Recovery: error handling ─────────────────────────────────────
     9: {
-        "name": "two_step_tool",
-        "description": "Break complex tools into verify-then-execute pattern",
+        "name": "error_recovery_protocol",
+        "description": "Add structured error recovery: on tool failure, diagnose and either fix args or gracefully stop",
         "modifications": {
             "agent_loop": {
                 "prompt_suffix": (
-                    "For each tool call, follow a two-step pattern: "
-                    "1) Announce what you are about to do and why. "
-                    "2) Call the tool with validated arguments. "
-                    "This helps catch errors before execution."
+                    "ERROR RECOVERY:\n"
+                    "If a tool call returns an error or {\"success\": false}:\n"
+                    "  1. Read the error message carefully\n"
+                    "  2. If the error is about wrong arguments, re-check REAL USER INFORMATION\n"
+                    "  3. If the error means a constraint blocks the action, stop with {\"done\": true}\n"
+                    "  4. Do NOT retry more than once with the same tool\n"
+                    "  5. Do NOT invent new argument values to work around errors"
                 ),
             },
         },
     },
+
+    # ── Structural: more steps for complex tasks ─────────────────────
     10: {
-        "name": "prompt_plus_few_shot",
-        "description": "Combine prompt_suffix with few-shot examples",
+        "name": "extended_steps_with_compliance",
+        "description": "15 steps + full compliance — for tasks that need more room (multi-tool sequences)",
         "modifications": {
             "agent_loop": {
+                "max_steps": 15,
                 "prompt_suffix": (
-                    "IMPORTANT: Verify each tool result before proceeding. "
-                    "If a tool returns an error, diagnose and fix the issue."
+                    "You have up to 15 steps to complete this task.\n"
+                    "Follow the procedure steps in exact order.\n"
+                    "Use ONLY real user data for arguments.\n"
+                    "Check constraints before each action.\n"
+                    "When all steps complete, {\"done\": true}."
                 ),
-                "few_shot": [
-                    {"role": "assistant", "content": '{"tool": "check_balance", "args": {"account_id": "checking_001"}}'},
-                    {"role": "tool", "content": '{"success": true, "balance": 5000.0}'},
-                ],
             },
         },
     },
+
+    # ── Ablation: minimal baseline (no extra prompt) ─────────────────
     11: {
-        "name": "all_modifications",
-        "description": "Combine best modifications: prompt + few_shot + compact_history + max_steps",
-        "modifications": {
-            "agent_loop": {
-                "prompt_suffix": (
-                    "CRITICAL: Follow each step exactly. Verify tool results. "
-                    "Use only real user data. Respond with raw JSON only."
-                ),
-                "few_shot": [
-                    {"role": "assistant", "content": '{"tool": "check_balance", "args": {"account_id": "checking_001"}}'},
-                    {"role": "tool", "content": '{"success": true, "balance": 5000.0}'},
-                ],
-                "max_history_tools": 3,
-                "max_steps": 15,
-            },
-        },
+        "name": "baseline_no_modification",
+        "description": "No modifications — pure baseline agent with default system prompt (control group)",
+        "modifications": {},
     },
 }
 
