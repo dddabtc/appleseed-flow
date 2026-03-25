@@ -96,7 +96,8 @@ def execute_agent_loop(
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
 
     # Add system context to conversation
-    system_msg = _build_system_message(user_instruction, tools_description, dag_procedure)
+    user_known_values = initial_state.get("user_known", {}) if initial_state else {}
+    system_msg = _build_system_message(user_instruction, tools_description, dag_procedure, user_known_values)
     conversation_history.append({"role": "system", "content": system_msg})
 
     for iteration in range(max_steps):
@@ -110,6 +111,7 @@ def execute_agent_loop(
             tool_calls_made,
             current_state_str,
             dag_procedure,
+            user_known_values,
         )
 
         # Call LLM
@@ -271,7 +273,12 @@ def _format_dag_procedure(dag_steps: list[dict[str, Any]]) -> str:
     return "\n".join(lines)
 
 
-def _build_system_message(user_instruction: str, tools_description: str, dag_procedure: str = "") -> str:
+def _build_system_message(
+    user_instruction: str,
+    tools_description: str,
+    dag_procedure: str = "",
+    user_known_values: dict[str, Any] | None = None,
+) -> str:
     """Build the initial system message."""
     dag_section = ""
     if dag_procedure:
@@ -280,15 +287,30 @@ def _build_system_message(user_instruction: str, tools_description: str, dag_pro
             f"Only call tools listed in the procedure above. Do NOT call any other tools.\n"
         )
 
+    # Build real user information section
+    user_info_section = ""
+    if user_known_values:
+        info_lines = []
+        for key, val in user_known_values.items():
+            info_lines.append(f"- {key}: {val}")
+        user_info_section = (
+            "\nREAL USER INFORMATION (use these exact values, NOT placeholders):\n"
+            + "\n".join(info_lines)
+            + "\n\nIMPORTANT: Use the EXACT values above when calling tools. "
+            "Do NOT use placeholder values like 'user', 'card123', or made-up data.\n"
+        )
+
     return (
         f"You are a bank assistant. Your task is: {user_instruction}\n\n"
         f"Available tools:\n{tools_description}\n"
-        f"{dag_section}\n"
+        f"{dag_section}"
+        f"{user_info_section}\n"
         "Instructions:\n"
         "1. Follow the procedure steps in order\n"
         "2. Call the exact tool for the current step\n"
-        "3. Use results to determine next actions\n"
-        "4. When all steps are done, respond with {\"done\": true}\n\n"
+        "3. Use the REAL USER INFORMATION values above as tool arguments\n"
+        "4. Use results to determine next actions\n"
+        "5. When all steps are done, respond with {\"done\": true}\n\n"
         "Respond with ONLY a JSON object:\n"
         '  {"tool": "tool_name", "args": {"param": "value"}}\n'
         '  or {"done": true}'
@@ -302,6 +324,7 @@ def _build_prompt(
     tool_calls_made: list[dict[str, Any]],
     current_state: str,
     dag_procedure: str = "",
+    user_known_values: dict[str, Any] | None = None,
 ) -> str:
     """Build the full prompt from conversation state."""
     parts = []
@@ -326,6 +349,13 @@ def _build_prompt(
         completed_tools = [tc.get("tool", "") for tc in tool_calls_made]
         parts.append(f"\nTools already called: {', '.join(completed_tools)}")
         parts.append("Refer to the procedure above to determine the next step.")
+
+    # Reinforce user_known values at each iteration
+    if user_known_values:
+        reminder_lines = ["\nREMINDER — Use these exact values as tool arguments:"]
+        for key, val in user_known_values.items():
+            reminder_lines.append(f"  {key} = {val}")
+        parts.append("\n".join(reminder_lines))
 
     # Add instruction to act
     if not tool_calls_made:
