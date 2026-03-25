@@ -236,6 +236,12 @@ def _normalize_hypothesis(
         "seed_hypothesis_name": base_name,
     }
     hypothesis["name"] = f"round_{round_num}_{hypothesis['name']}"
+
+    # Guard: never allow max_steps < 1 from LLM-generated modifications
+    agent_loop = hypothesis.get("modifications", {}).get("agent_loop", {})
+    if "max_steps" in agent_loop and (not agent_loop["max_steps"] or agent_loop["max_steps"] < 1):
+        agent_loop.pop("max_steps")
+
     return hypothesis
 
 

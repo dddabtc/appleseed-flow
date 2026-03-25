@@ -432,6 +432,9 @@ def compile_agent_loop(
     if agent_mods.get("prompt_suffix"):
         effective_instruction = f"{effective_instruction}\n\n{agent_mods['prompt_suffix']}"
     effective_max_steps = agent_mods.get("max_steps", max_steps)
+    # Guard: never allow max_steps < 1 (hypothesis modifications could set 0)
+    if not effective_max_steps or effective_max_steps < 1:
+        effective_max_steps = max_steps
 
     initial_state: dict[str, Any] = {
         "initial_database": initial_db,
