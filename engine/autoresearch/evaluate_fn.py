@@ -370,7 +370,7 @@ class EvaluateFn:
         project_dir: str = ".",
         think: bool = False,
         max_retries: int = 3,
-        timeout_per_task: float = 120.0,
+        timeout_per_task: float = 300.0,
         compile_mode: str = "deterministic",
         agent_max_steps: int = 10,
         pricing: LLMPricing | None = None,
