@@ -208,14 +208,14 @@ def execute_agent_loop(
             })
             continue
 
-        # Validate required parameters before execution (max 3 retries).
-        # Missing args → feedback to LLM without recording in tool_calls_made
+        # Validate tool arguments against schema before execution (max 3 retries).
+        # Invalid args → feedback to LLM without recording in tool_calls_made
         # (SOPBench evaluator treats recorded error calls as no_tool_call_error=False).
-        required_params = _get_required_params(tool_name, available_tools)
-        missing = [p for p in required_params if p not in tool_args or tool_args[p] is None]
-        if missing:
-            # Track retries per tool call attempt
-            retry_key = f"{tool_name}_{iteration}"
+        # Checks: missing required params, unknown params, wrong types, invalid enums.
+        validation_error = _validate_tool_args(tool_name, tool_args, available_tools)
+        if validation_error:
+            # Track retries per iteration (reset each new iteration)
+            retry_key = f"validate_{iteration}"
             _arg_retries = getattr(execute_agent_loop, '_arg_retries', {})
             _arg_retries[retry_key] = _arg_retries.get(retry_key, 0) + 1
             execute_agent_loop._arg_retries = _arg_retries  # type: ignore[attr-defined]
@@ -227,15 +227,15 @@ def execute_agent_loop(
                 })
                 conversation_history.append({
                     "role": "user",
-                    "content": f"Observation: Error — {tool_name} requires parameters: {', '.join(missing)}. "
-                               f"Please provide all required arguments.",
+                    "content": f"Observation: Error — {validation_error}. "
+                               f"Please fix the arguments and try again.",
                 })
-                logger.warning("Step %d: %s missing args %s (retry %d/3)",
-                               steps_taken, tool_name, missing, _arg_retries[retry_key])
+                logger.warning("Step %d: %s validation failed: %s (retry %d/3)",
+                               steps_taken, tool_name, validation_error, _arg_retries[retry_key])
                 continue
             else:
-                logger.error("Step %d: %s missing args %s after 3 retries, executing anyway",
-                             steps_taken, tool_name, missing)
+                logger.error("Step %d: %s validation failed after 3 retries: %s — executing anyway",
+                             steps_taken, tool_name, validation_error)
 
         # Record the agent's decision in ReAct format
         thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
@@ -619,20 +619,109 @@ def _normalize_decision(parsed: dict[str, Any]) -> dict[str, Any]:
     return parsed
 
 
-def _get_required_params(tool_name: str, available_tools: list[dict[str, Any]]) -> list[str]:
-    """Get required parameter names for a tool from the tool schema.
+def _get_tool_schema(tool_name: str, available_tools: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Get the full parameter schema for a tool.
 
-    Returns empty list if tool not found or no required params defined.
+    Returns the parameters/input_schema dict, or None if tool not found.
     """
     for t in available_tools:
         if "function" in t and isinstance(t["function"], dict):
             fn = t["function"]
             if fn.get("name") == tool_name:
-                return fn.get("parameters", {}).get("required", [])
+                return fn.get("parameters", {})
         else:
             if t.get("id", t.get("name")) == tool_name:
-                return t.get("input_schema", {}).get("required", [])
+                return t.get("input_schema", {})
+    return None
+
+
+def _get_required_params(tool_name: str, available_tools: list[dict[str, Any]]) -> list[str]:
+    """Get required parameter names for a tool from the tool schema."""
+    schema = _get_tool_schema(tool_name, available_tools)
+    if schema:
+        return schema.get("required", [])
     return []
+
+
+def _validate_tool_args(
+    tool_name: str,
+    tool_args: dict[str, Any],
+    available_tools: list[dict[str, Any]],
+) -> str | None:
+    """Validate tool arguments against the schema. Pure rule-based, no LLM.
+
+    Checks:
+    1. tool_args is a valid dict (not string, list, None)
+    2. All required parameters are present and non-None
+    3. No unknown parameters (if additionalProperties=False)
+    4. Parameter types match schema (string, number, object, array)
+    5. Enum values are within allowed set
+
+    Returns None if valid, or an error message string if invalid.
+    """
+    # Check args is a dict
+    if not isinstance(tool_args, dict):
+        return f"Arguments must be a JSON object, got {type(tool_args).__name__}"
+
+    schema = _get_tool_schema(tool_name, available_tools)
+    if not schema:
+        return None  # No schema to validate against
+
+    properties = schema.get("properties", {})
+    required = schema.get("required", [])
+    additional_props = schema.get("additionalProperties", True)
+
+    errors = []
+
+    # Check required parameters
+    for param in required:
+        if param not in tool_args or tool_args[param] is None:
+            errors.append(f"missing required parameter '{param}'")
+
+    # Check unknown parameters (only if additionalProperties=False)
+    if additional_props is False:
+        for param in tool_args:
+            if param not in properties:
+                errors.append(f"unknown parameter '{param}' (allowed: {', '.join(properties.keys())})")
+
+    # Check types and enums for each provided parameter
+    for param, value in tool_args.items():
+        if param not in properties:
+            continue
+        prop_schema = properties[param]
+
+        # Handle anyOf (e.g., identification can be string or object)
+        if "anyOf" in prop_schema:
+            # Accept if value matches any of the sub-schemas
+            continue
+
+        expected_type = prop_schema.get("type")
+        if expected_type and value is not None:
+            type_ok = False
+            if expected_type == "string" and isinstance(value, str):
+                type_ok = True
+            elif expected_type == "number" and isinstance(value, (int, float)):
+                type_ok = True
+            elif expected_type == "integer" and isinstance(value, int):
+                type_ok = True
+            elif expected_type == "object" and isinstance(value, dict):
+                type_ok = True
+            elif expected_type == "array" and isinstance(value, list):
+                type_ok = True
+            elif expected_type == "boolean" and isinstance(value, bool):
+                type_ok = True
+            if not type_ok:
+                errors.append(f"parameter '{param}' should be {expected_type}, got {type(value).__name__}")
+
+        # Check enum
+        enum_values = prop_schema.get("enum")
+        if enum_values and value is not None:
+            if value not in enum_values:
+                errors.append(f"parameter '{param}' must be one of {enum_values}, got '{value}'")
+
+    if errors:
+        return "; ".join(errors)
+    return None
 
 
 def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -> bool:
