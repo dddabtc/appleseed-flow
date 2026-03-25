@@ -20,8 +20,8 @@ Usage:
         tasks_path="data/bank_tasks.json",
     )
 
-    # InnerLoop calls: eval_fn(count=5, mode="coarse")
-    score, details = eval_fn(count=5, mode="coarse")
+    # InnerLoop calls: eval_fn(count=20, mode="coarse")
+    score, details = eval_fn(count=20, mode="coarse")
 """
 
 from __future__ import annotations
@@ -42,11 +42,11 @@ logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
 
 # Subset sizes — aligned with telescope phases
 SUBSET_SIZES = {
-    "smoke": 5,   # legacy alias → same as coarse
-    "poc": 20,    # legacy alias → same as fine
-    "coarse": 5,  # Phase 1: quick sanity (5 tasks)
-    "fine": 20,   # Phase 2: broader sample (20 tasks)
-    "full": None, # Phase 3: all tasks
+    "smoke": 5,    # legacy debug alias retained
+    "poc": 20,     # legacy debug alias retained
+    "coarse": 20,  # Phase 1: coarse scan
+    "fine": 50,    # Phase 2: fine evaluation
+    "full": None,  # Phase 3: all tasks
 }
 
 MODE_ALIASES = {
@@ -57,9 +57,9 @@ MODE_ALIASES = {
     "full": "full",
 }
 
-# Deterministic seed ordering for reproducible subsets
-# Group by task name, take first N variants per task for smoke,
-# first M total for poc, all for full.
+# Deterministic seed ordering for reproducible subsets.
+# Coarse spreads across task names, fine takes the first N total,
+# and full takes the full benchmark.
 
 
 def _select_subset(
@@ -70,14 +70,14 @@ def _select_subset(
     """Select a task subset for the given mode.
 
     Strategy:
-    - smoke: Take first `count` tasks (deterministic, spread across task names)
-    - poc: Take first `count` tasks
+    - coarse: Take first `count` tasks with broad task-name coverage
+    - fine: Take first `count` tasks
     - full: Take all tasks
     """
     if count is None or count >= len(flat_tasks):
         return list(flat_tasks)
 
-    # For smoke, try to get even coverage across task names
+    # For coarse, try to get even coverage across task names
     if mode in {"smoke", "coarse"}:
         # Group by task name
         by_name: dict[str, list[dict]] = {}
@@ -101,7 +101,7 @@ def _select_subset(
             idx += 1
         return selected[:count]
 
-    # For poc and others, just take first N
+    # For fine and others, just take first N
     return flat_tasks[:count]
 
 

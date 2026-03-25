@@ -170,6 +170,7 @@ def _default_hypothesis(round_num: int) -> dict[str, Any]:
     """Fallback: cycle through the seed catalog if LLM selection fails."""
     seeds = _catalog()
     base = dict(seeds[round_num % len(seeds)])
+    base["name"] = f"round_{round_num}_{base['name']}"
     base.setdefault("selection_source", "fallback_seed")
     return base
 
@@ -219,19 +220,20 @@ def _normalize_hypothesis(
     seed_name = parsed.get("seed_hypothesis_name")
     seed = catalog_by_name.get(seed_name) if isinstance(seed_name, str) else None
     base = seed or fallback
+    base_name = base["name"].split("_", 2)[-1] if base["name"].startswith(f"round_{round_num}_") else base["name"]
 
     modifications = parsed.get("modifications")
     if not isinstance(modifications, dict):
         modifications = None
 
     hypothesis = {
-        "name": parsed.get("name") or base["name"],
+        "name": parsed.get("name") or base_name,
         "description": parsed.get("description") or parsed.get("hypothesis") or base["description"],
         "rationale": parsed.get("rationale", ""),
         "expected_direction": parsed.get("expected_direction", ""),
         "modifications": _merge_modifications(base["modifications"], modifications),
         "selection_source": "llm",
-        "seed_hypothesis_name": base["name"],
+        "seed_hypothesis_name": base_name,
     }
     hypothesis["name"] = f"round_{round_num}_{hypothesis['name']}"
     return hypothesis
