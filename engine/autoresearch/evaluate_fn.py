@@ -485,7 +485,9 @@ class EvaluateFn:
         if classify_input:
             try:
                 from engine.autoresearch.failure_classifier import classify_batch
-                failure_classification = classify_batch(classify_input)
+                # Pass evaluate_fn verdicts so classifier defers to our pass criteria
+                eval_results = {tr["label"]: tr.get("outcome", {}) for tr in task_results}
+                failure_classification = classify_batch(classify_input, eval_results=eval_results)
             except Exception as exc:
                 logger.warning("Failure classification failed: %s", exc)
 

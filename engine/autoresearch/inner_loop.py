@@ -600,6 +600,20 @@ Respond with JSON:
         self.state.rounds.append(result)
         self.state.total_cost_usd += result.cost_usd
 
+        # Compact per-task results for ledger (no conversation histories)
+        task_results_compact = []
+        for phase in ("smoke", "poc", "full"):
+            phase_details = result.details.get(phase, {})
+            for tr in phase_details.get("task_results", []):
+                task_results_compact.append({
+                    "label": tr.get("label"),
+                    "passed": tr.get("passed", False),
+                    "failure_reason": tr.get("failure_reason"),
+                    "completed": tr.get("completed", False),
+                    "steps_taken": tr.get("steps_taken", 0),
+                    "tool_calls": len(tr.get("_tool_calls", [])),
+                })
+
         entry = {
             "round": result.round_num,
             "timestamp": time.time(),
@@ -614,6 +628,7 @@ Respond with JSON:
             "reason": result.gate_decision.reason if result.gate_decision else "",
             "elapsed_seconds": result.elapsed_seconds,
             "failure_distribution": result.failure_distribution,
+            "task_results": task_results_compact,
             "cost_usd": result.cost_usd,
             "llm_usage": result.llm_usage,
             "hypothesis": result.details.get("hypothesis", {}),

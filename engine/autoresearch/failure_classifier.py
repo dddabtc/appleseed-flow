@@ -66,11 +66,31 @@ def classify_failure(
     # Extract actual actions (handle both "name" and "tool" key formats)
     actual_actions = [tc.get("name") or tc.get("tool") for tc in tool_calls if tc.get("name") or tc.get("tool")]
 
-    # If eval_result says pass, it's a success
-    if eval_result and eval_result.get("pass", False):
+    # Defer to evaluate_fn verdict when available (has failure_reason from real evaluator)
+    if eval_result and (eval_result.get("passed", False) or eval_result.get("pass", False)):
         return {
             "category": "success",
             "details": "Evaluation passed",
+            "tool_calls_made": actual_actions,
+            "expected_actions": [a["name"] for a in expected_actions],
+        }
+
+    if eval_result and eval_result.get("failure_reason"):
+        reason = eval_result["failure_reason"]
+        category = {
+            "dirgraph_violation": "dag_violation",
+            "incorrect_action_call": "action_call_error",
+            "invalid_tool_call": "action_call_error",
+            "constraint_violation": "constraint_violation",
+            "database_mismatch": "constraint_violation",
+            "agent_did_not_complete": "missing_action",
+            "target_action_not_called": "missing_action",
+            "action_should_succeed_but_failed": "action_call_error",
+            "action_should_fail_but_succeeded": "action_call_error",
+        }.get(reason, "unknown")
+        return {
+            "category": category,
+            "details": f"evaluate_fn verdict: {reason}",
             "tool_calls_made": actual_actions,
             "expected_actions": [a["name"] for a in expected_actions],
         }
