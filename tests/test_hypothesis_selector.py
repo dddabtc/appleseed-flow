@@ -34,8 +34,8 @@ class TestSeedCatalog:
 
     def test_catalog_by_name(self):
         by_name = _catalog_by_name()
-        assert "prompt_step_by_step" in by_name
-        assert "few_shot_examples" in by_name
+        assert "dag_strict_sequencing" in by_name
+        assert "constraint_parameter_injection" in by_name
 
     def test_default_hypothesis_cycling(self):
         h0 = _default_hypothesis(0)
