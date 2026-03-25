@@ -96,12 +96,19 @@ def execute_agent_loop(
     final_response = ""
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
 
-    # Add system context to conversation
+    # Add system context to conversation.
+    # If a pre-built system_prompt is provided (e.g., from compile_agent_loop using
+    # SOPBench's create_assistant() + ReAct format instructions), use it directly.
+    # Otherwise, fall back to our own _build_system_message().
     user_known_values = initial_state.get("user_known", {}) if initial_state else {}
     constraint_description = initial_state.get("constraint_description", "") if initial_state else ""
-    system_msg = _build_system_message(
-        user_instruction, tools_description, dag_procedure, user_known_values, constraint_description
-    )
+    prebuilt_system_prompt = step.get("system_prompt", "")
+    if prebuilt_system_prompt:
+        system_msg = prebuilt_system_prompt
+    else:
+        system_msg = _build_system_message(
+            user_instruction, tools_description, dag_procedure, user_known_values, constraint_description
+        )
     conversation_history.append({"role": "system", "content": system_msg})
 
     # Inject few-shot examples if provided
@@ -237,30 +244,40 @@ def execute_agent_loop(
 
 
 def _format_tool_schemas(tools: list[dict[str, Any]]) -> str:
-    """Format tool schemas into a readable string for the LLM prompt."""
+    """Format tool schemas into a readable string for the LLM prompt.
+
+    Handles two tool formats:
+    1. SOPBench native: {"type": "function", "function": {"name": ..., "parameters": ...}}
+    2. Atlas-flow internal: {"id": ..., "name": ..., "description": ..., "input_schema": ...}
+
+    Emits full JSON schema for each tool so the LLM knows exact parameter
+    names, types, enums, and required fields — matching SOPBench's format.
+
+    When the system_prompt is pre-built (SOPBench mode), this function's output
+    is not shown to the LLM (the system_prompt already contains func_str). It is
+    only used in the _build_prompt() fallback for non-SOPBench flows.
+    """
     if not tools:
         return "No tools available."
 
     lines = []
     for tool in tools:
-        tool_id = tool.get("id", tool.get("name", "unknown"))
-        desc = tool.get("description", "")
-        schema = tool.get("input_schema", {})
+        # SOPBench native format: {"type": "function", "function": {...}}
+        if "function" in tool and isinstance(tool["function"], dict):
+            fn = tool["function"]
+            tool_id = fn.get("name", "unknown")
+            desc = fn.get("description", "")
+            schema = fn.get("parameters", {})
+        else:
+            # Atlas-flow internal format
+            tool_id = tool.get("id", tool.get("name", "unknown"))
+            desc = tool.get("description", "")
+            schema = tool.get("input_schema", {})
 
         lines.append(f"- {tool_id}: {desc}")
         if schema:
-            params = []
-            for param_name, param_info in schema.items():
-                if isinstance(param_info, dict):
-                    ptype = param_info.get("type", "string")
-                    required = param_info.get("required", False)
-                    req_marker = " (required)" if required else ""
-                    params.append(f"  - {param_name}: {ptype}{req_marker}")
-                else:
-                    params.append(f"  - {param_name}: {param_info}")
-            if params:
-                lines.append("  Parameters:")
-                lines.extend(params)
+            # Emit full JSON schema so the LLM sees exact parameter names/types/enums
+            lines.append(f"  Parameters: {json.dumps(schema)}")
 
     return "\n".join(lines)
 
@@ -557,8 +574,19 @@ def _normalize_decision(parsed: dict[str, Any]) -> dict[str, Any]:
 
 
 def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -> bool:
-    """Check if tool_name is in the available tools list."""
+    """Check if tool_name is in the available tools list.
+
+    Handles both SOPBench native format {"type": "function", "function": {"name": ...}}
+    and atlas-flow internal format {"id": ..., "name": ...}.
+    """
     if not available_tools:
         return True  # No restriction if no tools list provided
-    available_ids = {t.get("id", t.get("name", "")) for t in available_tools}
+    available_ids: set[str] = set()
+    for t in available_tools:
+        if "function" in t and isinstance(t["function"], dict):
+            # SOPBench native format
+            available_ids.add(t["function"].get("name", ""))
+        else:
+            # Atlas-flow internal format
+            available_ids.add(t.get("id", t.get("name", "")))
     return tool_name in available_ids

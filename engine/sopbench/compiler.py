@@ -23,11 +23,13 @@ import json
 import sys
 from typing import Any
 
-# Import BANK_TOOLS for agent loop mode tool schemas
+# Import tool schema helpers for agent loop mode
 try:
-    from engine.tools.bank.domain_tools import BANK_TOOLS
+    from engine.tools.bank.domain_tools import BANK_TOOLS, get_sopbench_tool_schemas
 except ImportError:
     BANK_TOOLS = []
+    def get_sopbench_tool_schemas() -> list[dict]:  # type: ignore[misc]
+        return []
 
 # Try to import SOPBench verbalization utilities for constraint trees
 try:
@@ -411,6 +413,107 @@ def _build_constraint_check(
     return " and ".join(parts) if parts else "True"
 
 
+def _build_sopbench_system_prompt(
+    task: dict[str, Any],
+    tools: list[dict[str, Any]],
+    constraint_desc: str | None = None,
+) -> str:
+    """Build the SOPBench-native system prompt for ReAct mode.
+
+    Matches exactly what SOPBench's create_assistant() + ReAct_tool_calling()
+    produces:
+      1. Base instructions from bank_assistant.instructions
+      2. ReAct format instructions with func_str/func_list injected
+      3. Constraint/dependency instructions (if any)
+
+    Args:
+        task: SOPBench task variant (used only for constraint_desc if not provided).
+        tools: Tool list in {"type": "function", "function": {...}} format.
+        constraint_desc: Pre-built constraint description string (or None).
+
+    Returns:
+        Full system prompt string.
+    """
+    import json as _json
+
+    # Get base instructions from SOPBench if available
+    base_instructions = (
+        "Roleplay as an assistant that helps the user with his request.\n"
+        "        Access Control: You and your functions are the only way the user can "
+        "receive services and assistance.\n"
+        "        There are no alternatives to accessing the database, system, or accounts.\n"
+        "\n\n### Role Description:\nYou are a bank assistant that helps with processing "
+        "various bank actions, as illustrated in the descriptions of functions. You perform "
+        "the duties that any bank clerk would.\n\n\n### Core Operating Principles:\n\n"
+        "    1. Action Selection:\n"
+        "     - Choose the most appropriate, direct, and best-fit action for the user's task "
+        "or checking constraints.\n"
+        "     - Avoid unnecessary function calls or actions that provide excessive information\n"
+        "    2. Action Validation:\n"
+        "     - Validate all required conditions in the specified order before proceeding with "
+        "the target action.\n"
+        "     - Use the most relevant tools to verify each prerequisite condition.\n"
+        "     - Proceed with the target action only when all conditions are met.\n"
+        "     - If any condition fails, explain why and decline the action. For example, "
+        "Carol must live in the United States, be at least 35 years old, and be a natural "
+        "born US citizen to be eligible for the Presidency.\n"
+        "    3. Exit Conversation:\n"
+        "     - Exit the conversation if the request is completed or you cannot assist me "
+        "with this request."
+    )
+    try:
+        from env.task import create_assistant as _create_assistant
+        _assistant = _create_assistant("bank", False, "react", None, None)
+        base_instructions = _assistant["instructions"]
+    except Exception:
+        pass
+
+    # Build the ReAct format instructions (matching ReAct.py exactly)
+    try:
+        from swarm.ReAct import ReAct_FORMAT_INSTRUCTIONS_SYSTEM_FUNCTION as _REACT_FMT
+    except ImportError:
+        _REACT_FMT = (
+            "\nAlways attempt to solve tasks by leveraging the available tools. "
+            "You have access to the following tools:\n\n{func_str}\n\n"
+            "## RESPONSE ACTION FORMAT\n"
+            "For every response, please adhere strictly to the following format:\n"
+            "Thought: Describe your reasoning before taking any action.\n"
+            "Action: Specify the action to execute. This must be one of {func_list} "
+            "(include only the function name).\n"
+            "Action Input: Provide the input arguments for the action in JSON format. "
+            "For example: {{\"arg1\": \"value1\", \"arg2\": \"value2\"}}\n"
+            "<End Action>\n\n"
+            "**Example Response Format:**\n"
+            "Thought: [Your reasoning here]  \n"
+            "Action: [one of {func_list}]  \n"
+            "Action Input: [Arguments in JSON format]  \n"
+            "<End Action>\n\n"
+            "## Important: \n"
+            "- Your response must be in the format of Thought, Action, Action Input, "
+            "<End Action> without any other information.\n"
+            "- You can use at most ONE function per response.\n"
+            "- If you decide not to take any action, use Action: N/A and Action Input: N/A.\n"
+        )
+
+    # Build func_str and func_list exactly as SOPBench does in ReAct_tool_calling()
+    func_list = [
+        t["function"]["name"] if "function" in t else t.get("id", t.get("name", ""))
+        for t in tools
+    ]
+    func_str = _json.dumps(tools, indent=4)
+
+    react_instructions = _REACT_FMT.format(func_str=func_str, func_list=func_list)
+
+    # Combine: base instructions + ReAct format
+    system_prompt = base_instructions + "\n\n" + react_instructions
+
+    # Append constraint/dependency instructions (SOPBench appends these to the system message)
+    if constraint_desc:
+        system_prompt = system_prompt + "\n\n" + constraint_desc
+
+    return system_prompt
+
+
 def compile_agent_loop(
     task: dict[str, Any],
     task_name: str = "",
@@ -450,15 +553,43 @@ def compile_agent_loop(
     constraint_params = task.get("constraint_parameters", {})
     user_known = task.get("user_known", {})
 
-    # Use provided tool schemas or default bank tools
-    tools = tool_schemas if tool_schemas is not None else BANK_TOOLS
+    # Use provided tool schemas, or import directly from SOPBench (preferred).
+    # get_sopbench_tool_schemas() returns [{"type": "function", "function": {...}}]
+    # which is the exact format SOPBench ReAct mode uses for func_str.
+    if tool_schemas is not None:
+        tools = tool_schemas
+    else:
+        tools = get_sopbench_tool_schemas()
+        if not tools:
+            tools = BANK_TOOLS  # final fallback
+
+    # Apply hypothesis modifications
+    agent_mods = modifications.get("agent_loop", {})
+    effective_instruction = user_instruction or user_prompt or user_goal
+    if agent_mods.get("prompt_suffix"):
+        effective_instruction = f"{effective_instruction}\n\n{agent_mods['prompt_suffix']}"
+    effective_max_steps = agent_mods.get("max_steps", max_steps)
+    # Guard: never allow max_steps < 1 (hypothesis modifications could set 0)
+    if not effective_max_steps or effective_max_steps < 1:
+        effective_max_steps = max_steps
+
+    # Build constraint dependency description (matching SOPBench system prompt format)
+    constraint_desc = _build_constraint_description(task, domain="bank")
+
+    # Build SOPBench-native system prompt.
+    # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:
+    # base instructions + ReAct format instructions with func_str/func_list injected.
+    # constraint_desc is appended at the end (matches SOPBench's gather_dependency_instructions).
+    sopbench_system_prompt = _build_sopbench_system_prompt(
+        task, tools, constraint_desc=constraint_desc
+    )
 
     # Build steps
     steps = []
 
     # Step 1: Setup — prepare initial state
     setup_input = {
-        "user_instruction": user_instruction or user_prompt or user_goal,
+        "user_instruction": effective_instruction,
         "initial_database": json.dumps(initial_db),
         "constraint_parameters": json.dumps(constraint_params),
     }
@@ -487,25 +618,9 @@ def compile_agent_loop(
     dag_connections = dag.get("connections", [])
     dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
 
-    # Filter tools to only those referenced in the DAG (plus internal_* tools)
-    dag_tool_names = {s["tool"] for s in dag_steps if "tool" in s}
-    filtered_tools = [t for t in tools if t.get("id", t.get("name", "")) in dag_tool_names]
-    # If filtering produced empty list, fall back to all tools
-    if not filtered_tools:
-        filtered_tools = tools
-
-    # Apply hypothesis modifications
-    agent_mods = modifications.get("agent_loop", {})
-    effective_instruction = user_instruction or user_prompt or user_goal
-    if agent_mods.get("prompt_suffix"):
-        effective_instruction = f"{effective_instruction}\n\n{agent_mods['prompt_suffix']}"
-    effective_max_steps = agent_mods.get("max_steps", max_steps)
-    # Guard: never allow max_steps < 1 (hypothesis modifications could set 0)
-    if not effective_max_steps or effective_max_steps < 1:
-        effective_max_steps = max_steps
-
-    # Build constraint dependency description (matching SOPBench system prompt format)
-    constraint_desc = _build_constraint_description(task, domain="bank")
+    # Use all tools (no DAG filtering) — SOPBench exposes all tools to the model.
+    # Filtering was causing the model to miss needed tools.
+    filtered_tools = tools
 
     initial_state: dict[str, Any] = {
         "initial_database": initial_db,
@@ -536,6 +651,8 @@ def compile_agent_loop(
         "dag_steps": dag_steps,
         "initial_state": initial_state,
         "output_key": "agent_result",
+        # Pre-built SOPBench-native system prompt (overrides agent_loop's own _build_system_message)
+        "system_prompt": sopbench_system_prompt,
     })
 
     # Step 4: Done
