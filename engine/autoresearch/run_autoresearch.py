@@ -129,8 +129,9 @@ def main() -> None:
                              "(react=0.6716, fc=0.5970)")
     parser.add_argument("--mode", default="fc", choices=["react", "fc"],
                         help="Evaluation mode: react or fc (default: fc)")
-    parser.add_argument("--model", default="qwen3.5:9b", help="Ollama model name")
-    parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="Ollama API base URL")
+    parser.add_argument("--model", default="qwen3.5:9b", help="Model name")
+    parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="LLM API base URL")
+    parser.add_argument("--api-key", default="", help="API key for OpenAI-compatible endpoints")
     parser.add_argument("--tasks-path", default="data/bank_tasks.json", help="Bank tasks JSON path")
     parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
     parser.add_argument("--threshold", type=float, default=0.05, help="Target improvement threshold")
@@ -160,7 +161,9 @@ def main() -> None:
 
     # Shared LLM config
     llm_url = args.api_base
-    llm_model = f"ollama/{args.model}"
+    api_key = args.api_key
+    # If api_key is set, treat model name as-is (OpenAI-compat); otherwise prefix with ollama/
+    llm_model = args.model if api_key else f"ollama/{args.model}"
     pricing = LLMPricing(
         input_per_m_tokens=args.input_cost_per_m,
         output_per_m_tokens=args.output_cost_per_m,
@@ -196,6 +199,17 @@ def main() -> None:
     # Restore baseline from CLI arg (don't let resume override it)
     loop.state.baseline_score = args.baseline
 
+    # ── Wire global LLM adapter ─────────────────────────────────────
+    # This must happen before hypothesis selection or deep analysis
+    if api_key:
+        from engine.llm_openai_compat import wire_openai_compat
+        wire_openai_compat(model=llm_model, api_base=llm_url, api_key=api_key, timeout=300)
+        print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url}")
+    else:
+        from engine.llm_ollama import wire_ollama
+        wire_ollama(model=llm_model, api_base=llm_url, think=args.think)
+        print(f"🔗 LLM: Ollama {llm_model} @ {llm_url}")
+
     # ── Create evaluate_fn ────────────────────────────────────────────
     eval_fn = make_evaluate_fn(
         llm_url=args.api_base,
@@ -206,6 +220,7 @@ def main() -> None:
         compile_mode="agent_loop",
         agent_max_steps=args.max_steps,
         pricing=pricing,
+        api_key=api_key,
     )
 
     # ── Autoresearch loop ─────────────────────────────────────────────

@@ -374,9 +374,11 @@ class EvaluateFn:
         compile_mode: str = "deterministic",
         agent_max_steps: int = 10,
         pricing: LLMPricing | None = None,
+        api_key: str = "",
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
+        self.api_key = api_key
         self.tasks_path = Path(tasks_path)
         self.project_dir = Path(project_dir)
         self.think = think
@@ -653,6 +655,14 @@ class EvaluateFn:
 
     def _wire_llm(self) -> Any:
         """Wire the LLM adapter for this evaluation run."""
+        if self.api_key:
+            from engine.llm_openai_compat import wire_openai_compat
+            return wire_openai_compat(
+                model=self.llm_model,
+                api_base=self.llm_url,
+                api_key=self.api_key,
+                timeout=int(self.timeout_per_task),
+            )
         from engine.llm_ollama import wire_ollama
         return wire_ollama(
             model=self.llm_model,
@@ -707,6 +717,7 @@ def make_evaluate_fn(
     compile_mode: str = "deterministic",
     agent_max_steps: int = 10,
     pricing: LLMPricing | None = None,
+    api_key: str = "",
 ) -> EvaluateFn:
     """Factory function to create an evaluate_fn for InnerLoop.
 
@@ -718,6 +729,7 @@ def make_evaluate_fn(
     Args:
         compile_mode: "deterministic" (pre-baked) or "agent_loop" (LLM-driven).
         agent_max_steps: Max iterations for agent_loop mode (default 10).
+        api_key: API key for OpenAI-compatible endpoints (empty = Ollama).
     """
     return EvaluateFn(
         llm_url=llm_url,
@@ -728,6 +740,7 @@ def make_evaluate_fn(
         compile_mode=compile_mode,
         agent_max_steps=agent_max_steps,
         pricing=pricing,
+        api_key=api_key,
     )
 
 
