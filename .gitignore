@@ -7,3 +7,4 @@ build/
 *.db
 .env
 runs/
+data/bank_tasks.json
