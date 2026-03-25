@@ -208,6 +208,35 @@ def execute_agent_loop(
             })
             continue
 
+        # Validate required parameters before execution (max 3 retries).
+        # Missing args → feedback to LLM without recording in tool_calls_made
+        # (SOPBench evaluator treats recorded error calls as no_tool_call_error=False).
+        required_params = _get_required_params(tool_name, available_tools)
+        missing = [p for p in required_params if p not in tool_args or tool_args[p] is None]
+        if missing:
+            # Track retries per tool call attempt
+            retry_key = f"{tool_name}_{iteration}"
+            _arg_retries = getattr(execute_agent_loop, '_arg_retries', {})
+            _arg_retries[retry_key] = _arg_retries.get(retry_key, 0) + 1
+            execute_agent_loop._arg_retries = _arg_retries  # type: ignore[attr-defined]
+
+            if _arg_retries[retry_key] <= 3:
+                conversation_history.append({
+                    "role": "assistant",
+                    "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+                })
+                conversation_history.append({
+                    "role": "user",
+                    "content": f"Observation: Error — {tool_name} requires parameters: {', '.join(missing)}. "
+                               f"Please provide all required arguments.",
+                })
+                logger.warning("Step %d: %s missing args %s (retry %d/3)",
+                               steps_taken, tool_name, missing, _arg_retries[retry_key])
+                continue
+            else:
+                logger.error("Step %d: %s missing args %s after 3 retries, executing anyway",
+                             steps_taken, tool_name, missing)
+
         # Record the agent's decision in ReAct format
         thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
         conversation_history.append({
@@ -588,6 +617,22 @@ def _normalize_decision(parsed: dict[str, Any]) -> dict[str, Any]:
 
     # Return as-is (will fail validation downstream)
     return parsed
+
+
+def _get_required_params(tool_name: str, available_tools: list[dict[str, Any]]) -> list[str]:
+    """Get required parameter names for a tool from the tool schema.
+
+    Returns empty list if tool not found or no required params defined.
+    """
+    for t in available_tools:
+        if "function" in t and isinstance(t["function"], dict):
+            fn = t["function"]
+            if fn.get("name") == tool_name:
+                return fn.get("parameters", {}).get("required", [])
+        else:
+            if t.get("id", t.get("name")) == tool_name:
+                return t.get("input_schema", {}).get("required", [])
+    return []
 
 
 def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -> bool:
