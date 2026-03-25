@@ -94,7 +94,7 @@ class TestEvaluateOutcome:
         outcome = _evaluate_outcome(task, agent_result, final_state)
         assert outcome["passed"] is True
         assert outcome["agent_completed"] is True
-        assert outcome["action_called"] is True
+        assert outcome["action_successfully_called"] is True
         assert outcome["action_correct"] is True
 
     def test_failed_not_completed(self):

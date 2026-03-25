@@ -296,17 +296,38 @@ def register_sopbench_bank_tools(bank_instance: Any) -> None:
 
 
 def _sopbench_handler_factory(method: Any, tool_name: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
-    """Create a handler that calls a SOPBench Bank method."""
+    """Create a handler that calls a SOPBench Bank method.
+
+    Handles both explicit-parameter methods (login_user) and **kwargs
+    methods (get_account_balance which delegates via _check_dep_and_do).
+
+    Returns the raw Bank method result in a dict. For tuple returns
+    (success, value), unpacks into success + result keys. For bool
+    returns, wraps in success key.
+    """
+    import inspect
+
+    # Check if the method accepts **kwargs
+    sig = inspect.signature(method)
+    has_var_keyword = any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    )
+
     def handler(input_data: dict[str, Any]) -> dict[str, Any]:
         try:
-            sig_params = list(method.__code__.co_varnames[:method.__code__.co_argcount])
-            if "self" in sig_params:
-                sig_params.remove("self")
-            kwargs = {k: v for k, v in input_data.items() if k in sig_params}
+            if has_var_keyword:
+                # Method uses **kwargs — pass all input data through
+                kwargs = dict(input_data)
+            else:
+                # Method has explicit params — filter to matching names
+                sig_params = list(method.__code__.co_varnames[:method.__code__.co_argcount])
+                if "self" in sig_params:
+                    sig_params.remove("self")
+                kwargs = {k: v for k, v in input_data.items() if k in sig_params}
             result = method(**kwargs)
-            if isinstance(result, tuple):
-                return {"success": result[0], "result": result[1] if len(result) > 1 else result[0]}
-            return {"success": bool(result), "result": result}
+            # Return raw result — the SOPBench evaluator compares these directly.
+            # Store as "content" key for compatibility with evaluator's func_calls format.
+            return {"success": True, "result": result, "content": result}
         except Exception as exc:
             return {"success": False, "error": str(exc), "tool": tool_name}
     return handler

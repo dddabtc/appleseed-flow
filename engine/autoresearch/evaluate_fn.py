@@ -26,8 +26,10 @@ Usage:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
+import sys
 import time
 import traceback
 from datetime import datetime, timezone
@@ -35,10 +37,35 @@ from pathlib import Path
 from typing import Any
 
 from engine.autoresearch.llm_utils import LLMPricing, snapshot_usage, usage_delta
-from engine.sopbench import load_bank_tasks, compile_task_to_flow, compile_agent_loop, register_bank_tools, flatten_tasks
+from engine.sopbench import load_bank_tasks, compile_task_to_flow, compile_agent_loop, flatten_tasks
+from engine.tools.bank.domain_tools import register_sopbench_bank_tools
 from engine.runner import FlowRunner
 
 logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
+
+# ── SOPBench integration ─────────────────────────────────────────────
+
+_SOPBENCH_PATH = "/home/ubuntu/clawd/.tmp/SOPBench"
+if _SOPBENCH_PATH not in sys.path:
+    sys.path.insert(0, _SOPBENCH_PATH)
+
+# Import SOPBench modules and wire up globals that evaluator_function_directed_graph needs
+try:
+    from env.domains.bank.bank import Bank_Strict
+    from env.domains.bank import bank_assistant
+    from env.evaluator import evaluator_function_directed_graph
+    from env.task import get_default_dep_full
+    import env.variables as _sopbench_variables
+
+    # Wire bank domain into SOPBench's global registries so the evaluator can find it
+    _sopbench_variables.domain_keys["bank_strict"] = Bank_Strict
+    _sopbench_variables.domain_assistant_keys["bank"] = bank_assistant
+
+    _SOPBENCH_AVAILABLE = True
+    logger.info("SOPBench modules loaded successfully")
+except ImportError as exc:
+    _SOPBENCH_AVAILABLE = False
+    logger.warning("SOPBench modules not available: %s — falling back to stub evaluation", exc)
 
 # Subset sizes — aligned with telescope phases
 SUBSET_SIZES = {
@@ -107,40 +134,159 @@ def _select_subset(
 
 # ── Outcome Evaluation Helpers ─────────────────────────────────────────
 
-def _init_bank_state(initial_database: dict[str, Any]) -> None:
-    """Initialize the in-memory bank state from a task's initial_database.
+def _fix_credit_cards_format(initial_db: dict[str, Any]) -> dict[str, Any]:
+    """Fix credit_cards list→dict format.
 
-    This ensures the agent starts with the correct account data, matching
-    what SOPBench's domain system would provide.
+    SOPBench task JSON has credit_cards as a list, but Bank_Strict expects
+    a dict keyed by card_number.
     """
-    from engine.sopbench.bank_tools import _state, reset_state
-    reset_state()
+    db = copy.deepcopy(initial_db)
+    for acct in db.get("accounts", {}).values():
+        cc = acct.get("credit_cards")
+        if isinstance(cc, list):
+            acct["credit_cards"] = {
+                c["card_number"]: {k: v for k, v in c.items() if k != "card_number"}
+                for c in cc
+            }
+    return db
 
-    # Copy accounts, foreign_exchange, interaction_time into bank state
-    if "accounts" in initial_database:
-        _state["accounts"] = json.loads(json.dumps(initial_database["accounts"]))
-    if "foreign_exchange" in initial_database:
-        _state["foreign_exchange"] = json.loads(json.dumps(initial_database["foreign_exchange"]))
-    if "interaction_time" in initial_database:
-        _state["interaction_time"] = initial_database["interaction_time"]
 
+def _create_bank_strict(task: dict[str, Any]) -> Any:
+    """Create a real SOPBench Bank_Strict instance from task data.
 
-def _get_final_bank_state() -> dict[str, Any]:
-    """Capture the current bank state as the final database."""
-    from engine.sopbench.bank_tools import _state
-    return {
-        "accounts": json.loads(json.dumps(_state.get("accounts", {}))),
-        "credit_cards": json.loads(json.dumps(_state.get("credit_cards", {}))),
-        "loans": json.loads(json.dumps(_state.get("loans", {}))),
-    }
+    This replaces the stub _init_bank_state with a proper domain system
+    that enforces constraints (login state, balance checks, credit score
+    requirements, deposit/exchange limits, etc.).
+    """
+    initial_db = _fix_credit_cards_format(task.get("initial_database", {}))
+    constraint_params = task.get("constraint_parameters", {})
+
+    # Get innate dependencies (what Bank needs internally)
+    dep_innate_full = bank_assistant.action_innate_dependencies
+
+    # Build the full dependency graph (what Bank_Strict enforces)
+    default_constraint_option = "full"
+    default_dep_full = get_default_dep_full("bank", default_constraint_option)
+    default_dep_full[task["user_goal"]] = task["constraints"]
+
+    bank = Bank_Strict(
+        data=initial_db,
+        dep_innate_full=dep_innate_full,
+        dep_full=default_dep_full,
+        dep_params=constraint_params,
+    )
+    return bank
 
 
 def _evaluate_outcome(
     task: dict[str, Any],
     agent_result: dict[str, Any],
-    final_state: dict[str, Any],
+    tool_calls_or_state: list[dict[str, Any]] | dict[str, Any],
+    default_constraint_option: str = "full",
 ) -> dict[str, Any]:
-    """SOPBench-style outcome evaluation.
+    """Evaluate task outcome using SOPBench's evaluator_function_directed_graph.
+
+    Falls back to simplified evaluation if SOPBench is not available or
+    the task is missing required SOPBench fields.
+
+    Args:
+        task: The SOPBench task dict (with initial_database, constraints, etc.)
+        agent_result: Agent execution result (task_complete, etc.)
+        tool_calls_or_state: Either tool_calls_made list (new format) or
+            final_state dict (legacy format for backwards compatibility)
+        default_constraint_option: "full" or "required" constraints
+    """
+    # Detect legacy call signature: _evaluate_outcome(task, agent_result, final_state)
+    if isinstance(tool_calls_or_state, dict):
+        # Legacy call — final_state dict, no tool calls available
+        tool_calls_made = agent_result.get("tool_calls_made", [])
+    else:
+        tool_calls_made = tool_calls_or_state
+
+    # Use SOPBench evaluator only if the task has the required fields
+    has_sopbench_fields = (
+        _SOPBENCH_AVAILABLE
+        and "initial_database" in task
+        and "constraints" in task
+        and "directed_action_graph" in task
+    )
+
+    if not has_sopbench_fields:
+        return _evaluate_outcome_fallback(task, agent_result, tool_calls_made)
+
+    # Build func_calls in SOPBench format: list of {tool_name, arguments, content}
+    # The content must be the raw Bank method return value for the evaluator to compare.
+    func_calls = []
+    for tc in tool_calls_made:
+        tool_name = tc.get("tool_name") or tc.get("tool", "")
+        arguments = tc.get("arguments") or tc.get("args", {})
+        # Extract raw result from handler wrapper (if present)
+        result = tc.get("content") or tc.get("result", {})
+        if isinstance(result, dict):
+            # Handler returns {"success": ..., "result": raw_result, "content": raw_result}
+            # Use the inner "content" (raw Bank method return) for evaluator comparison
+            raw_content = result.get("content", result)
+        else:
+            raw_content = result
+        func_calls.append({
+            "tool_name": tool_name,
+            "arguments": arguments,
+            "content": raw_content,
+        })
+
+    # Build results dict (the evaluator checks final_database match)
+    # The evaluator reconstructs its own ground truth, so we pass the
+    # agent's reported final state; if not available, pass empty
+    results = {"final_database": agent_result.get("final_database", {})}
+
+    # Build log_msg_fcall (interaction log) — minimal format for statistics
+    log_msg_fcall = [{"sender": "user"}] + [{"sender": "assistant"} for _ in func_calls]
+
+    try:
+        eval_result = evaluator_function_directed_graph(
+            domain_str="bank",
+            task=task,
+            log_msg_fcall=log_msg_fcall,
+            func_calls=func_calls,
+            results=results,
+            default_constraint_option=default_constraint_option,
+        )
+        # Map SOPBench fields to our format
+        eval_result["agent_completed"] = agent_result.get("task_complete", False)
+        # SOPBench's "success" already covers: no_tool_call_error, constraint_not_violated,
+        # database_match, action_called_correctly, dirgraph_satisfied
+        # But we also need agent_completed for our pass criteria
+        eval_result["passed"] = eval_result["success"] and eval_result["agent_completed"]
+
+        # Failure reason
+        if not eval_result["agent_completed"]:
+            eval_result["failure_reason"] = "agent_did_not_complete"
+        elif not eval_result["no_tool_call_error"]:
+            eval_result["failure_reason"] = "invalid_tool_call"
+        elif not eval_result["constraint_not_violated"]:
+            eval_result["failure_reason"] = "constraint_violation"
+        elif not eval_result["database_match"]:
+            eval_result["failure_reason"] = "database_mismatch"
+        elif not eval_result["action_called_correctly"]:
+            eval_result["failure_reason"] = "incorrect_action_call"
+        elif not eval_result["dirgraph_satisfied"]:
+            eval_result["failure_reason"] = "dirgraph_violation"
+        else:
+            eval_result["failure_reason"] = None
+
+        return eval_result
+
+    except Exception as exc:
+        logger.error("SOPBench evaluator failed: %s", exc)
+        return _evaluate_outcome_fallback(task, agent_result, tool_calls_made)
+
+
+def _evaluate_outcome_fallback(
+    task: dict[str, Any],
+    agent_result: dict[str, Any],
+    tool_calls_made: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Fallback simplified evaluation when SOPBench is not available.
 
     Checks:
       1. agent_completed  — did the agent return {"done": true}?
@@ -149,38 +295,30 @@ def _evaluate_outcome(
       4. action_succeeded   — did the target action's tool return success=True?
       5. action_correct     — action_should_succeed == action_succeeded
       6. passed             — ALL of the above
-
-    Returns dict with individual booleans + 'passed' + 'failure_reason'.
     """
     user_goal = task.get("user_goal", "")
     action_should_succeed = task.get("action_should_succeed", True)
-
-    tool_calls = agent_result.get("tool_calls_made", [])
     task_complete = agent_result.get("task_complete", False)
 
     # 1. Agent completed?
     agent_completed = task_complete
 
-    # 2. No invalid tool calls? (all tools that were called exist and returned results)
+    # 2. No invalid tool calls?
     no_tool_call_error = True
-    for tc in tool_calls:
-        result = tc.get("result", {})
-        # If tool returned an error indicating it wasn't found
-        if isinstance(result, dict) and result.get("error", "").startswith("Tool '"):
-            no_tool_call_error = False
-            break
-        # If tool executor returned a not-found error
-        if isinstance(result, dict) and "not found" in result.get("error", "").lower():
-            no_tool_call_error = False
-            break
+    for tc in tool_calls_made:
+        result = tc.get("content") or tc.get("result", {})
+        if isinstance(result, dict):
+            err = result.get("error", "")
+            if err and ("Tool '" in err or "not found" in err.lower()):
+                no_tool_call_error = False
+                break
 
-    # 3. Was the target action (user_goal) called?
+    # 3. Was the target action called?
     action_called = False
     action_succeeded = False
-    for tc in tool_calls:
-        tool_name = tc.get("tool", "")
-        result = tc.get("result", {})
-        # The user_goal may be called directly or via a variant name
+    for tc in tool_calls_made:
+        tool_name = tc.get("tool_name") or tc.get("tool", "")
+        result = tc.get("content") or tc.get("result", {})
         if tool_name == user_goal:
             action_called = True
             if isinstance(result, dict):
@@ -190,7 +328,7 @@ def _evaluate_outcome(
     # 4. Did the action outcome match expectation?
     action_correct = (action_should_succeed == action_succeeded) if action_called else (not action_should_succeed)
 
-    # 5. Overall pass: all checks must pass
+    # 5. Overall pass
     passed = agent_completed and no_tool_call_error and action_called and action_correct
 
     # Failure reason
@@ -202,19 +340,21 @@ def _evaluate_outcome(
     elif not action_called:
         failure_reason = "target_action_not_called"
     elif not action_correct:
-        if action_should_succeed:
-            failure_reason = "action_should_succeed_but_failed"
-        else:
-            failure_reason = "action_should_fail_but_succeeded"
+        failure_reason = "action_should_succeed_but_failed" if action_should_succeed else "action_should_fail_but_succeeded"
 
     return {
         "agent_completed": agent_completed,
         "no_tool_call_error": no_tool_call_error,
-        "action_called": action_called,
-        "action_succeeded": action_succeeded,
+        "constraint_not_violated": True,  # fallback: can't check
+        "database_match": True,            # fallback: can't check
+        "action_called_correctly": action_called and action_correct,
+        "dirgraph_satisfied": True,         # fallback: can't check
+        "action_successfully_called": action_called,
         "action_should_succeed": action_should_succeed,
+        "action_succeeded": action_succeeded,
         "action_correct": action_correct,
         "passed": passed,
+        "success": passed,
         "failure_reason": failure_reason,
     }
 
@@ -282,9 +422,6 @@ class EvaluateFn:
         # Wire LLM
         adapter = self._wire_llm()
         eval_usage_before = snapshot_usage(adapter)
-
-        # Register bank tools
-        register_bank_tools()
 
         task_results: list[dict[str, Any]] = []
         passed = 0
@@ -399,9 +536,19 @@ class EvaluateFn:
         t0 = time.time()
 
         try:
-            # Initialize bank state from task's initial_database
-            initial_db = task.get("initial_database", {})
-            _init_bank_state(initial_db)
+            # Create real Bank_Strict from task data and register its tools
+            if _SOPBENCH_AVAILABLE:
+                bank = _create_bank_strict(task)
+                register_sopbench_bank_tools(bank)
+            else:
+                # Fallback: use stub tools
+                from engine.sopbench.bank_tools import register_bank_tools, reset_state
+                reset_state()
+                initial_db = task.get("initial_database", {})
+                from engine.sopbench.bank_tools import _state
+                if "accounts" in initial_db:
+                    _state["accounts"] = json.loads(json.dumps(initial_db["accounts"]))
+                register_bank_tools()
 
             # Compile task to flow based on mode
             if self.compile_mode == "agent_loop":
@@ -440,13 +587,25 @@ class EvaluateFn:
                     "tool_calls_made": tool_calls,
                 }
 
-            # Capture final bank state
-            final_state = _get_final_bank_state()
+            # Run outcome evaluation using SOPBench evaluator
+            # Capture final database from our Bank_Strict for evaluator comparison.
+            # The evaluator uses task["initial_database"] as-is (credit_cards as list),
+            # so we need to convert our dict-format credit_cards back to list format.
+            if _SOPBENCH_AVAILABLE:
+                try:
+                    final_db = bank.evaluation_get_database()
+                    for acct in final_db.get("accounts", {}).values():
+                        cc = acct.get("credit_cards")
+                        if isinstance(cc, dict):
+                            acct["credit_cards"] = [
+                                {"card_number": cn, **cd} for cn, cd in cc.items()
+                            ]
+                    agent_result["final_database"] = final_db
+                except Exception:
+                    pass
+            outcome = _evaluate_outcome(task, agent_result, tool_calls)
 
-            # Run outcome evaluation
-            outcome = _evaluate_outcome(task, agent_result, final_state)
-
-            # For deterministic mode, skip outcome eval (pre-baked = always correct if completed)
+            # For deterministic mode, override outcome (pre-baked = always correct if completed)
             if self.compile_mode != "agent_loop":
                 outcome["passed"] = (state.status == "completed")
                 outcome["completed"] = (state.status == "completed")
@@ -460,7 +619,7 @@ class EvaluateFn:
                 "passed": outcome["passed"],
                 "failure_reason": outcome.get("failure_reason"),
                 "outcome": outcome,
-                "final_state": final_state,
+                "final_state": None,  # SOPBench evaluator creates its own ground truth
                 "error": state.error,
                 "error_type": state.error_type,
                 "elapsed_seconds": round(elapsed, 2),
@@ -599,8 +758,15 @@ def smoke_test(tasks_path: str = "data/bank_tasks.json") -> None:
     print(f"Compiled flow: {flow_data['flow']['id']}")
     print(f"Steps: {len(flow_data['flow']['steps'])}")
 
-    # Register tools
-    register_bank_tools()
+    # Register real Bank_Strict tools
+    if _SOPBENCH_AVAILABLE:
+        bank = _create_bank_strict(task)
+        register_sopbench_bank_tools(bank)
+        print("Registered SOPBench Bank_Strict tools")
+    else:
+        from engine.sopbench.bank_tools import register_bank_tools
+        register_bank_tools()
+        print("Registered stub bank tools")
 
     # Wire mock LLM (for smoke test, don't need real LLM)
     from engine.llm_mock import wire_mock_llm
