@@ -82,26 +82,42 @@ def _check_foreign_currency_available(inp: dict) -> dict:
 
 def _apply_credit_card(inp: dict) -> dict:
     username = inp.get("username", "")
-    _state["credit_cards"][username] = {"status": "active", "limit": 5000}
+    account = _state["accounts"].setdefault(username, {"balance": 0, "owed_balance": 0})
+    cards = account.setdefault("credit_cards", [])
+    new_card = {"status": "active", "limit": 5000}
+    cards.append(new_card)
     return {"success": True, "message": f"Credit card approved for {username}"}
 
 
 def _cancel_credit_card(inp: dict) -> dict:
     username = inp.get("username", "")
-    if username in _state["credit_cards"]:
-        _state["credit_cards"][username]["status"] = "cancelled"
-        return {"success": True, "message": "Credit card cancelled"}
+    account = _state["accounts"].get(username)
+    if account:
+        cards = account.get("credit_cards", [])
+        for card in cards:
+            if card.get("status", "active") != "cancelled":
+                card["status"] = "cancelled"
+                return {"success": True, "message": "Credit card cancelled"}
     return {"success": False, "message": "No credit card found"}
 
 
 def _get_credit_card_info(inp: dict) -> dict:
     username = inp.get("username", "")
-    cc = _state["credit_cards"].get(username, {"status": "none"})
-    return {"credit_card_info": cc, "success": True}
+    account = _state["accounts"].get(username)
+    if account:
+        cards = account.get("credit_cards", [])
+        if cards:
+            return {"credit_card_info": cards, "success": True}
+    return {"credit_card_info": {"status": "none"}, "success": True}
 
 
 def _get_credit_cards(inp: dict) -> dict:
-    return {"credit_cards": list(_state["credit_cards"].keys()), "success": True}
+    all_cards = {}
+    for username, account in _state["accounts"].items():
+        cards = account.get("credit_cards", [])
+        if cards:
+            all_cards[username] = cards
+    return {"credit_cards": all_cards, "success": True}
 
 
 def _close_account(inp: dict) -> dict:
