@@ -29,7 +29,7 @@
 | R1 | fc | BROKEN | N/A | FC wrapper crash |
 | R2 | react | 61.94% | -9.70pp | REJECT |
 | R2 | fc | incomplete | N/A | Killed 105/134 |
-| R3 | — | ready | — | FC fix + dirgraph + constraint injection |
+| R3 | - | ready | - | FC fix + dirgraph + constraint injection |
 
 ## Optimization Target
 NOT JSON formatting. Main opportunities:
@@ -39,5 +39,3 @@ NOT JSON formatting. Main opportunities:
 
 ## Artifact Paths
 - SOPBench outputs: ~/.tmp/SOPBench/output_136_bank/
-- react: ~/.tmp/SOPBench/output_136_bank/bank/ast_qwen3.5:9b-mode_react-dep_full-fmt_structured-tool_full-shuffle_False.json
-- fc: ~/.tmp/SOPBench/output_136_bank/bank/ast_qwen3.5:9b-mode_fc-dep_full-fmt_structured-tool_full-shuffle_False.json
