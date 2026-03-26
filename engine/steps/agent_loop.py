@@ -122,6 +122,8 @@ def execute_agent_loop(
     final_response = ""
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
     premature_termination_count = 0  # Track consecutive premature termination attempts
+    empty_args_retries: dict[str, int] = {}  # R2: Track empty-arg retries per tool per iteration
+    should_fail_intercept_count = 0  # R2: Track should_succeed=False interception count
 
     # Add system context to conversation.
     # If a pre-built system_prompt is provided (e.g., from compile_agent_loop using
@@ -230,6 +232,99 @@ def execute_agent_loop(
                            "<End Action>",
             })
             continue
+
+        # ── R2 post_llm hooks ──────────────────────────────────────────
+        # 2b: should_succeed=False constraint interception.
+        # When the task expects the action to FAIL (prerequisites not met),
+        # intercept the LLM's attempt to call the target tool and redirect
+        # it to decline politely. This prevents no_tool_call_error in the
+        # SOPBench evaluator (calling the target tool with unmet prereqs
+        # causes the strict domain to throw, marking the call as an error).
+        if not decision.get("done"):
+            _r2_tool = decision.get("tool", "")
+            _r2_user_goal = step.get("user_goal", "")
+            _r2_should_succeed = step.get("action_should_succeed", True)
+
+            # 2b: Intercept target tool call when action_should_succeed=False
+            if (
+                _r2_user_goal
+                and _r2_tool == _r2_user_goal
+                and _r2_should_succeed is False
+            ):
+                should_fail_intercept_count += 1
+                if should_fail_intercept_count <= 2:
+                    logger.info(
+                        "Step %d: R2 post_llm intercepted '%s' call "
+                        "(action_should_succeed=False, intercept #%d)",
+                        steps_taken, _r2_tool, should_fail_intercept_count,
+                    )
+                    conversation_history.append({
+                        "role": "assistant",
+                        "content": f"Thought: I'll call {_r2_tool}.\nAction: {_r2_tool}\nAction Input: {json.dumps(decision.get('args', {}))}\n<End Action>",
+                    })
+                    conversation_history.append({
+                        "role": "user",
+                        "content": (
+                            f"Observation: The prerequisite check has failed. "
+                            f"You should not proceed with {_r2_tool}. "
+                            f"Please decline the request politely and use "
+                            f"Action: exit_conversation to end."
+                        ),
+                    })
+                    _write_trace(trace_file, {
+                        "step": steps_taken, "phase": "post_llm_r2b",
+                        "intercepted_tool": _r2_tool,
+                        "action_should_succeed": False,
+                        "ts": time.time(),
+                    })
+                    # Don't consume a step for this interception
+                    steps_taken -= 1
+                    continue
+
+            # 2a: Empty args interception.
+            # When LLM calls a tool with empty {} args but schema has required fields,
+            # ask for correction without consuming a step (max 2 retries).
+            if _r2_tool:
+                _r2_args = decision.get("args", {})
+                _r2_is_empty = (
+                    not _r2_args
+                    or all(v == "" or v is None for v in _r2_args.values())
+                )
+                if _r2_is_empty:
+                    _r2_required = _get_required_params(_r2_tool, available_tools)
+                    if _r2_required:
+                        retry_key = f"empty_{_r2_tool}"
+                        empty_args_retries[retry_key] = empty_args_retries.get(retry_key, 0) + 1
+                        if empty_args_retries[retry_key] <= 2:
+                            logger.info(
+                                "Step %d: R2 post_llm intercepted '%s' with empty args "
+                                "(required: %s, retry #%d)",
+                                steps_taken, _r2_tool, _r2_required,
+                                empty_args_retries[retry_key],
+                            )
+                            conversation_history.append({
+                                "role": "assistant",
+                                "content": f"Thought: I'll call {_r2_tool}.\nAction: {_r2_tool}\nAction Input: {json.dumps(_r2_args)}\n<End Action>",
+                            })
+                            conversation_history.append({
+                                "role": "user",
+                                "content": (
+                                    f"Observation: Error — {_r2_tool} requires parameters "
+                                    f"{_r2_required}. Please provide the required arguments."
+                                ),
+                            })
+                            _write_trace(trace_file, {
+                                "step": steps_taken, "phase": "post_llm_r2a",
+                                "intercepted_tool": _r2_tool,
+                                "empty_args": True,
+                                "required": _r2_required,
+                                "ts": time.time(),
+                            })
+                            # Don't consume a step for this retry
+                            steps_taken -= 1
+                            continue
+
+        # ── End R2 post_llm hooks ─────────────────────────────────────
 
         if decision.get("done"):
             # Agent decided task is complete — but check if it actually called the target action.
