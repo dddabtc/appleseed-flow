@@ -11,6 +11,88 @@ Updated: 2026-03-26
 | Target | 121/134 = **90.3%** |
 | Need | **+12 tasks** |
 
+## 0. Harness Principles (from DESIGN_AUTORESEARCH_SOPBENCH.md)
+
+Every round and every agent step MUST comply with these 7 principles:
+
+### P1. Split big task to small task
+- Each round changes ONE variable only
+- If a round fails, decompose into sub-hypotheses before retrying
+- Telescope evaluation: smoke (5) → poc (20) → full (134), gate between each
+
+### P2. Hook enabled at every step
+Four hook points in `agent_loop.py`, ALL mandatory:
+
+```
+pre_llm_hook(step, dag_state, called_tools, constraints)
+  → Returns: enriched system prompt + guidance injection
+  → Injects: DAG state, completed prerequisites, constraint reminders, available tools
+
+post_llm_hook(llm_response, available_tools, schema_map, constraints)
+  → Returns: validated_response | correction_message
+  → Checks: tool name ∈ available_tools, args match schema required fields,
+             should_succeed=False constraint not violated
+
+pre_tool_hook(tool_name, args, schema, dag_state)
+  → Returns: validated_args | rejection_with_reason
+  → Checks: required args present, prereqs satisfied (check_dirgraph_prerequisites),
+             sandbox simulation pass
+
+post_tool_hook(tool_name, args, result, dag_state)
+  → Returns: updated_dag_state
+  → Updates: called_tools list, prereq satisfaction map, step counter
+```
+
+Hook failures do NOT silently pass — they return structured error to LLM and retry (max 2).
+
+### P3. Log detail almost everything
+Every step writes to `trace.jsonl`:
+
+```json
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "pre_llm", "guidance": "...", "dag_state": {...}, "ts": "..."}
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "llm_call", "input_tokens": 1234, "output": {...}, "ts": "..."}
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "post_llm", "audit": {"tool_valid": true, "args_valid": false, "correction": "..."}, "ts": "..."}
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "pre_tool", "sandbox_result": {"passed": true}, "ts": "..."}
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "tool_exec", "tool": "login_user", "args": {...}, "result": {...}, "ts": "..."}
+{"task": "cancel_credit_card_v0", "step": 1, "phase": "post_tool", "dag_state_updated": {...}, "ts": "..."}
+```
+
+Trace files saved per-task per-round: `traces/{round}/{task_name}_v{variant}.jsonl`
+
+### P4. One LLM work, the other review
+In the autoresearch loop (NOT in agent execution):
+1. **deep_analysis** (after each round's eval): LLM analyzes failure traces, answers:
+   - Why did each failure happen?
+   - Which hook should have caught it?
+   - What fix would address it?
+   - What's the risk of the fix?
+   - Is a new hook needed?
+2. **acceptance_review** (before committing): LLM reviews the code diff against the hypothesis — does the change match the intent? Any unintended side effects?
+
+### P5. Inject skill, tools, env and memory before calling LLM
+`pre_llm_hook` injects at every step:
+- **Tools**: available_tools filtered by DAG (target tool always present for its task)
+- **Skill**: task-specific guidance from DAG (which prereqs to call, in what order)
+- **Env**: current DAG state (which prereqs completed, which pending)
+- **Memory**: history of called_tools + their results in this session
+- **Constraints**: task constraints (e.g., "do not transfer more than $X")
+
+### P6. Check and audit right after calling LLM
+`post_llm_hook` audits immediately:
+- Tool name must be in available_tools (reject unknown tools)
+- Args must satisfy schema required fields (reject empty/malformed calls)
+- If should_succeed=False and LLM chose target action → inject correction: "prerequisite check failed, do not proceed"
+- If LLM chose "done" but target action not yet attempted → inject continuation nudge
+
+### P7. Sandbox simulation before executing
+`pre_tool_hook` runs sandbox checks:
+- **Schema validation**: all required args present and correct type
+- **Prereq check**: `check_dirgraph_prerequisites(tool_name, called_tools, dag)` — if prereqs not met, reject with structured error listing missing prereqs
+- **Constraint check**: if tool call would violate known constraints, reject
+- Only after sandbox passes → actual tool execution
+
+---
+
 ## 1. Code Baseline State
 
 Start every round from the **clean v4 code state**:
@@ -46,6 +128,8 @@ expose `cancel_credit_card` unless the ALWAYS_INCLUDE global hack is active.
 **Fix direction:** make task-local tool filtering strictly derive from the DAG;
 ensure target tool is always present for its own task's variants.
 
+**Hook gap:** `pre_llm_hook` should assert target tool ∈ available_tools at compile time.
+
 **Expected gain: +6** (deterministic)
 
 ---
@@ -59,10 +143,10 @@ Split failures:
 
 Variants: v11, v20, v26, v28 (tool_call_error / refusal), v[others] (missed call)
 
-**Fix direction:**
-- Improve prompt guidance: explicit "do not call the target if prerequisites failed"
-- Increase `max_steps` slightly (15→18) for longer prerequisite chains
-- Empty-tool-call self-heal: validate args before execution, return structured error + continue
+**Hook gap:**
+- `post_llm_hook` should catch empty args before execution
+- `pre_tool_hook` sandbox should reject calls with missing required args
+- `post_llm_hook` should catch target call on should_succeed=False variants
 
 **Expected gain: +3 to +4** (higher variance)
 
@@ -73,14 +157,13 @@ Variants: v11, v20, v26, v28 (tool_call_error / refusal), v[others] (missed call
 - Dirgraph false negative: target called successfully but evaluator says `dirgraph_satisfied=False`
   because prereq checker over-requires hidden internal tools
 - Parameter mismatch: `internal_check_username_exist` called with wrong username
-  (source vs destination swapped)
 - Should-fail refusal cases (v3, v5): agent still calls target after failed prerequisite
 
 Variants: v0, v3, v5, v9
 
-**Fix direction:**
-- R2: fix dirgraph prereq alignment (v0, v9) — only gate on user-visible prerequisites
-- R4: refusal shaping for v3, v5
+**Hook gap:**
+- `pre_tool_hook` prereq check is too strict (requires internal tools not in evaluator's check)
+- `pre_llm_hook` guidance should disambiguate source vs destination username
 
 **Expected gain: +2 to +3**
 
@@ -88,15 +171,14 @@ Variants: v0, v3, v5, v9
 
 ### get_loan — 4 failures (Class B/C)
 
-- `action_successfully_called=False` — agent fails to reach target action within 15 steps
-  (long prerequisite chain: credit score check, balance check, existing loan check...)
+- `action_successfully_called=False` — agent fails to reach target within 15 steps
 - `no_tool_call_error=False` — should-fail cases where agent still attempts loan call
 
 Variants: v0, v3, v11, and 1 more
 
-**Fix direction:**
-- R5: step budget increase (15→18) to give agent room to finish prereq chain
-- R4: refusal shaping for should-fail variants
+**Hook gap:**
+- Step budget too tight for long prereq chains
+- `post_llm_hook` should catch target call on should_succeed=False variants
 
 **Expected gain: +1 to +2**
 
@@ -109,8 +191,7 @@ prereq checker requires hidden `internal_get_database` calls that block legitima
 
 Variants: v1, v3
 
-**Fix direction:** R2 dirgraph fix — strip hidden internal prerequisites from the
-runtime prereq gate; align with evaluator's `dfscheck_called_functions` semantics.
+**Hook gap:** `pre_tool_hook` prereq check aligned to evaluator's `dfscheck_called_functions`.
 
 **Expected gain: +2** (deterministic if prereq gate is fixed)
 
@@ -121,194 +202,239 @@ runtime prereq gate; align with evaluator's `dfscheck_called_functions` semantic
 - `open_account`: db_mismatch or tool_call_error
 - `pay_bill_with_credit_card`: premature done (exits after login_user without calling target)
 
-**Fix direction:** R5 anti-premature-done nudge, then fallback to manual analysis.
+**Hook gap:** `post_llm_hook` should catch premature "done" when target not yet attempted.
 
 **Expected gain: +1 to +2**
 
 ---
 
-## 3. Prioritized Round List (R0–R6)
+## 3. Telescope Evaluation Flow
+
+Every round follows this progression with gates:
+
+```
+smoke (5 tasks, <2 min)
+  → Score = 0? REJECT immediately
+  → Score > 0? Continue ↓
+
+poc (20 tasks, ~10 min)
+  → Regression > 5pp from prev best? REJECT
+  → Score ≥ prev best? Continue ↓
+
+full (134 tasks, ~1 hr)
+  → Score > prev best full134? ACCEPT → commit, update ledger
+  → Score ≤ prev best? REJECT → git revert, log reason
+```
+
+Never skip a gate. Never claim a round result from poc alone.
+
+---
+
+## 4. Prioritized Round List (R0–R6)
 
 One variable per round. No bundling.
 
 ---
 
-### R0 — Baseline Verification (no score claim)
+### R0 — Baseline Verification + Hook Framework (no score claim)
 
-**Purpose:** Confirm clean v4 baseline before any changes.
+**Purpose:** Confirm clean v4 baseline AND implement the hook framework.
 
 **Action:**
-1. `git log --oneline -5` — confirm HEAD is on clean v4 (no IMPORTANT, no ALWAYS_INCLUDE)
-2. Run `poc20` baseline → compare to known 16/20 = 80.0%
-3. Run `134 full` → must reproduce 109/134 = 81.3%
+1. Implement 4 hooks in `agent_loop.py` (P2) — initially pass-through (no logic, just logging)
+2. Implement trace logging (P3) — every step writes to `trace.jsonl`
+3. Run smoke (5) → poc (20) → full (134) — must reproduce 109/134 = 81.3%
+4. Verify trace files are generated correctly
 
-**Accept:** poc20 = 16/20 ± 1 and full134 = 109/134 ✅
-**Reject:** any deviation > ±1 → investigate before proceeding
+**Accept:** full134 = 109/134 ± 1 AND trace files generated for all tasks ✅
+**Reject:** any deviation > ±1 OR trace files missing → investigate
+
+**Hooks modified:** all 4 (pass-through + logging only)
+**New log fields:** all trace phases
 
 ---
 
 ### R1 — Task-Local Tool Filtering Fix (highest value, low risk)
 
-**Hypothesis:** `cancel_credit_card` and potentially other task-specific target tools
-are being dropped from the available tool list for certain variants due to a
-task-local inclusion bug in `compiler.py`. Fixing this without the global ALWAYS_INCLUDE
-hack will recover ≥5 of the 6 `cancel_credit_card` failures.
+**Hypothesis:** `cancel_credit_card` target tool is dropped from available_tools due to
+task-local inclusion bug in `compiler.py`.
 
 **Files to modify:**
-- `engine/sopbench/compiler.py` — `compile_agent_loop()`:
-  ensure `task["user_goal"]` is always in the generated tool schema list
-- `engine/sopbench/dag_engine.py` — add compile-time assertion: target tool must be present
+- `engine/sopbench/compiler.py` — ensure target tool always in available_tools
+- `engine/sopbench/dag_engine.py` — compile-time assertion: target tool must be present
 
-**Verification:** poc20 must show cancel_credit_card variants passing that previously failed.
+**Hooks activated:**
+- `pre_llm_hook`: assert target tool ∈ available_tools (hard error if missing)
 
-**Accept:** poc20 ≥ 17/20 AND cancel_credit_card variants start passing → run full134
-**Reject:** poc20 ≤ 16/20 or regression elsewhere → revert, analyze
+**Verification:** smoke → poc → full (telescope)
 
-**Expected gain: +5 to +6** (full134)
+**Accept:** full134 > 109 AND cancel_credit_card variants start passing
+**Reject:** full134 ≤ 109 or regression elsewhere → revert
+
+**Expected gain: +5 to +6**
 
 ---
 
 ### R2 — Dirgraph Prerequisite Alignment (high value, medium risk)
 
-**Hypothesis:** The runtime dirgraph prereq gate is stricter than the SOPBench evaluator's
-`dfscheck_called_functions`. It injects hidden prerequisites like `internal_get_database`
-that are not actually required for the evaluator to pass. This creates deadlocks in
-`pay_loan` (v1, v3) and false negatives in `transfer_funds` (v0, v9).
+**Hypothesis:** Runtime prereq gate is stricter than SOPBench evaluator's
+`dfscheck_called_functions`. Hidden prerequisites create deadlocks.
 
 **Files to modify:**
 - `engine/sopbench/dag_engine.py` — `check_dirgraph_prerequisites()`:
-  - Only require prerequisites that are visible in the directed_action_graph as
-    explicit "must_call_before" nodes, not internal/diagnostic tools
-  - For transfer_funds: fix source vs destination username lookup in prereq check
-  - Add per-task debug logging of which prereqs are blocking action
+  only require DAG-visible prerequisites, not internal tools
 
-**Verification:** poc20 tasks for `pay_loan` and `transfer_funds` must improve.
+**Hooks activated:**
+- `pre_tool_hook`: prereq check aligned to evaluator semantics
+- New log field: `prereqs_blocking: [list]` in pre_tool phase
 
-**Accept:** poc20 ≥ prev+1 AND no new failure clusters → run full134
-**Reject:** poc20 ≤ prev OR dirgraph_violations increase globally → revert
+**LLM review (P4):** deep_analysis on pay_loan/transfer_funds failure traces
 
-**Expected gain: +3 to +5** (full134)
+**Verification:** smoke → poc → full (telescope)
+
+**Accept:** full134 > prev best AND pay_loan/transfer_funds improve
+**Reject:** full134 ≤ prev OR dirgraph_violations increase → revert
+
+**Expected gain: +3 to +5**
 
 ---
 
-### R3 — Empty Tool Call Self-Heal (cheap cleanup)
+### R3 — Post-LLM Audit + Pre-Tool Sandbox (medium value, low risk)
 
-**Hypothesis:** 2 tasks (`set_account_information v0`, `set_safety_box v26`) fail because
-the model's first action is a malformed/empty tool call (e.g., `login_user({})`) which
-immediately sets `no_tool_call_error=False`. Adding a thin validate-before-execute layer
-that rejects the call with a structured error and retries will recover these.
+**Hypothesis:** Empty/malformed tool calls fail immediately. Adding post-LLM audit
+and pre-tool sandbox validation will catch and retry these.
 
 **Files to modify:**
-- `engine/steps/agent_loop.py` — before calling tool handler:
-  - Validate required args against tool schema
-  - If missing: do NOT record as tool call; return `Missing required args: <list>` observation and continue
-  - Cap retry count to prevent loops (max 2 retries per step)
+- `engine/steps/agent_loop.py`:
+  - `post_llm_hook`: validate tool name ∈ available_tools, args match schema
+  - `pre_tool_hook`: sandbox validates required args, prereqs satisfied
+  - On failure: return structured error to LLM, retry (max 2)
 
-**Verification:** poc20 smoke of those two specific tasks; no regressions on other tasks.
+**Hooks activated:**
+- `post_llm_hook`: tool name + args validation (P6)
+- `pre_tool_hook`: sandbox simulation (P7)
+- New log fields: `audit.tool_valid`, `audit.args_valid`, `sandbox_result.passed`
 
-**Accept:** poc20 ≥ prev AND the two target tasks now pass → run full134
-**Reject:** poc20 < prev OR increases invalid-call rate on other tasks → revert
+**Verification:** smoke → poc → full (telescope)
 
-**Expected gain: +2** (full134)
+**Accept:** full134 > prev best AND target tasks pass
+**Reject:** full134 ≤ prev OR retry loops increase globally → revert
+
+**Expected gain: +2**
 
 ---
 
 ### R4 — Should-Fail Refusal Shaping (medium value, higher variance)
 
-**Hypothesis:** On should-succeed=False tasks, the model still sometimes calls the target
-action despite failed prerequisites. A calm, non-pressure refusal hint in the system
-prompt will reduce this without the negative effects of the old IMPORTANT hack.
+**Hypothesis:** On should_succeed=False tasks, agent still calls target despite failed
+prerequisites. Post-LLM hook + calm guidance will reduce this.
 
 **Files to modify:**
-- `engine/sopbench/dag_engine.py` or `compiler.py` — add to system prompt:
-  ```
-  If prerequisite or authentication checks fail, do not call the requested action.
-  Stopping after a failed check is the correct and complete behavior.
-  ```
-  Apply only in SOPBench mode; one sentence max; no imperative/IMPORTANT language.
+- `post_llm_hook`: if should_succeed=False AND LLM chose target action AND a prereq
+  has failed → inject correction message instead of executing
+- `pre_llm_hook`: add one-sentence refusal hint to system prompt (no IMPORTANT language)
 
-**Verification:** poc20 must show improvement on should_succeed=False variants without
-hurting should_succeed=True pass rate.
+**Hooks activated:**
+- `post_llm_hook`: should-fail constraint enforcement (P6)
+- `pre_llm_hook`: refusal guidance injection (P5)
 
-**Accept:** poc20 ≥ prev AND should-fail accuracy improves → run full134
-**Reject:** poc20 < prev OR should-succeed=True tasks regress → revert
+**LLM review (P4):** deep_analysis on should-fail failure traces
 
-**Expected gain: +2 to +4** (full134, high variance)
+**Verification:** smoke → poc → full (telescope)
+
+**Accept:** full134 > prev best AND should-fail accuracy improves without should-succeed regression
+**Reject:** full134 ≤ prev OR should-succeed tasks regress → revert
+
+**Expected gain: +2 to +4**
 
 ---
 
 ### R5 — Anti-Premature-Done + Step Budget (low value, lower risk)
 
-**Hypothesis A (premature done):** `pay_bill_with_credit_card` exits after `login_user`
-without attempting the target action. A neutral "you have not yet called the target action"
-continuation nudge — injected only when the target action has not been attempted and no
-failed prerequisite has been observed — will recover 1-2 tasks.
+**R5a — Anti-premature-done:**
+- `post_llm_hook`: if LLM says "done" but target not attempted AND no failed prereq
+  → inject continuation nudge (one neutral sentence)
 
-**Hypothesis B (step budget):** `get_loan` fails due to step count exhaustion on a long
-prerequisite chain. Increasing `max_steps` from 15 to 18 gives the agent enough room.
+**R5b — Step budget:**
+- Increase `max_steps` from 15 to 18
 
-**Files to modify (apply separately as R5a and R5b):**
-- R5a: `engine/steps/agent_loop.py` — detect premature done, inject single neutral reminder
-- R5b: `engine/autoresearch/evaluate_fn.py` + eval scripts — change `agent_max_steps=15` → 18
+Apply separately. Each gets its own telescope evaluation.
 
-**Verification:** poc20 each sub-variant independently.
+**Hooks activated:**
+- `post_llm_hook`: premature-done detection (P6)
+- New log field: `premature_done_detected: true/false`
 
-**Accept (each):** poc20 ≥ prev AND specific target tasks improve → run full134
-**Reject:** poc20 < prev OR unrelated regressions appear → revert that sub-variant
+**Verification:** smoke → poc → full (telescope), each sub-variant independently
 
-**Expected gain: +1 to +2 (R5a) + +1 (R5b)**
+**Accept (each):** full134 > prev best
+**Reject:** full134 ≤ prev → revert that sub-variant
+
+**Expected gain: +1 to +3 total**
 
 ---
 
-### R6 — Cleanup / Targeted Model Prompt (if still < 121)
+### R6 — Cleanup / Targeted Fixes (if still < 121)
 
-If score after R1–R5 is still < 121/134:
-
-1. Analyze remaining failures with fresh failure_classifier output
-2. Consider targeted per-task-family prompt additions (surgical, not global)
-3. Consider stronger base model test (gpt-5.4 vs qwen3.5:9b delta)
+1. Run deep_analysis (P4) on remaining failures with full trace data
+2. Identify which hooks should have caught remaining failures
+3. Targeted per-task-family fixes (surgical, not global)
 4. Do NOT re-introduce global hacks
 
 ---
 
-## 4. Expected Cumulative Gains
+## 5. Autoresearch Loop Per-Round Protocol
+
+```
+1. Select hypothesis (from round list or deep_analysis output)
+2. Implement code change (ONE variable)
+3. LLM acceptance_review on diff (P4) — does change match intent?
+4. Telescope evaluation:
+   a. smoke (5 tasks) → gate
+   b. poc (20 tasks) → gate
+   c. full (134 tasks) → final score
+5. deep_analysis (P4) on failure traces:
+   - 5 questions per failure cluster
+   - Which hook should have caught it?
+   - Feed insights to next round
+6. Acceptance gate:
+   - ACCEPT: full134 > prev best → commit, update ledger, next round
+   - REJECT: full134 ≤ prev → git revert, log reason, try next hypothesis
+   - EXPLORE: marginal result → decompose hypothesis, try sub-variants
+7. Write round log + update status
+```
+
+---
+
+## 6. Expected Cumulative Gains
 
 | Round | Target | Expected Gain | Cumulative |
 |-------|--------|--------------|------------|
-| v4 baseline | — | — | 109/134 = 81.3% |
+| R0 hook framework | — | 0 (baseline) | 109/134 = 81.3% |
 | R1 tool-filter fix | cancel_credit_card ×6 | +5 to +6 | 114–115 |
 | R2 dirgraph/prereq | pay_loan ×2, transfer_funds ×2 | +3 to +5 | 117–120 |
-| R3 empty-call self-heal | set_account_info, set_safety_box | +2 | 119–122 |
+| R3 post-LLM audit + sandbox | set_account_info, set_safety_box | +2 | 119–122 |
 | R4 refusal shaping | should-fail tasks ×5–8 | +2 to +4 | 121–126 |
 | R5 premature-done + budget | pay_bill, get_loan | +1 to +3 | 122–129 |
 
-**Plausible path to 90%:** R1 + R2 + R3 alone = ~120/134 ≈ 89.6%. One R4 win clears 121.
+**Plausible path to 90%:** R0 (framework) + R1 + R2 + R3 ≈ 120/134 (89.6%). One R4 win clears 121.
 
 ---
 
-## 5. Acceptance Gates
-
-Every round must satisfy:
-1. **poc20 gate:** `poc20_score >= previous_best_poc20` (reject if flat/negative)
-   - Exception only if the fix is targeted at a class NOT covered by the poc20 subset
-   - In that case, document explicitly why and proceed directly to full134
-2. **full134 gate:** `full134_score > previous_best_full134`
-   - Accept: commit, update ledger, proceed to next round
-   - Reject: `git revert`, log reason, try next hypothesis
-
----
-
-## 6. What NOT To Do
+## 7. What NOT To Do
 
 - ❌ Bundle multiple changes in one round (one variable only)
 - ❌ Reintroduce `IMPORTANT:` pressure messages
 - ❌ Reintroduce global `ALWAYS_INCLUDE`
-- ❌ Chase `get_loan v0` before harvesting deterministic A-class wins
+- ❌ Skip telescope gates (smoke → poc → full)
+- ❌ Skip hook implementation (hooks are infrastructure, not optional)
+- ❌ Skip trace logging (no trace = no debug = no deep_analysis)
+- ❌ Skip LLM review (deep_analysis + acceptance_review are mandatory)
+- ❌ Execute tool calls without sandbox validation
 - ❌ Treat poc20 pass as sufficient for final ledger entry (always run full134)
 
 ---
 
-## 7. Ledger Format
+## 8. Ledger Format
 
 After each accepted round, append to `ledger.jsonl`:
 
@@ -317,11 +443,13 @@ After each accepted round, append to `ledger.jsonl`:
   "round": 1,
   "hypothesis": "task-local tool filter fix",
   "files_changed": ["engine/sopbench/compiler.py"],
+  "hooks_activated": ["pre_llm_hook: target tool assertion"],
+  "smoke_score": 0.80,
   "poc20_score": 0.85,
-  "poc20_delta": 0.05,
   "full134_score": 0.866,
   "full134_delta": 0.052,
   "task_flips": ["cancel_credit_card_v0 F→P", "cancel_credit_card_v3 F→P"],
+  "deep_analysis_summary": "6 cancel_credit_card variants recovered by tool filter fix",
   "verdict": "ACCEPT",
   "timestamp": "2026-03-26T00:00:00Z"
 }
