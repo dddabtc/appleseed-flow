@@ -164,8 +164,11 @@ def _create_bank_strict(task: dict[str, Any]) -> Any:
     # Get innate dependencies (what Bank needs internally)
     dep_innate_full = bank_assistant.action_innate_dependencies
 
-    # Build the full dependency graph (what Bank_Strict enforces)
-    default_constraint_option = "full"
+    # Build the dependency graph (what Bank_Strict enforces).
+    # Must use "original" to match SOPBench's default — "full" adds extra
+    # login requirements (e.g. get_account_balance needs logged_in_user)
+    # that SOPBench native doesn't enforce, causing phantom failures.
+    default_constraint_option = "original"
     default_dep_full = get_default_dep_full("bank", default_constraint_option)
     default_dep_full[task["user_goal"]] = task["constraints"]
 
@@ -207,7 +210,7 @@ def _evaluate_outcome(
     task: dict[str, Any],
     agent_result: dict[str, Any],
     tool_calls_or_state: list[dict[str, Any]] | dict[str, Any],
-    default_constraint_option: str = "full",
+    default_constraint_option: str = "original",
 ) -> dict[str, Any]:
     """Evaluate task outcome using SOPBench's evaluator_function_directed_graph.
 
