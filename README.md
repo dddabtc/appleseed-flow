@@ -380,9 +380,9 @@ Before wiring real Bank_Strict (stub tools always returned success=True):
 
 These numbers are meaningless now — stub tools couldn't enforce any constraints.
 
-## Harness Engineering Principles (2026-03-26 实战总结)
+## Harness Engineering Principles (2026-03-26 实战总结, 09:00–11:30 ADT)
 
-从 DAG engine 47% → 80% 的修复过程中提炼的 agent harness 工程方法论：
+从 DAG engine 47% → 80% 的修复过程中提炼的 agent harness 工程方法论（约 2.5 小时完成分析、修复、验证全流程）：
 
 ### 核心原则
 
