@@ -287,6 +287,7 @@ def execute_agent_loop(
         # Fix E: check dirgraph prerequisites before execution using the raw DAG
         # This enforces OR-node semantics (at least one must be called) for the target tool.
         raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
+        dirgraph_prereq_passed = False
         if raw_dag:
             called_so_far = [tc.get("tool", "") for tc in tool_calls_made]
             prereq_ok, prereq_msg = check_dirgraph_prerequisites(raw_dag, tool_name, called_so_far)
@@ -301,12 +302,21 @@ def execute_agent_loop(
                 })
                 logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
                 continue
+            else:
+                dirgraph_prereq_passed = True
 
-        dag_correction = validate_tool_order(
-            dag_plan,
-            tool_name,
-            [tc.get("tool", "") for tc in tool_calls_made],
-        )
+        # Skip validate_tool_order when check_dirgraph_prerequisites already passed.
+        # validate_tool_order's prereq_map uses AND semantics for OR groups, causing
+        # false blocks (e.g. blocking after calling one branch of an OR node).
+        # When raw_dag is available, check_dirgraph_prerequisites is authoritative.
+        if dirgraph_prereq_passed:
+            dag_correction = None
+        else:
+            dag_correction = validate_tool_order(
+                dag_plan,
+                tool_name,
+                [tc.get("tool", "") for tc in tool_calls_made],
+            )
         if dag_correction:
             conversation_history.append({
                 "role": "assistant",

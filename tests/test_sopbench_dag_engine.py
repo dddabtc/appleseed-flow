@@ -23,12 +23,19 @@ def test_parse_dag_cancel_credit_card_builds_expected_prereqs():
 
     assert plan.target_tool == "cancel_credit_card"
     assert plan.immediate_prerequisites["authenticate_admin_password"] == ["login_user"]
-    assert plan.immediate_prerequisites["cancel_credit_card"] == ["authenticate_admin_password"]
+    # OR node now surfaces all its children as prerequisites (at-least-one semantics)
+    prereqs_cc = plan.immediate_prerequisites["cancel_credit_card"]
+    assert "authenticate_admin_password" in prereqs_cc
+    # OR branch tools (internal_check_username_exist, internal_get_database) are also included
+    assert "internal_check_username_exist" in prereqs_cc or "internal_get_database" in prereqs_cc
 
     guidance = format_step_guidance(plan)
     assert "login_user" in guidance
     assert "authenticate_admin_password" in guidance
     assert "cancel_credit_card" in guidance
+    # Guidance must not suggest OR branches are optional
+    assert "optional" not in guidance.lower()
+    assert "can be skipped" not in guidance.lower()
 
 
 def test_validate_tool_order_blocks_skipping_login_before_auth():
@@ -50,7 +57,14 @@ def test_validate_tool_order_blocks_skipping_login_before_auth():
     assert correction["missing"] == ["login_user"]
     assert "login_user" in correction["message"]
 
-    assert validate_tool_order(plan, "cancel_credit_card", []) is None
+    # With the bypass removed, calling the target tool without prerequisites is now blocked.
+    # cancel_credit_card requires authenticate_admin_password and login_user.
+    correction_cc = validate_tool_order(plan, "cancel_credit_card", [])
+    assert correction_cc is not None
+    assert "authenticate_admin_password" in correction_cc["missing"] or "login_user" in correction_cc["missing"]
+
+    # After prerequisites are satisfied, target tool should be allowed.
+    assert validate_tool_order(plan, "cancel_credit_card", ["login_user", "authenticate_admin_password"]) is None
 
 
 def test_compile_agent_loop_injects_dag_plan_and_step_guidance():
