@@ -1,7 +1,7 @@
 """Run 134-task full eval via evaluate_fn with DAG engine (agent_loop compile_mode).
 
 Uses GPT-5.4 at https://www.right.codes/codex/v1.
-Saves results to experiments/sopbench-bank/results/full134-dag-engine-gpt54-v2.json.
+Saves results to experiments/sopbench-bank/results/full134-dag-engine-gpt54-v3.json.
 """
 import json
 import sys
@@ -75,7 +75,7 @@ for tr in details["task_results"]:
         "elapsed_seconds": tr.get("elapsed_seconds", 0),
     })
 
-outfile = os.path.join(_root, "experiments/sopbench-bank/results/full134-dag-engine-gpt54-v2.json")
+outfile = os.path.join(_root, "experiments/sopbench-bank/results/full134-dag-engine-gpt54-v3.json")
 with open(outfile, "w") as f:
     json.dump(out, f, indent=2)
 
