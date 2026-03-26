@@ -1,5 +1,7 @@
 # Atlas Flow
 
+> [中文版 / Chinese version](README_CN.md)
+
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
 ## Problem
@@ -380,44 +382,46 @@ Before wiring real Bank_Strict (stub tools always returned success=True):
 
 These numbers are meaningless now — stub tools couldn't enforce any constraints.
 
-## Harness Engineering Principles (2026-03-26 实战总结, 09:00–11:30 ADT)
+## Harness Engineering Principles (2026-03-26, 09:00–11:30 ADT)
 
-从 DAG engine 47% → 80% 的修复过程中提炼的 agent harness 工程方法论（约 2.5 小时完成分析、修复、验证全流程）：
+> [中文版 / Chinese version](README_CN.md)
 
-### 核心原则
+Distilled from the DAG engine 47% → 80% fix cycle (~2.5 hours from analysis to verified fix):
 
-**LLM 是执行者，harness 是治理层。LLM 的自由度必须被正确的刚性约束框住。**
+### Core Principle
 
-### 七条原则
+**The LLM is the executor; the harness is the governance layer. The LLM's freedom must be bounded by correct, rigid constraints.**
 
-**1. 大任务拆小任务，失败了再拆**
-134 full eval 失败后先跑 poc20 定位问题，再逐个分析 failure mode。分层验证：单元测试 → smoke(poc20) → full(134)，每层过了再进下一层。
+### Seven Principles
 
-**2. 每一步都有 hook**
-hook 是观测和干预的入口。没有 hook 就没有可控性。agent_loop 里每次 tool call 前后都应该有 hook 点。
+**1. Break big tasks into small ones; break again on failure**
+After 134 full eval failed, run poc20 first to locate the problem, then analyze each failure mode individually. Layered verification: unit tests → smoke (poc20) → full (134) — only proceed to the next layer after the current one passes.
 
-**3. 日志记录几乎所有东西**
-出了问题能回溯。能快速定位 OR 节点问题，靠的是 eval 日志里记录了每个 task 的 failure reason 和 tool call sequence。
+**2. Every step must have a hook**
+Hooks are the entry points for observation and intervention. No hooks = no controllability. Every tool call in agent_loop should have pre- and post-execution hook points.
 
-**4. 一个 LLM 干活，另一个 review**
-执行和审计分离。LLM 生成 tool call，harness 用独立的确定性逻辑审计 call 是否合规，不依赖 LLM 判断。
+**3. Log almost everything**
+When things go wrong, you need to trace back. The OR-node bug was quickly located because eval logs recorded each task's failure reason and tool call sequence.
 
-**5. 调 LLM 前：注入正确的上下文（skill, tools, env, memory）**
-guidance 必须是正确的刚性条件。错误的注入比不注入更差 — DAG engine v1 告诉 LLM "这些步骤是 optional，可以跳过"，LLM 更自信地犯错，结果比 baseline 还差（47% vs 67%）。
+**4. One LLM executes, another reviews**
+Separate execution from audit. The LLM generates tool calls; the harness audits compliance using independent deterministic logic, not another LLM judgment.
 
-**6. 调 LLM 后：检查和审计**
-LLM 输出后立即用刚性条件检查。check 逻辑必须对齐 ground truth（评测系统的判定逻辑），不能自己发明语义。`validate_tool_order` 用 AND 语义检查 OR 约束导致误拦就是反例。
+**5. Pre-LLM: inject correct context (skills, tools, env, memory)**
+Guidance must be correct rigid constraints. Wrong injection is worse than no injection — DAG engine v1 told the LLM "these steps are optional, can be skipped," and the LLM more confidently skipped them, scoring worse than baseline (47% vs 67%).
 
-**7. 沙箱模拟，验证后再执行**
-在真正执行前先在沙箱里跑一遍验证。poc20 几分钟跑完验证方向正确（dirgraph_violation = 0），确认后再跑 134 full eval。
+**6. Post-LLM: check and audit**
+Check with rigid constraints immediately after LLM output. Check logic must align with ground truth (the evaluation system's judgment logic) — never invent your own semantics. `validate_tool_order` using AND semantics to check OR constraints caused false blocking.
 
-### 关键教训
+**7. Sandbox simulation before execution**
+Verify in a sandbox before real execution. poc20 takes minutes to confirm the fix direction is correct (dirgraph_violation = 0), then run 134 full eval.
 
-- **先理解评判标准，再写实现** — 先读 SOPBench evaluator 源码搞清楚 pass/fail 判定逻辑，再让实现对齐，而不是自己发明一套
-- **复用 ground truth 的逻辑** — `check_dirgraph_prerequisites` 直接镜像 SOPBench 的 `dfscheck_called_functions`，不重新造轮子
-- **错误的引导比没有引导更差** — 如果 guidance 的语义跟实际约束相反，不如不给
-- **harness 的每一层（注入、检查、审计、模拟）都必须忠实于 ground truth 的刚性约束**
-- **LLM 的能力上限由模型决定，但可靠性下限由 harness 的正确性决定**
+### Key Lessons
+
+- **Understand the evaluation criteria before writing the implementation** — read the SOPBench evaluator source to understand pass/fail logic, then align your implementation, rather than inventing your own
+- **Reuse ground truth logic** — `check_dirgraph_prerequisites` directly mirrors SOPBench's `dfscheck_called_functions`, no reinventing the wheel
+- **Wrong guidance is worse than no guidance** — if guidance semantics contradict actual constraints, don't give any
+- **Every harness layer (injection, checking, auditing, simulation) must faithfully represent ground truth's rigid constraints**
+- **The LLM's capability ceiling is determined by the model; its reliability floor is determined by the harness's correctness**
 
 ## Key Design Decisions
 
