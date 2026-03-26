@@ -11,9 +11,17 @@ LLMs are probabilistic. Procedures are deterministic. When you need an AI agent 
 
 Atlas Flow sits in between: **define flows declaratively, execute them deterministically, let LLMs handle each step's intelligence.**
 
-## Current Focus: SOPBench Bank Autoresearch
+## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
 
-Branch `feat/sopbench-integration` integrates the [SOPBench](https://github.com/Junjie-Ye/SOPBench) benchmark to automatically research and improve agent SOP-following ability via a hypothesis-driven autoresearch loop.
+Latest result: **107/134 = 79.85%** on GPT-5.4 (tag `v0.2.0-dag-engine-or-fix`).
+
+The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
+- **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
+- **Post-LLM**: `check_dirgraph_prerequisites` blocks out-of-order tool calls at runtime
+
+Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
+
+Next target: reducing the remaining 27 failures (agent behavior — tool parameter errors, incorrect action calls).
 
 ### What SOPBench Tests
 
@@ -325,6 +333,45 @@ Verdict: REJECT — hypothesis caused "procedural hesitation"
 
 Adding strict compliance rules made things worse: 2 tasks where the agent stopped calling tools entirely.
 
+### GPT-5.4 + DAG Engine v2 (2026-03-26)
+
+```
+Score: 107/134 pass (79.85%)
+Model: GPT-5.4 via right.codes
+Elapsed: ~34 min
+
+Failure breakdown:
+  - action_successfully_called: 22
+  - no_tool_call_error: 14
+  - action_called_correctly: 11
+  - dirgraph_satisfied: 1
+  - database_match: 1
+
+Top failing tasks:
+  - set_safety_box: 7
+  - cancel_credit_card: 6
+  - get_loan: 4
+  - transfer_funds: 4
+```
+
+Tag: `v0.2.0-dag-engine-or-fix`
+
+### GPT-5.4 + DAG Engine v1 (2026-03-26, before OR-node fix)
+
+```
+Score: 63/134 pass (47.01%)
+Failures: 54 dirgraph_violations (dominant failure mode)
+Root cause: DAG engine treated OR nodes as "optional, can skip"
+```
+
+### POC20 Comparison (2026-03-26)
+
+| Engine | Passed | Score |
+|--------|--------|-------|
+| DAG v1 (before OR fix) | 14/20 | 70% |
+| DAG v2 (after OR fix) | 15/20 | 75% |
+| Native SOPBench | 15/20 | 75% |
+
 ### Historical (Stub Era — Not Comparable)
 
 Before wiring real Bank_Strict (stub tools always returned success=True):
@@ -332,6 +379,45 @@ Before wiring real Bank_Strict (stub tools always returned success=True):
 - fc baseline: 59.70% (stub, invalid)
 
 These numbers are meaningless now — stub tools couldn't enforce any constraints.
+
+## Harness Engineering Principles (2026-03-26 实战总结)
+
+从 DAG engine 47% → 80% 的修复过程中提炼的 agent harness 工程方法论：
+
+### 核心原则
+
+**LLM 是执行者，harness 是治理层。LLM 的自由度必须被正确的刚性约束框住。**
+
+### 七条原则
+
+**1. 大任务拆小任务，失败了再拆**
+134 full eval 失败后先跑 poc20 定位问题，再逐个分析 failure mode。分层验证：单元测试 → smoke(poc20) → full(134)，每层过了再进下一层。
+
+**2. 每一步都有 hook**
+hook 是观测和干预的入口。没有 hook 就没有可控性。agent_loop 里每次 tool call 前后都应该有 hook 点。
+
+**3. 日志记录几乎所有东西**
+出了问题能回溯。能快速定位 OR 节点问题，靠的是 eval 日志里记录了每个 task 的 failure reason 和 tool call sequence。
+
+**4. 一个 LLM 干活，另一个 review**
+执行和审计分离。LLM 生成 tool call，harness 用独立的确定性逻辑审计 call 是否合规，不依赖 LLM 判断。
+
+**5. 调 LLM 前：注入正确的上下文（skill, tools, env, memory）**
+guidance 必须是正确的刚性条件。错误的注入比不注入更差 — DAG engine v1 告诉 LLM "这些步骤是 optional，可以跳过"，LLM 更自信地犯错，结果比 baseline 还差（47% vs 67%）。
+
+**6. 调 LLM 后：检查和审计**
+LLM 输出后立即用刚性条件检查。check 逻辑必须对齐 ground truth（评测系统的判定逻辑），不能自己发明语义。`validate_tool_order` 用 AND 语义检查 OR 约束导致误拦就是反例。
+
+**7. 沙箱模拟，验证后再执行**
+在真正执行前先在沙箱里跑一遍验证。poc20 几分钟跑完验证方向正确（dirgraph_violation = 0），确认后再跑 134 full eval。
+
+### 关键教训
+
+- **先理解评判标准，再写实现** — 先读 SOPBench evaluator 源码搞清楚 pass/fail 判定逻辑，再让实现对齐，而不是自己发明一套
+- **复用 ground truth 的逻辑** — `check_dirgraph_prerequisites` 直接镜像 SOPBench 的 `dfscheck_called_functions`，不重新造轮子
+- **错误的引导比没有引导更差** — 如果 guidance 的语义跟实际约束相反，不如不给
+- **harness 的每一层（注入、检查、审计、模拟）都必须忠实于 ground truth 的刚性约束**
+- **LLM 的能力上限由模型决定，但可靠性下限由 harness 的正确性决定**
 
 ## Key Design Decisions
 
@@ -345,10 +431,11 @@ These numbers are meaningless now — stub tools couldn't enforce any constraint
 
 ## Known Issues
 
-1. **Baseline 0%** — Main blocker. The agent completes tasks but doesn't follow DAG ordering. Root cause: `agent_loop.py` prompt doesn't strongly enough convey the required tool call sequence.
-2. **failure_classifier vs evaluate_fn alignment** — Fixed in `b6c8a80` but may need further tuning as more failure modes surface.
-3. **credit_cards format** — Some SOPBench tasks use list format, Bank_Strict expects dict. Conversion handled in `evaluate_fn.py` but edge cases may remain.
-4. **Ollama cold-start** — First call after model unload can take >120s. Timeout set to 300s.
+1. **~~Baseline 0%~~** — Resolved. DAG engine OR-node fix brought GPT-5.4 to 79.85% (107/134). Remaining failures are agent behavior issues (incorrect action calls, tool parameter errors), not DAG logic.
+2. **Remaining 20% failures** — Dominated by `action_successfully_called`(22) and `no_tool_call_error`(14). Top failing tasks: `set_safety_box`(7), `cancel_credit_card`(6). Next optimization target: tool parameter grounding and constraint-aware refusal.
+3. **failure_classifier vs evaluate_fn alignment** — Fixed in `b6c8a80` but may need further tuning as more failure modes surface.
+4. **credit_cards format** — Some SOPBench tasks use list format, Bank_Strict expects dict. Conversion handled in `evaluate_fn.py` but edge cases may remain.
+5. **Ollama cold-start** — First call after model unload can take >120s. Timeout set to 300s.
 
 ## Part of Atlas
 
