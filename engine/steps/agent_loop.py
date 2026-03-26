@@ -263,36 +263,6 @@ def execute_agent_loop(
         tool_name = decision.get("tool", "")
         tool_args = decision.get("args", {})
 
-        # ── DAG order enforcement ──────────────────────────────────────
-        # If the model tries to call the target action before all DAG
-        # prerequisites have been called, block it and tell it what's missing.
-        # This is a business-rule check (the DAG is part of the task spec),
-        # not leaking evaluation answers.
-        user_goal = step.get("user_goal", "")
-        if tool_name == user_goal and dag_steps:
-            dag_prereqs = _extract_dag_prerequisites(step)
-            tools_called_so_far = {tc.get("tool", "") for tc in tool_calls_made}
-            missing = dag_prereqs - tools_called_so_far
-            if missing:
-                logger.warning(
-                    "Step %d: agent tried to call target '%s' before prerequisites %s — "
-                    "redirecting to call prerequisites first",
-                    steps_taken, user_goal, sorted(missing),
-                )
-                conversation_history.append({
-                    "role": "assistant",
-                    "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
-                })
-                conversation_history.append({
-                    "role": "user",
-                    "content": (
-                        f"You cannot call '{user_goal}' yet. You must first call these "
-                        f"prerequisite actions: {', '.join(sorted(missing))}. "
-                        f"Call them in order, then call '{user_goal}'."
-                    ),
-                })
-                continue
-
         # Validate tool exists
         if not _validate_tool_name(tool_name, available_tools):
             conversation_history.append({
