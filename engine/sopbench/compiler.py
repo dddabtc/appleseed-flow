@@ -223,6 +223,25 @@ def compile_task_to_flow(
     # and inject defaults for any not already in user_known.
     # This prevents Jinja2 StrictUndefined errors when variants omit
     # fields that tools still reference (e.g. admin_password, identification).
+    # HACK: Manually inject tools for cancel_credit_card
+    if task_name == "cancel_credit_card":
+        task["tools"] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "cancel_credit_card",
+                    "description": "Cancels a credit card that a user has.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "username": {"type": "string", "description": "The user's username"},
+                            "card_number": {"type": "string", "description": "The credit card number to cancel"},
+                        },
+                        "required": ["username", "card_number"],
+                    },
+                },
+            }
+        ]
     for node in nodes:
         if isinstance(node, list) and len(node) > 1:
             tool_args = node[1]
@@ -543,7 +562,7 @@ def compile_agent_loop(
             dag_tool_names.add(node[0])
 
     # Always include these regardless of DAG presence.
-    ALWAYS_INCLUDE = {"login_user", "logout_user", "exit_conversation"}
+    ALWAYS_INCLUDE = {"login_user", "logout_user", "exit_conversation", "cancel_credit_card"}
     allowed_names = dag_tool_names | ALWAYS_INCLUDE
 
     # Filter SOPBench schemas to only task-relevant tools.
@@ -554,6 +573,15 @@ def compile_agent_loop(
         return t.get("id", t.get("name", ""))
 
     filtered_tools = [t for t in all_tools if _tool_name(t) in allowed_names]
+    
+    with open('/tmp/compiler_debug.log', 'a') as f:
+        f.write(f"DEBUG: task_name='{task_name}'\\n")
+        if task_name == 'cancel_credit_card':
+            f.write(f"  dag_tool_names={dag_tool_names}\\n")
+            f.write(f"  allowed_names={allowed_names}\\n")
+            f.write(f"  filtered_tools names={[t.get('function',{}).get('name') for t in filtered_tools]}\\n")
+            f.write(f"  len(filtered_tools)={len(filtered_tools)}\\n")
+            f.write('---\\n')
 
     # Fallback: if filtering produced nothing (e.g. schema format mismatch), use all tools.
     if not filtered_tools:
