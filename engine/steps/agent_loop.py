@@ -185,9 +185,28 @@ def execute_agent_loop(
         if decision.get("done"):
             # Agent decided task is complete — but check if it actually called the target action.
             user_goal = step.get("user_goal", "")
+            action_should_succeed = step.get("action_should_succeed", True)
             if user_goal:
                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
                 if user_goal not in tools_called:
+                    # If the task expects the action to FAIL (action_should_succeed=False),
+                    # the model refusing to call the target action is correct behavior —
+                    # it recognized constraints are violated and properly declined.
+                    # Do NOT inject correction in this case.
+                    if not action_should_succeed:
+                        logger.info(
+                            "Step %d: agent correctly declined to call '%s' "
+                            "(action_should_succeed=False, called: %s)",
+                            steps_taken, user_goal, tools_called,
+                        )
+                        task_complete = True
+                        final_response = decision.get("message", "Task completed.")
+                        conversation_history.append({
+                            "role": "assistant",
+                            "content": final_response,
+                        })
+                        break
+
                     premature_termination_count += 1
                     logger.warning(
                         "Step %d: agent declared done without calling target action '%s' "

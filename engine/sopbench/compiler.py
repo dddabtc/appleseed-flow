@@ -680,6 +680,7 @@ def compile_agent_loop(
         # Pre-built SOPBench-native system prompt (overrides agent_loop's own _build_system_message)
         "system_prompt": sopbench_system_prompt,
         "user_goal": user_goal,
+        "action_should_succeed": task.get("action_should_succeed", True),
     })
 
     # Step 4: Done
