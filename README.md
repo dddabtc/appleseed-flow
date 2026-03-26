@@ -1,6 +1,6 @@
 # Atlas Flow
 
-Step-level flow execution engine for AI agents — making LLMs follow fixed procedures reliably.
+Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
 ## Problem
 
@@ -11,9 +11,344 @@ LLMs are probabilistic. Procedures are deterministic. When you need an AI agent 
 
 Atlas Flow sits in between: **define flows declaratively, execute them deterministically, let LLMs handle each step's intelligence.**
 
-## Status
+## Current Focus: SOPBench Bank Autoresearch
 
-🚧 Early development — architecture phase
+Branch `feat/sopbench-integration` integrates the [SOPBench](https://github.com/Junjie-Ye/SOPBench) benchmark to automatically research and improve agent SOP-following ability via a hypothesis-driven autoresearch loop.
+
+### What SOPBench Tests
+
+SOPBench Bank evaluates whether an LLM agent can follow banking SOP procedures (134 task variants across 14 task types). A task **passes** only if ALL 5 checks pass:
+
+| Check | What It Verifies |
+|-------|-----------------|
+| `agent_completed` | Agent finished without crashing/timeout |
+| `no_tool_call_error` | No invalid tool calls |
+| `action_successfully_called` | Target action was invoked |
+| `dirgraph_satisfied` | Tool calls followed the correct DAG order |
+| `action_correct` | Action outcome matches `action_should_succeed` |
+
+Key constraint: **64% of tasks (86/134) expect `action_should_succeed=False`** — the agent must *refuse* the action when constraints are violated (insufficient balance, bad credit score, etc.).
+
+### Architecture
+
+```
+run_autoresearch.py (CLI entry point)
+  │
+  ├── hypothesis_selector.py  ← LLM picks next hypothesis from catalog
+  │
+  ├── InnerLoop.run_round()   ← telescope: smoke(5) → poc(20) → full(134)
+  │     │
+  │     ├── evaluate_fn.py    ← THE GLUE: compiles tasks → runs agent → evaluates
+  │     │     │
+  │     │     ├── compiler.py         ← SOPBench task → atlas-flow YAML
+  │     │     ├── agent_loop.py       ← LLM-driven tool selection loop
+  │     │     ├── Bank_Strict         ← Real SOPBench constraint enforcement
+  │     │     ├── evaluator_function_directed_graph()  ← SOPBench evaluator
+  │     │     └── failure_classifier.py  ← categorize failures
+  │     │
+  │     ├── deep_analysis (LLM)       ← 5-question evidence analysis
+  │     ├── sota_scan (LLM)           ← external adaptation ideas
+  │     └── acceptance_gate           ← ACCEPT / REJECT / EXPLORE
+  │
+  └── ledger.jsonl + report.md        ← per-round results with per-task details
+```
+
+### Autoresearch Loop
+
+Each round:
+
+1. **Hypothesis Selection** — LLM picks from a seed catalog of 12 strategies targeting specific failure modes (dirgraph violations, constraint violations, incorrect action calls, etc.)
+2. **Telescope Evaluation** — Progressive sample sizes with early stopping:
+   - **Smoke (5 tasks, ~2 min)**: Sanity check. Score 0 at this stage → immediate REJECT
+   - **POC (20 tasks, ~10 min)**: Broader sample. Regression >5pp → REJECT
+   - **Full (134 tasks, ~1 hr)**: Complete evaluation with failure classification
+3. **Deep Analysis** — LLM answers 5 diagnostic questions about the results
+4. **SOTA Scan** — LLM suggests external adaptations
+5. **Acceptance Gate** — Three-outcome decision (ACCEPT/REJECT/EXPLORE) based on score delta, signal strength, and failure distribution
+6. **Ledger** — Results persisted to JSONL for resume and audit
+
+### Hypothesis Catalog
+
+12 seed hypotheses targeting SOPBench's failure modes:
+
+| # | Name | Target Failure Mode |
+|---|------|-------------------|
+| 0 | `dag_strict_sequencing` | dirgraph_violation |
+| 1 | `dag_checklist_tracking` | dirgraph_violation |
+| 2 | `constraint_parameter_injection` | constraint_violation |
+| 3 | `constraint_refuse_template` | constraint_violation |
+| 4 | `argument_grounding_explicit` | incorrect_action_call |
+| 5 | `argument_schema_enforcement` | incorrect_action_call |
+| 6 | `full_compliance_protocol` | all modes combined |
+| 7 | `minimal_guardrails` | over-constraining |
+| 8 | `few_shot_exemplars` | all modes |
+| 9 | `db_state_verification` | database_mismatch |
+| 10 | `error_recovery_protocol` | tool_call_error |
+| 11 | `baseline_no_modification` | control group |
+
+Each hypothesis modifies the agent's behavior via `prompt_suffix`, `max_steps`, `few_shot`, or `max_history_tools`.
+
+## Quick Start
+
+### Prerequisites
+
+```bash
+# Python 3.11+
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+
+# SOPBench source (required for Bank_Strict and evaluator)
+git clone https://github.com/Junjie-Ye/SOPBench.git /path/to/SOPBench
+
+# Ollama with a model (we use qwen3.5:9b on a remote GPU server)
+# Alternatively any OpenAI-compatible LLM endpoint
+```
+
+### Environment Setup
+
+```bash
+export PYTHONPATH=/path/to/atlas-flow:/path/to/SOPBench:$PYTHONPATH
+```
+
+### Run Unit Tests
+
+```bash
+# 311 tests, ~4 seconds
+python -m pytest tests/ -x -q
+```
+
+### Run Baseline (No Hypothesis)
+
+```bash
+python tests/run_baseline_smoke.py
+# Runs 5 tasks with real Bank_Strict, no prompt modifications
+# Current baseline: 0% pass (all tasks complete but fail dirgraph/action checks)
+```
+
+### Run Autoresearch Loop
+
+```bash
+python -m engine.autoresearch.run_autoresearch \
+  --baseline 0.0 \
+  --mode react \
+  --model qwen3.5:9b \
+  --api-base http://192.168.1.136:11434 \
+  --tasks-path /absolute/path/to/atlas-flow/data/bank_tasks.json \
+  --max-rounds 5 \
+  --threshold 0.05 \
+  --max-steps 15 \
+  --max-cost-usd 50.0 \
+  --input-cost-per-m 0.0 \
+  --output-cost-per-m 0.0 \
+  --fresh \
+  --project-dir /absolute/path/to/experiments/run-name
+```
+
+Key flags:
+- `--baseline` — Prior known pass rate (0.0 for first run with real Bank_Strict)
+- `--mode` — `react` (tool-calling) or `fc` (function-calling)
+- `--max-rounds` — How many hypothesis iterations
+- `--threshold` — Minimum improvement to ACCEPT (default 5pp)
+- `--fresh` — Ignore existing ledger, start from round 0
+- `--project-dir` — Where to write ledger.jsonl, summary, and report
+- `--tasks-path` — **Must be absolute path** (relative path breaks when project-dir differs from repo root)
+- `--think` — Enable Ollama thinking mode (use with caution)
+
+### Resume a Run
+
+Autoresearch automatically resumes from `ledger.jsonl`. Just re-run the same command without `--fresh`.
+
+## Repository Structure
+
+```
+atlas-flow/
+├── engine/                          # Core engine
+│   ├── runner.py                    # FlowRunner — executes compiled flows
+│   ├── schema.py                    # Flow schema validation
+│   ├── state.py                     # Execution state management
+│   ├── persistence.py               # State persistence
+│   ├── llm_ollama.py               # Ollama LLM adapter
+│   ├── llm_mock.py                 # Mock LLM for testing
+│   ├── budget.py                   # Token budget tracking
+│   ├── errors.py                   # Error types
+│   │
+│   ├── steps/                      # 11 step types
+│   │   ├── agent_loop.py           # ★ LLM-driven tool selection loop
+│   │   ├── llm_call.py             # Single LLM call
+│   │   ├── tool_call.py            # Direct tool execution
+│   │   ├── branch.py               # Conditional branching
+│   │   ├── loop.py                 # Iteration
+│   │   ├── parallel.py             # Parallel execution
+│   │   ├── subflow.py              # Sub-flow invocation
+│   │   ├── checkpoint.py           # State checkpointing
+│   │   ├── human_gate.py           # Human approval gate
+│   │   ├── transform.py            # Data transformation
+│   │   └── noop.py                 # No-op placeholder
+│   │
+│   ├── autoresearch/               # ★ Autoresearch subsystem
+│   │   ├── run_autoresearch.py     # CLI entry point
+│   │   ├── inner_loop.py           # Round orchestration + ledger
+│   │   ├── evaluate_fn.py          # ★ SOPBench ↔ atlas-flow glue
+│   │   ├── hypothesis_selector.py  # LLM-guided hypothesis selection
+│   │   ├── acceptance_gates.py     # ACCEPT/REJECT/EXPLORE logic
+│   │   ├── failure_classifier.py   # Failure categorization
+│   │   └── llm_utils.py            # LLM call helpers + pricing
+│   │
+│   ├── sopbench/                   # SOPBench adapter
+│   │   ├── compiler.py             # ★ Task → atlas-flow YAML compilation
+│   │   ├── loader.py               # Task JSON loading
+│   │   ├── bank_tools.py           # Bank tool definitions
+│   │   └── cli.py                  # Direct SOPBench CLI (debug only)
+│   │
+│   ├── tools/bank/                 # Bank domain tools
+│   │   ├── domain_tools.py         # ★ Tool handlers (stub + Bank_Strict)
+│   │   ├── file_reader.py          # File reading tool
+│   │   ├── file_writer.py          # File writing tool
+│   │   └── shell_exec.py           # Shell execution tool
+│   │
+│   ├── compiler/                   # Flow compiler
+│   │   ├── compiler.py             # YAML → executable flow
+│   │   ├── bank_sop.py             # Bank SOP compilation
+│   │   ├── bank_task_loader.py     # Task loading
+│   │   └── template_matcher.py     # Template matching
+│   │
+│   ├── hooks/                      # Execution hooks
+│   │   ├── doom_loop.py            # Infinite loop detection
+│   │   ├── token_budget_check.py   # Token budget enforcement
+│   │   ├── output_guardrail.py     # Output validation
+│   │   └── validate_schema.py      # Schema validation
+│   │
+│   ├── templates/                  # YAML template rendering
+│   ├── notifications/              # Telegram, webhook, stdout
+│   └── validation/                 # Static analysis, dry-run, smoke test
+│
+├── tests/                          # 311 tests
+│   ├── test_evaluate_fn.py         # evaluate_fn unit tests
+│   ├── test_inner_loop.py          # InnerLoop tests
+│   ├── test_hypothesis_selector.py # Hypothesis selection tests
+│   ├── test_acceptance_gates.py    # Gate logic tests
+│   ├── test_failure_classifier.py  # Classifier tests
+│   ├── test_e2e_single_task.py     # End-to-end single task test
+│   ├── run_baseline_smoke.py       # Baseline runner (no hypothesis)
+│   └── ...                         # 16 more test files
+│
+├── data/
+│   └── bank_tasks.json             # 134 SOPBench bank task variants (~1MB)
+│
+├── experiments/sopbench-bank/       # ★ Experiment results
+│   ├── baseline-run/               # Baseline (0% with real Bank_Strict)
+│   ├── smoke-run-1/                # First smoke (2 timeouts)
+│   ├── smoke-run-2/                # Second smoke (0% pass, 3/5 structural success)
+│   ├── autoresearch-run-1/         # Multi-round optimization (in progress)
+│   ├── DESIGN.md                   # Experiment design
+│   ├── SMOKE_TEST_PLAN.md          # Smoke test plan
+│   └── *.md                        # Various status/results docs
+│
+├── docs/                           # Architecture docs
+│   ├── DESIGN.md                   # Current design
+│   ├── DESIGN-v0.0.1.md           # v0.0.1 design
+│   ├── DESIGN-v0.0.2.md           # v0.0.2 design
+│   └── ORIGINAL-REQUIREMENTS.md    # Original requirements
+│
+├── examples/practical-autoresearch/ # YAML design references (not executed)
+│   ├── autoresearch-loop.yaml
+│   ├── autoresearch-round-template.yaml
+│   └── autoresearch-telescope.yaml
+│
+├── DESIGN_AUTORESEARCH_SOPBENCH.md  # ★ Autoresearch design doc (source of truth)
+├── .github/workflows/ci.yml        # CI: Python 3.11/3.12/3.13
+├── requirements.txt
+└── run_autoresearch.sh              # Shell wrapper
+```
+
+## Key Files to Read First
+
+If you're picking up this project from scratch, read in this order:
+
+1. **This README** — overview and architecture
+2. **`DESIGN_AUTORESEARCH_SOPBENCH.md`** — design doc, the source of truth for what must be built
+3. **`engine/autoresearch/evaluate_fn.py`** — the core glue: how tasks get compiled, run, and evaluated
+4. **`engine/steps/agent_loop.py`** — how the LLM agent actually executes tool calls
+5. **`engine/sopbench/compiler.py`** — how SOPBench tasks become atlas-flow YAML
+6. **`engine/tools/bank/domain_tools.py`** — tool definitions and Bank_Strict integration
+7. **`engine/autoresearch/inner_loop.py`** — round orchestration, telescope, ledger writing
+8. **`engine/autoresearch/hypothesis_selector.py`** — hypothesis catalog and LLM selection
+9. **`experiments/sopbench-bank/baseline-run/baseline_results.json`** — concrete per-task results
+
+## External Dependencies
+
+### SOPBench (Required for Real Evaluation)
+
+Clone to a known path and add to PYTHONPATH:
+
+```bash
+git clone https://github.com/Junjie-Ye/SOPBench.git ~/.tmp/SOPBench
+export PYTHONPATH=$PYTHONPATH:~/.tmp/SOPBench
+```
+
+Key SOPBench modules used:
+- `env.domains.bank.bank.Bank_Strict` — Bank with full constraint enforcement
+- `env.evaluator.evaluator_function_directed_graph` — Official evaluator
+- `env.task.get_default_dep_full` — Default dependency graph
+- `env.domains.bank.bank_assistant` — Bank assistant configuration
+
+Without SOPBench, `evaluate_fn.py` falls back to `_evaluate_outcome_fallback` (stub, less accurate).
+
+### Ollama (LLM Backend)
+
+Current setup: `qwen3.5:9b` running on `http://192.168.1.136:11434`
+
+Any OpenAI-compatible endpoint works. Pass `--api-base` and `--model` to `run_autoresearch.py`.
+
+## Experiment Results
+
+### Baseline (Real Bank_Strict, No Hypothesis)
+
+```
+Score: 0/5 pass (0%)
+Completion: 5/5 (100%)
+Failures:
+  - dirgraph_violation: 3 (agent calls tools in wrong order)
+  - incorrect_action_call: 2 (agent calls wrong tool)
+```
+
+All tasks complete but fail SOPBench's strict evaluator. The agent executes tools but doesn't follow the required DAG ordering.
+
+### Smoke-Run-2 (Full Compliance Protocol Hypothesis)
+
+```
+Score: 0/5 pass (0%)
+Failure distribution: success=3, missing_action=2
+Verdict: REJECT — hypothesis caused "procedural hesitation"
+```
+
+Adding strict compliance rules made things worse: 2 tasks where the agent stopped calling tools entirely.
+
+### Historical (Stub Era — Not Comparable)
+
+Before wiring real Bank_Strict (stub tools always returned success=True):
+- react baseline: 67.16% (stub, invalid)
+- fc baseline: 59.70% (stub, invalid)
+
+These numbers are meaningless now — stub tools couldn't enforce any constraints.
+
+## Key Design Decisions
+
+1. **Python-only execution path** — YAML files are design references, Python code is the runtime
+2. **Telescope evaluation** — Progressive sample sizes (5 → 20 → 134) with early stopping saves LLM cost
+3. **Per-task details in ledger** — Each ledger entry includes individual task pass/fail/reason for diagnosis
+4. **Bank_Strict over stub** — Real constraint enforcement is mandatory; stub tools make 64% of tasks untestable
+5. **Acceptance gate: 3 outcomes** — ACCEPT (improvement), REJECT (regression), EXPLORE (weak signal)
+6. **Baseline is 0%** — With real Bank_Strict and SOPBench evaluator, qwen3.5:9b currently passes 0% of tasks
+7. **tasks-path must be absolute** — `run_autoresearch.py` does `project_dir / tasks_path` which breaks with relative paths when project-dir ≠ repo root
+
+## Known Issues
+
+1. **Baseline 0%** — Main blocker. The agent completes tasks but doesn't follow DAG ordering. Root cause: `agent_loop.py` prompt doesn't strongly enough convey the required tool call sequence.
+2. **failure_classifier vs evaluate_fn alignment** — Fixed in `b6c8a80` but may need further tuning as more failure modes surface.
+3. **credit_cards format** — Some SOPBench tasks use list format, Bank_Strict expects dict. Conversion handled in `evaluate_fn.py` but edge cases may remain.
+4. **Ollama cold-start** — First call after model unload can take >120s. Timeout set to 300s.
 
 ## Part of Atlas
 

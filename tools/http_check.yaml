@@ -1,0 +1,10 @@
+tool:
+  id: http_check
+  name: HTTP Check
+  description: Fetch a URL and return status metadata.
+  input_schema:
+    url: {type: string, required: true}
+    timeout_seconds: {type: integer, default: 10}
+  output_schema:
+    status_code: {type: integer}
+    response_time_ms: {type: integer}

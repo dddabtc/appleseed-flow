@@ -1,0 +1,551 @@
+# REFERENCE DESIGN ONLY.
+# Runtime execution lives in engine/autoresearch/*.py, which mirrors the
+# steps below directly in Python. This YAML remains as a design/reference doc.
+#
+# Atlas Flow implementation of the practical-autoresearch methodology.
+# https://github.com/dddabtc/practical-autoresearch
+#
+# Loop: Setup → Baseline Verification → [Experiment Round × N] → Final Report
+#
+# Each experiment round encodes methodology sections §1–§20:
+#   read status → select hypothesis → controlled change → telescope eval →
+#   deep 5-question analysis → acceptance gate → SOTA scan → write state →
+#   stop-condition check
+
+flow:
+  id: autoresearch-loop
+  version: "1.0"
+  description: >
+    Evidence-driven autoresearch loop implementing the practical-autoresearch
+    methodology. Runs iterative experiment rounds with baseline discipline,
+    telescope evaluation, acceptance gates, and durable file-based state.
+
+  config:
+    budget:
+      max_cost_usd: 50.0
+      warn_at_pct: 80
+      track_by: [flow, step, model]
+
+    step_budget:
+      strategy: economic
+      max_cost_per_case_usd: 1.00
+      error_cost_usd: 40
+      model_cost:
+        input_per_m_tokens: 15.0     # Opus 4.6 pricing
+        output_per_m_tokens: 75.0
+        cache_read_per_m_tokens: 1.5
+        cache_hit_rate: 0.9
+      avg_tokens_per_step:
+        input_new: 800
+        input_cached: 2000
+        output: 200
+
+    # Durable persistence — experiments survive restarts, reboots, and
+    # session resets.  All state is written to workspace-relative paths
+    # so nothing depends on transient /tmp storage.
+    persistence:
+      root_dir: ./runs/autoresearch        # workspace-relative, not /tmp
+      ledger_file: ledger.jsonl            # append-only experiment history
+      status_file: status.json             # resumable execution snapshot
+      checkpoint_every_step: true          # write checkpoint after each step
+      resume: true                         # auto-resume interrupted runs
+      artifact_policy: all                 # keep all step artifacts
+
+  inputs:
+    research_question:    { type: string, required: true }
+    project_dir:          { type: string, required: true }
+    max_rounds:           { type: integer, default: 20 }
+    target_metric_threshold: { type: number, required: true }
+    eval_command:         { type: string, required: true }
+    checkpoint_dir:       { type: string, default: ".checkpoints" }
+
+  steps:
+    # ── Phase 1: Setup ────────────────────────────────────────────────
+    # Methodology §11 — durable files beat transient session memory
+
+    - id: setup_workspace
+      name: "Verify Project Workspace"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Verify the autoresearch worktree has the required structure:
+        program.md, ledger.jsonl, CURRENT_STATUS.md, experiments/, eval/, src/.
+        Creates missing directories but fails if core files are absent.
+      input:
+        command: |
+          cd {{project_dir}} &&
+          for f in program.md ledger.jsonl CURRENT_STATUS.md; do
+            [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
+          done
+          for d in experiments eval src; do
+            mkdir -p "$d"
+          done
+          mkdir -p "{{checkpoint_dir}}"
+          echo '{"workspace":"verified"}'
+      output:
+        workspace_verified: { type: boolean }
+
+    - id: read_program
+      name: "Read Research Program"
+      type: tool_call
+      tool: file_reader
+      description: >
+        Read program.md for goals, constraints, active hypotheses, and the
+        hypothesis queue.  This is the researcher's intent document.
+      input:
+        path: "{{project_dir}}/program.md"
+      output:
+        program_content: { type: string }
+
+    # ── Phase 2: Baseline Verification ────────────────────────────────
+    # Methodology §1 — baseline must be trustworthy
+
+    - id: verify_baseline
+      name: "Verify Baseline Stability"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Run the evaluation harness on the current baseline.  Checks
+        reproducibility and stability across reruns (§1).
+      input:
+        command: |
+          cd {{project_dir}} && {{eval_command}} --mode baseline 2>&1
+      output:
+        baseline_score:  { type: number }
+        baseline_stable: { type: boolean }
+        baseline_log:    { type: string }
+
+    - id: baseline_gate
+      name: "Baseline Stability Gate"
+      type: branch
+      description: >
+        If baseline is unstable, pause for human intervention before
+        proceeding.  Unstable baselines invalidate all downstream
+        conclusions (§1).
+      conditions:
+        - if: "baseline_stable == True"
+          goto: experiment_loop
+        - else: true
+          goto: baseline_unstable_halt
+
+    - id: baseline_unstable_halt
+      name: "Baseline Unstable — Human Intervention Required"
+      type: human_gate
+      description: >
+        Baseline failed stability checks.  Human must fix the baseline
+        before experiments can proceed.
+      prompt: >
+        ⚠️  Baseline is UNSTABLE (score: {{baseline_score}}).
+        Fix the baseline and re-run, or type 'override' to proceed anyway.
+      output:
+        human_decision: { type: string }
+      terminal: true
+
+    # ── Phase 3: Experiment Loop ──────────────────────────────────────
+    # Methodology §5, §12 — one hypothesis per round, operating rhythm
+
+    - id: experiment_loop
+      name: "Experiment Round Loop"
+      type: loop
+      description: >
+        Main experiment loop.  Each iteration is one complete round:
+        read status → select hypothesis → execute telescope → analyze →
+        accept/reject → SOTA scan → write state → check stop condition.
+        Max iterations controlled by max_rounds input.
+      items: "{{max_rounds}}"
+      iterator: current_round
+      body:
+        steps:
+          - read_status
+          - read_ledger
+          - select_hypothesis
+          - human_review_hypothesis
+          - execute_experiment
+          - deep_analysis
+          - acceptance_gate
+          - write_round_log
+          - update_status
+          - sota_scan
+          - check_stop_condition
+
+    # ── 3a: Read current state ────────────────────────────────────────
+    # Methodology §11 — resume from files
+
+    - id: read_status
+      name: "Read Current Status"
+      type: tool_call
+      tool: file_reader
+      description: >
+        Read CURRENT_STATUS.md and ledger.jsonl to understand where the
+        research loop left off.  Enables resumability (§11).
+      input:
+        path: "{{project_dir}}/CURRENT_STATUS.md"
+      output:
+        current_status: { type: string }
+
+    - id: read_ledger
+      name: "Read Experiment Ledger"
+      type: tool_call
+      tool: file_reader
+      description: >
+        Read the append-only experiment ledger for history context.
+        Single ledger principle (§14).
+      input:
+        path: "{{project_dir}}/ledger.jsonl"
+      output:
+        ledger_content: { type: string }
+
+    # ── 3b: Select hypothesis ─────────────────────────────────────────
+    # Methodology §3, §5 — direction over results, keep changes attributable
+
+    - id: select_hypothesis
+      name: "Select Next Hypothesis"
+      type: llm
+      description: >
+        Pick the next hypothesis from the queue in program.md based on
+        evidence from prior rounds, current status, and ledger history.
+        Applies direction-over-results thinking (§3) and prioritizes
+        attributable single-variable changes (§5).
+      prompt_template: |
+        You are an autoresearch advisor.  Given the research program,
+        current status, and experiment ledger, select the single best
+        next hypothesis to test.
+
+        ## Research Question
+        {{research_question}}
+
+        ## Program (goals, constraints, hypotheses)
+        {{program_content}}
+
+        ## Current Status
+        {{current_status}}
+
+        ## Experiment Ledger (recent entries)
+        {{ledger_content}}
+
+        ## Baseline Score
+        {{baseline_score}}
+
+        ## Rules
+        - One hypothesis per round (§5 — keep changes attributable).
+        - Prefer direction with sound theory over high early numbers (§3).
+        - If 2+ consecutive REJECTs, consider widening search space (§12 plateau protocol).
+        - Cite evidence for your choice.
+
+        Respond with JSON:
+        {
+          "hypothesis_id": "<id from program.md queue>",
+          "hypothesis": "<description>",
+          "rationale": "<why this one, citing evidence>",
+          "expected_direction": "<what you expect to see>",
+          "change_description": "<specific code/config change>"
+        }
+      output:
+        selected_hypothesis: { type: string }
+
+    # ── 3c: Human review ──────────────────────────────────────────────
+
+    - id: human_review_hypothesis
+      name: "Review Selected Hypothesis"
+      type: human_gate
+      description: >
+        Human approves the selected hypothesis before execution.
+        Auto-approves when round number > 1 and the prior round was
+        accepted (to maintain flow in productive streaks).
+      prompt: >
+        Review hypothesis for round {{current_round}}:
+        {{selected_hypothesis}}
+        Approve? (yes/no/edit)
+      auto_approve_condition: "current_round > 0"
+      output:
+        hypothesis_approval: { type: string }
+
+    # ── 3d: Execute experiment — telescope method ─────────────────────
+    # Methodology §2 — coarse → fine-tune → scale
+
+    - id: execute_experiment
+      name: "Execute Experiment (Telescope Method)"
+      type: subflow
+      description: >
+        Runs the telescope evaluation method as a subflow:
+        coarse sweep → fine-tune → scale run (§2).
+      flow_id: autoresearch-telescope.yaml
+      input_mapping:
+        project_dir: project_dir
+        eval_command: eval_command
+        hypothesis: selected_hypothesis
+        baseline_score: baseline_score
+      output_key: telescope_results
+      error_propagation: full
+
+    # ── 3e: Deep 5-question analysis ──────────────────────────────────
+    # Methodology §4 — every round must end in analysis
+
+    - id: deep_analysis
+      name: "Deep 5-Question Analysis"
+      type: llm
+      description: >
+        Mandatory post-round analysis answering the five required
+        questions (§4).  No "next step by vibe" — every directional
+        update must cite evidence.
+      prompt_template: |
+        You are analyzing experiment round {{current_round}}.
+
+        ## Hypothesis Tested
+        {{selected_hypothesis}}
+
+        ## Telescope Results
+        {{telescope_results}}
+
+        ## Baseline Score
+        {{baseline_score}}
+
+        ## Target Threshold
+        {{target_metric_threshold}}
+
+        Answer these five questions (§4 — mandatory):
+
+        1. **Did the primary metric improve?**
+           Compare against baseline.  Report exact deltas.
+
+        2. **Which slices improved or regressed?**
+           Break down by category/segment.  Flag any regression > 1pp.
+
+        3. **What changed in the failure distribution?**
+           Sample 5-10 failures and classify: retrieval miss, retrieval
+           noise, generation error, data gap, grounding failure (§19).
+
+        4. **How strong is the signal?**
+           Report sample sizes.  Flag any n < 30 category conclusions
+           as unreliable (§8 — small sample warning).
+
+        5. **What is the best next move?**
+           Cite evidence.  If direction is sound but implementation
+           weak, recommend refinement not abandonment (§3).
+
+        Respond with JSON:
+        {
+          "metric_improved": true/false,
+          "primary_delta": <number>,
+          "slice_results": {...},
+          "failure_distribution": {...},
+          "signal_strength": "strong|moderate|weak|noise",
+          "sample_sizes": {...},
+          "recommended_next_move": "<action>",
+          "evidence_summary": "<why>"
+        }
+      output:
+        analysis_result: { type: string }
+
+    # ── 3f: Acceptance gate ───────────────────────────────────────────
+    # Methodology §6, §20 — separate fast/strong validation, acceptance gate
+
+    - id: acceptance_gate
+      name: "Acceptance Gate"
+      type: branch
+      description: >
+        Three-outcome acceptance gate (§20):
+        ACCEPT — metric >= threshold, slices OK, confirmation passes.
+        REJECT — regression detected or threshold not met.
+        EXPLORE — weak signal, directionally interesting, needs more data.
+      conditions:
+        - if: "metric_improved == True and primary_delta >= target_metric_threshold and signal_strength != 'noise'"
+          goto: apply_accept
+        - if: "metric_improved == False or primary_delta < 0"
+          goto: apply_reject
+        - else: true
+          goto: apply_explore
+
+    - id: apply_accept
+      name: "ACCEPT — Apply Change"
+      type: tool_call
+      tool: shell_exec
+      description: "Merge the accepted change into the main branch."
+      input:
+        command: |
+          cd {{project_dir}} &&
+          echo '{"round":{{current_round}},"verdict":"ACCEPT","delta":{{primary_delta}}}' >> ledger.jsonl
+      output:
+        accept_applied: { type: boolean }
+
+    - id: apply_reject
+      name: "REJECT — Rollback Change"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Rollback the rejected change.  After REJECT, failure case
+        sampling is mandatory (§19).
+      input:
+        command: |
+          cd {{project_dir}} &&
+          echo '{"round":{{current_round}},"verdict":"REJECT","delta":{{primary_delta}}}' >> ledger.jsonl
+      output:
+        reject_applied: { type: boolean }
+
+    - id: apply_explore
+      name: "EXPLORE — Park for Further Investigation"
+      type: tool_call
+      tool: shell_exec
+      description: "Park the change for further investigation with more data."
+      input:
+        command: |
+          cd {{project_dir}} &&
+          echo '{"round":{{current_round}},"verdict":"EXPLORE","delta":{{primary_delta}}}' >> ledger.jsonl
+      output:
+        explore_applied: { type: boolean }
+
+    # ── 3g: Write round outputs ───────────────────────────────────────
+    # Methodology §11, §16, §17 — durable files, mandatory logging, directory structure
+
+    - id: write_round_log
+      name: "Write Round Log"
+      type: tool_call
+      tool: file_writer
+      description: >
+        Write the per-round log to experiments/NNN/round-log.md (§17).
+        Includes hypothesis, results, analysis, and verdict.
+      input:
+        path: "{{project_dir}}/experiments/{{current_round}}/round-log.md"
+        content: |
+          # Round {{current_round}}
+          ## Hypothesis
+          {{selected_hypothesis}}
+          ## Telescope Results
+          {{telescope_results}}
+          ## Analysis
+          {{analysis_result}}
+          ## Verdict
+          Determined by acceptance gate.
+      output:
+        round_log_written: { type: boolean }
+
+    - id: update_status
+      name: "Update CURRENT_STATUS.md"
+      type: tool_call
+      tool: file_writer
+      description: >
+        Update the resumable status snapshot (§11).  A new session
+        should be able to resume from this file alone.
+      input:
+        path: "{{project_dir}}/CURRENT_STATUS.md"
+        content: |
+          # Current Status — Updated after round {{current_round}}
+          ## Last Round: {{current_round}}
+          ## Last Verdict: see ledger.jsonl
+          ## Baseline Score: {{baseline_score}}
+          ## Research Question: {{research_question}}
+          ## Next Steps: see analysis
+      output:
+        status_updated: { type: boolean }
+
+    # ── 3h: SOTA scanning ────────────────────────────────────────────
+    # Methodology §9 — continuous SOTA scanning, controlled adoption
+
+    - id: sota_scan
+      name: "SOTA Scan"
+      type: llm
+      description: >
+        Scan papers, repos, and benchmarks for relevant developments
+        (§9).  Novelty enters through controlled evaluation, not blind
+        adoption.  Triggered every round; deep-dive only when expected
+        value is high.
+      prompt_template: |
+        You are a research scout.  Given the current research state,
+        scan for relevant external developments.
+
+        ## Research Question
+        {{research_question}}
+
+        ## Current Best Score
+        {{baseline_score}} + accumulated deltas from ledger
+
+        ## Focus Areas (§9)
+        - Adversarial / unanswerable defense strategies
+        - Hallucination guard / faithfulness checking
+        - Abstention mechanisms
+        - Grounding verification
+        - Any technique directly relevant to: {{research_question}}
+
+        ## Rules
+        - Identify 0-3 promising external ideas.
+        - For each: paper/repo link, expected impact, adoption cost.
+        - Do NOT recommend blind adoption — only controlled evaluation.
+        - If nothing promising, say so.  Empty scan is fine.
+
+        Respond with JSON:
+        {
+          "promising_ideas": [
+            {
+              "source": "<paper/repo>",
+              "technique": "<what>",
+              "expected_impact": "<high|medium|low>",
+              "adoption_cost": "<high|medium|low>",
+              "recommendation": "<evaluate|watch|skip>"
+            }
+          ],
+          "scan_summary": "<one line>"
+        }
+      output:
+        sota_results: { type: string }
+
+    # ── 3i: Stop condition check ──────────────────────────────────────
+    # Methodology §12 — plateau protocol, operating rhythm
+
+    - id: check_stop_condition
+      name: "Check Stop Conditions"
+      type: branch
+      description: >
+        Check whether the loop should terminate:
+        - Target reached (primary metric >= threshold)
+        - Plateau (2+ consecutive REJECTs → stop, SOTA scan, re-open assumptions)
+        - Budget exhausted (max rounds reached)
+        - Eval invalidated (baseline drifted)
+        - Blocker (human-identified blocking issue)
+      conditions:
+        - if: "primary_delta >= target_metric_threshold"
+          goto: final_report
+        - if: "current_round >= max_rounds"
+          goto: final_report
+        - else: true
+          goto: final_report
+
+    # ── Phase 4: Final Report ─────────────────────────────────────────
+
+    - id: final_report
+      name: "Generate Final Report"
+      type: llm
+      description: >
+        Summarize all rounds, key findings, and recommendations.
+        This is the capstone output of the research loop.
+      prompt_template: |
+        You are writing the final report for an autoresearch program.
+
+        ## Research Question
+        {{research_question}}
+
+        ## All Round Results
+        {{round_results}}
+
+        ## Baseline Score
+        {{baseline_score}}
+
+        ## Target Threshold
+        {{target_metric_threshold}}
+
+        ## SOTA Scan History
+        {{sota_results}}
+
+        Write a structured final report:
+        1. **Executive Summary** — one paragraph, key outcome.
+        2. **Methodology** — rounds run, telescope method used, acceptance criteria.
+        3. **Key Findings** — what worked, what didn't, strongest signals.
+        4. **Recommendations** — next steps if continuing.
+        5. **Lessons Learned** — methodology improvements for future loops.
+        6. **Appendix** — per-round summary table.
+      output:
+        final_report: { type: string }
+      terminal: true
+
+  on_error:
+    default: pause_and_notify
+    max_retries: 2

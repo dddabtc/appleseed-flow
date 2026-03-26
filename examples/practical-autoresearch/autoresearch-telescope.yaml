@@ -1,0 +1,247 @@
+# REFERENCE DESIGN ONLY.
+# Runtime execution lives in engine/autoresearch/*.py, which mirrors the
+# telescope phases below directly in Python. This YAML remains as a design doc.
+#
+# Telescope subflow: Coarse → Fine-Tune → Scale
+# Methodology §2 — like using a telescope: coarse adjustment finds the star
+# field, fine adjustment resolves the target, then you observe.
+#
+# Referenced as a subflow from autoresearch-loop.yaml step "execute_experiment".
+
+flow:
+  id: autoresearch-telescope
+  version: "1.0"
+  description: >
+    Telescope evaluation method (§2): three-phase evaluation that avoids
+    wasting compute on broken hypotheses.  Coarse sweep identifies where
+    signal exists, fine-tune diagnoses weak spots, scale run confirms at
+    full sample size.  Critical rule: do NOT skip fine-tuning by jumping
+    from coarse to scale.
+
+  inputs:
+    project_dir:     { type: string, required: true }
+    eval_command:    { type: string, required: true }
+    hypothesis:      { type: string, required: true }
+    baseline_score:  { type: number, required: true }
+    coarse_sample_n: { type: integer, default: 20 }
+    fine_sample_n:   { type: integer, default: 50 }
+    signal_threshold: { type: number, default: 0.5 }
+
+  steps:
+    # ── Step 1: Coarse Sweep ──────────────────────────────────────────
+    # §2.1 — scan all categories with a small sample.  Goal: find where
+    # the signal IS and where it IS NOT.
+
+    - id: coarse_sweep
+      name: "Coarse Sweep"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Run a small sample across all categories to identify where signal
+        exists.  Uses n={{coarse_sample_n}} items per category.  This is
+        the widest, cheapest pass.
+      input:
+        command: |
+          cd {{project_dir}} &&
+          {{eval_command}} --mode coarse --sample {{coarse_sample_n}} 2>&1
+      output:
+        coarse_score:       { type: number }
+        coarse_by_category: { type: string }
+        coarse_log:         { type: string }
+      on_error:
+        transient: { action: retry, max: 2, backoff: exponential }
+        fatal: { action: fail }
+
+    - id: coarse_analysis
+      name: "Coarse Sweep Analysis"
+      type: llm
+      description: >
+        Analyze coarse sweep results to determine where signal exists.
+        Identifies strong categories (proceed), weak categories (need
+        fine-tuning), and dead categories (no signal at all).
+      prompt_template: |
+        Analyze the coarse sweep results for the current hypothesis.
+
+        ## Hypothesis
+        {{hypothesis}}
+
+        ## Baseline Score
+        {{baseline_score}}
+
+        ## Coarse Results (n={{coarse_sample_n}} per category)
+        Overall: {{coarse_score}}
+        By category: {{coarse_by_category}}
+
+        Classify each category:
+        - SIGNAL: improvement detected (delta > 0)
+        - WEAK: ambiguous or marginal change
+        - DEAD: no improvement or regression
+
+        Respond with JSON:
+        {
+          "has_signal": true/false,
+          "signal_categories": ["..."],
+          "weak_categories": ["..."],
+          "dead_categories": ["..."],
+          "coarse_delta": <number>,
+          "recommendation": "fine_tune|skip_to_analysis|abort"
+        }
+      output:
+        coarse_analysis: { type: string }
+
+    # ── Decision: proceed to fine-tune? ───────────────────────────────
+
+    - id: fine_tune_gate
+      name: "Fine-Tune Decision Gate"
+      type: branch
+      description: >
+        If coarse sweep found signal, proceed to fine-tuning (§2.2).
+        If no signal at all, skip directly to analysis — scaling
+        amplifies signal, it does not create it.
+      conditions:
+        - if: "has_signal == True"
+          goto: fine_tune
+        - else: true
+          goto: telescope_summary
+
+    # ── Step 2: Fine-Tune ─────────────────────────────────────────────
+    # §2.2 — zoom into the weak spot with the narrowest possible test.
+
+    - id: fine_tune
+      name: "Fine-Tune Weak Categories"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Zoom into weak categories with targeted testing (§2.2).
+        Takes 3-5 failures from each weak category, tests alternative
+        approaches, confirms which component is the bottleneck.
+      input:
+        command: |
+          cd {{project_dir}} &&
+          {{eval_command}} --mode fine-tune --sample {{fine_sample_n}} --focus-weak 2>&1
+      output:
+        fine_tune_score:       { type: number }
+        fine_tune_by_category: { type: string }
+        fine_tune_log:         { type: string }
+      on_error:
+        transient: { action: retry, max: 2, backoff: exponential }
+        fatal: { action: fail }
+
+    - id: fine_tune_analysis
+      name: "Fine-Tune Analysis"
+      type: llm
+      description: >
+        Analyze fine-tune results.  Did the targeted fixes resolve the
+        weak spots?  Is the hypothesis viable at scale?
+      prompt_template: |
+        Analyze the fine-tune results for weak categories.
+
+        ## Hypothesis
+        {{hypothesis}}
+
+        ## Coarse Results
+        {{coarse_analysis}}
+
+        ## Fine-Tune Results (n={{fine_sample_n}})
+        Overall: {{fine_tune_score}}
+        By category: {{fine_tune_by_category}}
+
+        Questions:
+        1. Did weak categories improve after targeted adjustment?
+        2. Any new regressions introduced?
+        3. Is the hypothesis viable for full-scale evaluation?
+
+        Respond with JSON:
+        {
+          "weak_spots_resolved": true/false,
+          "new_regressions": [],
+          "viable_for_scale": true/false,
+          "fine_tune_delta": <number>,
+          "recommendation": "scale|iterate_fine_tune|abort"
+        }
+      output:
+        fine_tune_analysis: { type: string }
+
+    # ── Decision: proceed to scale? ───────────────────────────────────
+    # §2.3 — only scale after all basic functions are good enough.
+
+    - id: scale_gate
+      name: "Scale Decision Gate"
+      type: branch
+      description: >
+        Only proceed to full-scale evaluation if fine-tuning resolved
+        weak spots (§2.3).  If broken at n=3, still broken at n=500.
+      conditions:
+        - if: "viable_for_scale == True"
+          goto: scale_run
+        - else: true
+          goto: telescope_summary
+
+    # ── Step 3: Scale Run ─────────────────────────────────────────────
+    # §2.3 — full evaluation run.  Scaling amplifies signal, does not create it.
+
+    - id: scale_run
+      name: "Full-Scale Evaluation"
+      type: tool_call
+      tool: shell_exec
+      description: >
+        Full evaluation run at production sample size (§2.3).  Only
+        reached after coarse and fine-tune phases confirm viable signal.
+        Reports full metrics with sample sizes (§8 — small sample warning).
+      input:
+        command: |
+          cd {{project_dir}} &&
+          {{eval_command}} --mode full 2>&1
+      output:
+        scale_score:       { type: number }
+        scale_by_category: { type: string }
+        scale_log:         { type: string }
+      on_error:
+        transient: { action: retry, max: 2, backoff: exponential }
+        fatal: { action: fail }
+
+    # ── Telescope Summary ─────────────────────────────────────────────
+
+    - id: telescope_summary
+      name: "Telescope Method Summary"
+      type: llm
+      description: >
+        Consolidate results from all telescope phases into a single
+        summary with the final score, per-category breakdown, and
+        the phase at which evaluation stopped.
+      prompt_template: |
+        Summarize the telescope evaluation for this experiment round.
+
+        ## Hypothesis
+        {{hypothesis}}
+
+        ## Baseline Score
+        {{baseline_score}}
+
+        ## Phase Results
+        Coarse (n={{coarse_sample_n}}): {{coarse_score}}
+        Coarse analysis: {{coarse_analysis}}
+
+        Fine-tune (n={{fine_sample_n}}): {{fine_tune_score}}
+        Fine-tune analysis: {{fine_tune_analysis}}
+
+        Scale (full): {{scale_score}}
+
+        Produce a consolidated summary:
+        {
+          "final_score": <best available score>,
+          "phases_completed": ["coarse", "fine_tune", "scale"],
+          "stopped_at": "<phase where eval stopped, if early>",
+          "primary_delta": <final_score - baseline_score>,
+          "metric_improved": true/false,
+          "signal_strength": "strong|moderate|weak|noise",
+          "per_category": {...},
+          "sample_sizes": {...}
+        }
+      output:
+        telescope_summary: { type: string }
+      terminal: true
+
+  on_error:
+    default: pause_and_notify
+    max_retries: 2

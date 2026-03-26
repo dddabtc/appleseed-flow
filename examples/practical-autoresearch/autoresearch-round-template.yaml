@@ -1,0 +1,236 @@
+# Reusable round template for a single experiment round.
+#
+# This template can be used independently or composed into a larger flow.
+# It encodes one complete iteration of the autoresearch methodology:
+#   read state → select hypothesis → execute → analyze → gate → write state
+#
+# To use standalone:
+#   atlas-flow run autoresearch-round-template.yaml \
+#     --input project_dir=./my-research \
+#     --input round_number=1 \
+#     --input eval_command="python eval/run.py" \
+#     --input target_metric_threshold=0.75
+
+flow:
+  id: autoresearch-round-template
+  version: "1.0"
+  description: >
+    Single experiment round template.  Encodes one complete cycle of the
+    practical-autoresearch methodology.  Designed for composition into
+    loop flows or standalone execution for manual round-by-round work.
+
+  inputs:
+    project_dir:              { type: string, required: true }
+    round_number:             { type: integer, required: true }
+    eval_command:             { type: string, required: true }
+    research_question:        { type: string, required: true }
+    target_metric_threshold:  { type: number, required: true }
+    baseline_score:           { type: number, required: true }
+
+  steps:
+    # ── Read current state (§11) ──────────────────────────────────────
+
+    - id: read_status
+      name: "Read Current Status"
+      type: tool_call
+      tool: file_reader
+      input:
+        path: "{{project_dir}}/CURRENT_STATUS.md"
+      output:
+        current_status: { type: string }
+
+    - id: read_program
+      name: "Read Research Program"
+      type: tool_call
+      tool: file_reader
+      input:
+        path: "{{project_dir}}/program.md"
+      output:
+        program_content: { type: string }
+
+    - id: read_ledger
+      name: "Read Experiment Ledger"
+      type: tool_call
+      tool: file_reader
+      input:
+        path: "{{project_dir}}/ledger.jsonl"
+      output:
+        ledger_content: { type: string }
+
+    # ── Select hypothesis (§3, §5) ────────────────────────────────────
+
+    - id: select_hypothesis
+      name: "Select Next Hypothesis"
+      type: llm
+      prompt_template: |
+        You are an autoresearch advisor.  Select the single best next
+        hypothesis to test.
+
+        ## Research Question
+        {{research_question}}
+
+        ## Program
+        {{program_content}}
+
+        ## Current Status
+        {{current_status}}
+
+        ## Ledger
+        {{ledger_content}}
+
+        ## Rules
+        - One hypothesis per round (§5).
+        - Direction over results (§3).
+        - Cite evidence for your choice.
+
+        Respond with JSON:
+        {
+          "hypothesis_id": "<id>",
+          "hypothesis": "<description>",
+          "rationale": "<evidence-based reasoning>",
+          "change_description": "<specific change to make>"
+        }
+      output:
+        selected_hypothesis: { type: string }
+
+    # ── Execute telescope (§2) ────────────────────────────────────────
+
+    - id: execute_experiment
+      name: "Execute Experiment (Telescope Method)"
+      type: subflow
+      flow_id: autoresearch-telescope.yaml
+      input_mapping:
+        project_dir: project_dir
+        eval_command: eval_command
+        hypothesis: selected_hypothesis
+        baseline_score: baseline_score
+      output_key: telescope_results
+      error_propagation: full
+
+    # ── Deep 5-question analysis (§4) ─────────────────────────────────
+
+    - id: deep_analysis
+      name: "Deep 5-Question Analysis"
+      type: llm
+      prompt_template: |
+        Analyze round {{round_number}}.
+
+        ## Hypothesis: {{selected_hypothesis}}
+        ## Results: {{telescope_results}}
+        ## Baseline: {{baseline_score}}
+
+        Answer five questions (§4):
+        1. Did the primary metric improve?
+        2. Which slices improved or regressed?
+        3. What changed in the failure distribution?
+        4. How strong is the signal? (flag n<30 as unreliable — §8)
+        5. What is the best next move? (cite evidence)
+
+        Respond with JSON:
+        {
+          "metric_improved": true/false,
+          "primary_delta": <number>,
+          "signal_strength": "strong|moderate|weak|noise",
+          "slice_results": {...},
+          "failure_distribution": {...},
+          "recommended_next_move": "<action>"
+        }
+      output:
+        analysis_result: { type: string }
+
+    # ── Acceptance gate (§6, §20) ─────────────────────────────────────
+
+    - id: acceptance_gate
+      name: "Acceptance Gate"
+      type: branch
+      conditions:
+        - if: "metric_improved == True and primary_delta >= target_metric_threshold and signal_strength != 'noise'"
+          goto: verdict_accept
+        - if: "metric_improved == False or primary_delta < 0"
+          goto: verdict_reject
+        - else: true
+          goto: verdict_explore
+
+    - id: verdict_accept
+      name: "Verdict: ACCEPT"
+      type: noop
+      description: "Experiment accepted — metric improved with strong signal."
+
+    - id: verdict_reject
+      name: "Verdict: REJECT"
+      type: noop
+      description: "Experiment rejected — no improvement or regression."
+
+    - id: verdict_explore
+      name: "Verdict: EXPLORE"
+      type: noop
+      description: "Experiment parked — weak signal, needs more data."
+
+    # ── Write outputs (§11, §16, §17) ─────────────────────────────────
+
+    - id: write_round_log
+      name: "Write Round Log"
+      type: tool_call
+      tool: file_writer
+      input:
+        path: "{{project_dir}}/experiments/{{round_number}}/round-log.md"
+        content: |
+          # Round {{round_number}}
+          ## Hypothesis
+          {{selected_hypothesis}}
+          ## Telescope Results
+          {{telescope_results}}
+          ## 5-Question Analysis
+          {{analysis_result}}
+      output:
+        round_log_written: { type: boolean }
+
+    - id: write_ledger
+      name: "Append Ledger Entry"
+      type: tool_call
+      tool: shell_exec
+      input:
+        command: |
+          cd {{project_dir}} &&
+          echo '{"round":{{round_number}},"hypothesis":"{{selected_hypothesis}}","delta":{{primary_delta}},"signal":"{{signal_strength}}"}' >> ledger.jsonl
+      output:
+        ledger_written: { type: boolean }
+
+    - id: update_status
+      name: "Update CURRENT_STATUS.md"
+      type: tool_call
+      tool: file_writer
+      input:
+        path: "{{project_dir}}/CURRENT_STATUS.md"
+        content: |
+          # Current Status — Round {{round_number}}
+          Baseline: {{baseline_score}}
+          Last delta: {{primary_delta}}
+          Research question: {{research_question}}
+      output:
+        status_updated: { type: boolean }
+
+    # ── SOTA scan (§9) ────────────────────────────────────────────────
+
+    - id: sota_scan
+      name: "SOTA Scan"
+      type: llm
+      prompt_template: |
+        Scan for relevant external developments.
+        Research question: {{research_question}}
+        Current best: {{baseline_score}} + deltas
+
+        Identify 0-3 promising ideas.  Controlled adoption only (§9).
+
+        Respond with JSON:
+        {
+          "promising_ideas": [...],
+          "scan_summary": "<one line>"
+        }
+      output:
+        sota_results: { type: string }
+      terminal: true
+
+  on_error:
+    default: pause_and_notify
+    max_retries: 2

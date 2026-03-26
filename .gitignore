@@ -6,3 +6,6 @@ build/
 .venv/
 *.db
 .env
+runs/
+data/bank_tasks.json
+*.log

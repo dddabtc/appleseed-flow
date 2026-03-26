@@ -1,0 +1,5 @@
+template:
+  id: retry_with_fallback
+  description: Retry a failing action and branch to fallback.
+  intent_keywords: [retry, fallback, resilience]
+  tools: []

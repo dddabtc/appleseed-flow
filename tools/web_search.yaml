@@ -1,0 +1,11 @@
+tool:
+  id: web_search
+  name: Web Search
+  description: Search the web for recent information.
+  input_schema:
+    query: {type: string, required: true}
+    count: {type: integer, default: 5}
+  output_schema:
+    results: {type: array}
+  config:
+    provider: duckduckgo

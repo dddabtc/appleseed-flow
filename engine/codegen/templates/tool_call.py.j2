@@ -1,0 +1,8 @@
+from typing import Any
+
+STEP_ID = "{{ step.id }}"
+STEP_TYPE = "{{ step.type }}"
+STEP_DEF = {{ step_repr }}
+
+def run_step(state: dict[str, Any]) -> dict[str, Any]:
+    return {"step_id": STEP_ID, "step_type": STEP_TYPE, "state_size": len(state)}

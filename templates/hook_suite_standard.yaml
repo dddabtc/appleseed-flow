@@ -1,0 +1,5 @@
+template:
+  id: hook_suite_standard
+  description: Standard hook suite for validation and IO logging.
+  intent_keywords: [hook, validation, logging]
+  tools: []

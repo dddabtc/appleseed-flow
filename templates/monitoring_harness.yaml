@@ -1,0 +1,5 @@
+template:
+  id: monitoring_harness
+  description: Simple monitoring flow with health check and notification.
+  intent_keywords: [monitor, uptime, health, alert]
+  tools: [http_check]
