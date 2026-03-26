@@ -22,6 +22,7 @@ import re
 from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
+from engine.sopbench.dag_engine import validate_tool_order
 from engine.templates.renderer import render_template
 
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
@@ -74,6 +75,8 @@ def execute_agent_loop(
     output_key = step.get("output_key", "agent_result")
     initial_state = step.get("initial_state", {})
     dag_steps = step.get("dag_steps", [])
+    step_guidance = step.get("step_guidance", "")
+    dag_plan = step.get("dag_plan") or initial_state.get("dag_plan")
 
     # Ensure available_tools is a list
     if isinstance(available_tools, str):
@@ -108,7 +111,12 @@ def execute_agent_loop(
         system_msg = prebuilt_system_prompt
     else:
         system_msg = _build_system_message(
-            user_instruction, tools_description, dag_procedure, user_known_values, constraint_description
+            user_instruction,
+            tools_description,
+            dag_procedure,
+            user_known_values,
+            constraint_description,
+            step_guidance,
         )
     conversation_history.append({"role": "system", "content": system_msg})
 
@@ -186,7 +194,8 @@ def execute_agent_loop(
             # Agent decided task is complete — but check if it actually called the target action.
             user_goal = step.get("user_goal", "")
             action_should_succeed = step.get("action_should_succeed", True)
-            if user_goal:
+            enforce_target_action = bool(user_goal and _validate_tool_name(user_goal, available_tools))
+            if enforce_target_action:
                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
                 if user_goal not in tools_called:
                     # If the task expects the action to FAIL (action_should_succeed=False),
@@ -273,6 +282,23 @@ def execute_agent_loop(
                 "role": "user",
                 "content": f"Observation: Tool '{tool_name}' is not available. Choose from the available tools.",
             })
+            continue
+
+        dag_correction = validate_tool_order(
+            dag_plan,
+            tool_name,
+            [tc.get("tool", "") for tc in tool_calls_made],
+        )
+        if dag_correction:
+            conversation_history.append({
+                "role": "assistant",
+                "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+            })
+            conversation_history.append({
+                "role": "user",
+                "content": f"Observation: {dag_correction['message']} Continue with the required earlier step first.",
+            })
+            logger.warning("Step %d: blocked out-of-order tool %s; missing=%s", steps_taken, tool_name, dag_correction.get("missing"))
             continue
 
         # Validate tool arguments against schema before execution (max 3 retries).
@@ -400,62 +426,21 @@ def _format_dag_procedure(dag_steps: list[dict[str, Any]]) -> str:
     if not dag_steps:
         return ""
 
-
-def _extract_dag_prerequisites(step: dict[str, Any]) -> set[str]:
-    """Extract prerequisite tool names from the directed_action_graph in initial_state.
-
-    The DAG structure: node 0 is the target action, connections go from target
-    outward to prerequisites via logic nodes (or/and). Any tool node reachable
-    from the target (excluding the target itself and logic nodes) is a prerequisite.
-    """
-    initial_state = step.get("initial_state", {})
-    dag_raw = initial_state.get("directed_action_graph")
-    if not dag_raw:
-        # Try parsing from JSON string
-        dag_str = initial_state.get("directed_action_graph_str", "")
-        if dag_str:
-            try:
-                dag_raw = json.loads(dag_str)
-            except (json.JSONDecodeError, TypeError):
-                return set()
-        else:
-            return set()
-
-    if isinstance(dag_raw, str):
-        try:
-            dag_raw = json.loads(dag_raw)
-        except (json.JSONDecodeError, TypeError):
-            return set()
-
-    nodes = dag_raw.get("nodes", [])
-    connections = dag_raw.get("connections", [])
-
-    prereqs = set()
-    for conn in connections:
-        dst_idx = conn[1] if len(conn) > 1 else None
-        if dst_idx is not None and dst_idx < len(nodes):
-            node = nodes[dst_idx]
-            if isinstance(node, list) and len(node) >= 1:
-                prereqs.add(node[0])
-            # Skip logic nodes like 'or', 'and'
-
-    return prereqs
-
     lines = []
     for ds in dag_steps:
         step_num = ds.get("step", "?")
-        step_type = ds.get("type", "")
-        desc = ds.get("description", "")
+        tool_name = ds.get("tool", "unknown")
+        params = ds.get("params", {}) or {}
+        required = ds.get("required", True)
+        depends_on = ds.get("depends_on", []) or []
 
-        if step_type == "branch":
-            lines.append(f"Step {step_num}: [BRANCH] {desc}")
-        elif step_type == "constraint":
-            lines.append(f"Step {step_num}: [CONSTRAINT] {desc}")
-        elif step_type == "tool":
-            tool_name = ds.get("tool", "unknown")
-            lines.append(f"Step {step_num}: {tool_name} — {desc}")
-        else:
-            lines.append(f"Step {step_num}: {desc}")
+        parts = [f"Step {step_num}: {tool_name}"]
+        if params:
+            parts.append(f"params: {', '.join(params.keys())}")
+        parts.append("required" if required else "optional branch")
+        if depends_on:
+            parts.append(f"after {', '.join(depends_on)}")
+        lines.append(" — ".join(parts))
 
     return "\n".join(lines)
 
@@ -466,6 +451,7 @@ def _build_system_message(
     dag_procedure: str = "",
     user_known_values: dict[str, Any] | None = None,
     constraint_description: str = "",
+    step_guidance: str = "",
 ) -> str:
     """Build the initial system message."""
     dag_section = ""
@@ -474,6 +460,8 @@ def _build_system_message(
             f"\nYou MUST follow this exact procedure:\n{dag_procedure}\n"
             f"Only call tools listed in the procedure above. Do NOT call any other tools.\n"
         )
+    if step_guidance:
+        dag_section += f"\nTask-specific step guidance:\n{step_guidance}\n"
 
     # Build real user information section
     user_info_section = ""
