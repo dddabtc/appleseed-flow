@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import warnings
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -30,12 +31,61 @@ class StepPlan:
         }
 
 
+# ---------------------------------------------------------------------------
+# Parameter matching helpers
+# ---------------------------------------------------------------------------
+
+def _params_match(
+    node_params: dict[str, Any],
+    actual_args: dict[str, Any],
+    func_param_mapping: dict[str, Any],
+) -> bool:
+    """Check whether actual_args satisfy all constraints in node_params.
+
+    node_params contains symbolic param bindings from the DAG, e.g.::
+
+        {"username": "source_username"}
+
+    func_param_mapping maps DAG parameter placeholder names → actual values::
+
+        {"source_username": "john_doe", "destination_username": "jane_doe"}
+
+    We check: for every (param_name, placeholder) in node_params, if the
+    placeholder resolves to a concrete value in func_param_mapping, then
+    actual_args[param_name] must equal that resolved value.
+
+    If func_param_mapping is empty (legacy / non-SOPBench path) we fall back
+    to name-only matching (always True) so existing behaviour is preserved.
+    """
+    if not func_param_mapping:
+        return True  # no mapping available → can't verify values
+
+    for param_name, placeholder in node_params.items():
+        if not isinstance(placeholder, str):
+            continue
+        resolved = func_param_mapping.get(placeholder)
+        if resolved is None:
+            continue  # placeholder not in mapping → skip this param
+        actual_val = actual_args.get(param_name)
+        if actual_val != resolved:
+            return False
+    return True
+
+
 def check_dirgraph_prerequisites(
     dag: dict[str, Any] | None,
     tool_name: str,
-    called_tools: list[str],
+    called_tools: list[tuple[str, dict[str, Any]] | str],
+    func_param_mapping: dict[str, Any] | None = None,
 ) -> tuple[bool, str]:
     """Check if all prerequisites for tool_name are satisfied by called_tools.
+
+    CRITICAL 1 fix: called_tools may now be either:
+    - list[str]  (legacy, backward-compatible)
+    - list[tuple[str, dict]]  (new: (tool_name, actual_args) pairs)
+
+    When called_tools contains tuples and func_param_mapping is provided,
+    prerequisite leaf nodes are matched by both tool name AND parameter values.
 
     Mirrors SOPBench's dfscheck_called_functions logic:
     - AND node: ALL children must be satisfied
@@ -54,6 +104,7 @@ def check_dirgraph_prerequisites(
         return True, ""
 
     children = _children_map(connections)
+    fpm = func_param_mapping or {}
 
     # Build inverse node name map (index → name/type)
     inv_nodes: dict[int, Any] = {}
@@ -71,7 +122,32 @@ def check_dirgraph_prerequisites(
         # tool not in DAG — no constraint
         return True, ""
 
-    called_set = set(called_tools)
+    # Normalise called_tools into a list of (name, args) tuples.
+    # Accept both str (legacy) and (str, dict) (new format).
+    normalised_calls: list[tuple[str, dict[str, Any]]] = []
+    for entry in called_tools:
+        if isinstance(entry, tuple) and len(entry) == 2:
+            normalised_calls.append((entry[0], entry[1] if isinstance(entry[1], dict) else {}))
+        elif isinstance(entry, str):
+            normalised_calls.append((entry, {}))
+
+    def _call_satisfies_node(node_idx: int) -> bool:
+        """Return True if any entry in normalised_calls satisfies this leaf node."""
+        node = nodes[node_idx]
+        tool = _tool_name(node)
+        if not tool:
+            return False
+        node_params = _tool_params(node)
+        for call_name, call_args in normalised_calls:
+            if call_name != tool:
+                continue
+            if node_params and fpm:
+                if _params_match(node_params, call_args, fpm):
+                    return True
+            else:
+                # No param mapping available — name match is sufficient
+                return True
+        return False
 
     def dfs_check(node_idx: int) -> tuple[bool, list[str]]:
         """Returns (satisfied, list_of_missing_tools)."""
@@ -93,13 +169,11 @@ def check_dirgraph_prerequisites(
 
             elif node_type == "or":
                 # AT LEAST ONE child must be satisfied
-                all_missing: list[str] = []
                 child_indices = children.get(node_idx, [])
                 for child_idx in child_indices:
-                    ok, child_missing = dfs_check(child_idx)
+                    ok, _ = dfs_check(child_idx)
                     if ok:
                         return True, []
-                    all_missing.extend(child_missing)
                 # None satisfied — collect leaf tools from all branches
                 leaf_tools = _collect_leaf_tools(node_idx, nodes, children)
                 return False, leaf_tools
@@ -118,7 +192,7 @@ def check_dirgraph_prerequisites(
         if not tool:
             return True, []
 
-        if tool == tool_name:
+        if tool == tool_name and node_idx == target_idx:
             # This is the target node — check its children (prerequisites)
             missing = []
             for child_idx in children.get(node_idx, []):
@@ -128,7 +202,8 @@ def check_dirgraph_prerequisites(
             return (len(missing) == 0), missing
 
         # Regular prerequisite tool — satisfied if it has been called
-        if tool in called_set:
+        # (with matching parameters when fpm is available)
+        if _call_satisfies_node(node_idx):
             # Also check its own prerequisites
             sub_missing: list[str] = []
             for child_idx in children.get(node_idx, []):
@@ -222,14 +297,16 @@ def format_step_guidance(plan: StepPlan) -> str:
     lines = [f"To complete {plan.target_tool or 'this task'}, follow this order:"]
     for idx, step in enumerate(plan.steps, start=1):
         params = ", ".join(step.params.keys()) if step.params else "no arguments"
-        # OR-branch steps are required (at least one of the group must be called)
-        or_group = getattr(step, "or_group", None)
+        # MEDIUM 3 fix: OR-branch steps should indicate "at least one of" semantics
+        or_group = step.__dict__.get("or_group", None)
         if or_group:
             required_label = f"required — call at least one of [{', '.join(or_group)}]"
+            # Only list one representative dep for OR groups (not all OR options)
+            deps_str = ""
         else:
-            required_label = "required" if step.required else "required"
-        deps = f" after {', '.join(step.depends_on)}" if step.depends_on else ""
-        lines.append(f"{idx}. {step.tool} ({required_label}; params: {params}){deps}")
+            required_label = "required"
+            deps_str = f" after {', '.join(step.depends_on)}" if step.depends_on else ""
+        lines.append(f"{idx}. {step.tool} ({required_label}; params: {params}){deps_str}")
     lines.append(
         "Respect this order when you choose to use a tool."
     )
@@ -243,10 +320,32 @@ def validate_tool_order(
 ) -> dict[str, Any] | None:
     """Return a correction payload if attempted_tool is out of order.
 
-    Uses check_dirgraph_prerequisites for the target tool to enforce proper
-    prerequisite checking with correct OR semantics (at least one must be called).
-    For non-target tools, uses the immediate_prerequisites map.
+    MEDIUM 5: validate_tool_order uses immediate_prerequisites which has AND
+    semantics for OR groups (all options listed as required). This can produce
+    false positives.
+
+    This function is kept for backward compatibility but is superseded by
+    check_dirgraph_prerequisites which enforces correct OR semantics.
+    Use check_dirgraph_prerequisites as the authoritative check for the target
+    tool when raw DAG is available. validate_tool_order should only be used
+    as a fallback when no raw DAG is present.
     """
+    warnings.warn(
+        "validate_tool_order uses simplified AND semantics for OR groups and may produce "
+        "false positives. Use check_dirgraph_prerequisites with the raw DAG for authoritative "
+        "prerequisite checking.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    return _validate_tool_order_impl(plan, attempted_tool, called_tools)
+
+
+def _validate_tool_order_impl(
+    plan: StepPlan | dict[str, Any] | None,
+    attempted_tool: str,
+    called_tools: list[str],
+) -> dict[str, Any] | None:
+    """Internal implementation of validate_tool_order without deprecation warning."""
     if not attempted_tool or plan is None:
         return None
 
@@ -331,10 +430,13 @@ def _tool_params(node: Any) -> dict[str, Any]:
 
 
 def _build_guidance_steps(nodes: list[Any], children: dict[int, list[int]]) -> list[StepPlanEntry]:
-    emitted: set[str] = set()
+    # CRITICAL 2 fix: use node index (not tool name) for deduplication,
+    # so same-named tools with different parameter bindings each emit a step.
+    emitted: set[int] = set()
     steps: list[StepPlanEntry] = []
 
     def walk(node_idx: int, optional: bool = False) -> list[str]:
+        """Walk subtree; returns list of tool names in traversal order."""
         if node_idx >= len(nodes):
             return []
         node = nodes[node_idx]
@@ -387,7 +489,8 @@ def _build_guidance_steps(nodes: list[Any], children: dict[int, list[int]]) -> l
                     if dep not in deps:
                         deps.append(dep)
 
-        if tool not in emitted:
+        # CRITICAL 2: deduplicate by node_idx, not by tool name
+        if node_idx not in emitted:
             entry = StepPlanEntry(
                 tool=tool,
                 required=True,  # All steps are required (OR means pick at least one)
@@ -398,7 +501,7 @@ def _build_guidance_steps(nodes: list[Any], children: dict[int, list[int]]) -> l
             if or_group_tools:
                 entry.__dict__["or_group"] = or_group_tools  # type: ignore[attr-defined]
             steps.append(entry)
-            emitted.add(tool)
+            emitted.add(node_idx)
         return deps + [tool]
 
     walk(0, optional=False)

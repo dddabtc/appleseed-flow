@@ -22,7 +22,10 @@ import re
 from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
-from engine.sopbench.dag_engine import check_dirgraph_prerequisites, validate_tool_order
+from engine.sopbench.dag_engine import (
+    check_dirgraph_prerequisites,
+    _validate_tool_order_impl,
+)
 from engine.templates.renderer import render_template
 
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
@@ -284,13 +287,24 @@ def execute_agent_loop(
             })
             continue
 
+        # CRITICAL 1: Build called_so_far as list of (tool_name, args) tuples.
+        # MEDIUM 4: Only include calls where success != False (exclude failed calls).
+        raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
+        func_param_mapping = (initial_state or {}).get("func_param_mapping") or {}
+
+        called_so_far: list[tuple[str, dict]] = [
+            (tc.get("tool", ""), tc.get("args", {}))
+            for tc in tool_calls_made
+            if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
+        ]
+
         # Fix E: check dirgraph prerequisites before execution using the raw DAG
         # This enforces OR-node semantics (at least one must be called) for the target tool.
-        raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
         dirgraph_prereq_passed = False
         if raw_dag:
-            called_so_far = [tc.get("tool", "") for tc in tool_calls_made]
-            prereq_ok, prereq_msg = check_dirgraph_prerequisites(raw_dag, tool_name, called_so_far)
+            prereq_ok, prereq_msg = check_dirgraph_prerequisites(
+                raw_dag, tool_name, called_so_far, func_param_mapping or None
+            )
             if not prereq_ok:
                 conversation_history.append({
                     "role": "assistant",
@@ -305,17 +319,19 @@ def execute_agent_loop(
             else:
                 dirgraph_prereq_passed = True
 
-        # Skip validate_tool_order when check_dirgraph_prerequisites already passed.
+        # Skip _validate_tool_order_impl when check_dirgraph_prerequisites already passed.
         # validate_tool_order's prereq_map uses AND semantics for OR groups, causing
         # false blocks (e.g. blocking after calling one branch of an OR node).
         # When raw_dag is available, check_dirgraph_prerequisites is authoritative.
         if dirgraph_prereq_passed:
             dag_correction = None
         else:
-            dag_correction = validate_tool_order(
+            # Use internal impl to avoid deprecation warning in hot path
+            called_names_only = [name for name, _ in called_so_far]
+            dag_correction = _validate_tool_order_impl(
                 dag_plan,
                 tool_name,
-                [tc.get("tool", "") for tc in tool_calls_made],
+                called_names_only,
             )
         if dag_correction:
             conversation_history.append({
