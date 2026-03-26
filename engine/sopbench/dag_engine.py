@@ -310,6 +310,10 @@ def format_step_guidance(plan: StepPlan) -> str:
     lines.append(
         "Respect this order when you choose to use a tool."
     )
+    lines.append(
+        f"IMPORTANT: Completing authentication/prerequisite steps is NOT the same as "
+        f"completing the task. You MUST call [{plan.target_tool}] to finish."
+    )
     return "\n".join(lines)
 
 

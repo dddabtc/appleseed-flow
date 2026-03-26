@@ -178,18 +178,36 @@ def execute_agent_loop(
         decision = _parse_llm_response(llm_response)
 
         if decision is None:
-            # Couldn't parse — record the raw response and ask again
+            # Couldn't parse — record the raw response and inject correction.
+            # If target_tool hasn't been called yet, remind the agent explicitly.
             conversation_history.append({
                 "role": "assistant",
                 "content": llm_response,
             })
+            user_goal = step.get("user_goal", "")
+            tools_called_names = [tc.get("tool", "") for tc in tool_calls_made]
+            if user_goal and user_goal not in tools_called_names:
+                correction_msg = (
+                    f"You have not yet called the target action '{user_goal}'. "
+                    f"The authentication/prerequisite steps are NOT the task itself — "
+                    f"you MUST call '{user_goal}' to complete the task. "
+                    f"Use the ReAct format:\n"
+                    f"Thought: [your reasoning]\n"
+                    f"Action: {user_goal}\n"
+                    f"Action Input: {{\"param\": \"value\"}}\n"
+                    f"<End Action>"
+                )
+            else:
+                correction_msg = (
+                    "Invalid response format. Please use the ReAct format:\n"
+                    "Thought: [your reasoning]\n"
+                    "Action: [tool_name]\n"
+                    "Action Input: {\"param\": \"value\"}\n"
+                    "<End Action>"
+                )
             conversation_history.append({
                 "role": "user",
-                "content": "Invalid response format. Please use the ReAct format:\n"
-                           "Thought: [your reasoning]\n"
-                           "Action: [tool_name]\n"
-                           "Action Input: {\"param\": \"value\"}\n"
-                           "<End Action>",
+                "content": correction_msg,
             })
             continue
 
