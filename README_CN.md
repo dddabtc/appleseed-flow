@@ -2,6 +2,15 @@
 
 # Atlas Flow
 
+## SOPBench 银行领域结果 (GPT-5.4, 134 tasks)
+
+| 系统 | 得分 | 通过 | dirgraph 违规 | 备注 |
+|------|------|------|-------------|------|
+| Native SOPBench (基线) | 81.0% | 108/134 | — | 无 harness，GPT-5.4 裸跑 |
+| Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +参数感知前置检查, +guidance 按节点去重 |
+
+Native SOPBench 失败集中在 `pay_bill_with_credit_card` (5)。Atlas-flow 失败分散在 `set_safety_box`、`cancel_credit_card`、`get_loan`、`transfer_funds`。
+
 一个为 AI agent 设计的步骤级流程执行引擎 (Step-level flow execution engine) —— 让 LLM 可靠地遵循固定流程 (SOP)。
 
 ## 问题 (Problem)

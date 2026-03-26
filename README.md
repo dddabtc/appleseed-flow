@@ -2,6 +2,15 @@
 
 > [中文版 / Chinese version](README_CN.md)
 
+## SOPBench Bank Domain Results (GPT-5.4, 134 tasks)
+
+| System | Score | Passed | dirgraph_violations | Notes |
+|--------|-------|--------|-------------------|-------|
+| Native SOPBench (baseline) | 81.0% | 108/134 | — | No harness, GPT-5.4 raw |
+| Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +param-aware prereq, +guidance dedup |
+
+Native SOPBench failures concentrated in `pay_bill_with_credit_card` (5). Atlas-flow failures spread across `set_safety_box`, `cancel_credit_card`, `get_loan`, `transfer_funds`.
+
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
 ## Problem
