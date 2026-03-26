@@ -22,7 +22,7 @@ import re
 from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
-from engine.sopbench.dag_engine import validate_tool_order
+from engine.sopbench.dag_engine import check_dirgraph_prerequisites, validate_tool_order
 from engine.templates.renderer import render_template
 
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
@@ -283,6 +283,24 @@ def execute_agent_loop(
                 "content": f"Observation: Tool '{tool_name}' is not available. Choose from the available tools.",
             })
             continue
+
+        # Fix E: check dirgraph prerequisites before execution using the raw DAG
+        # This enforces OR-node semantics (at least one must be called) for the target tool.
+        raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
+        if raw_dag:
+            called_so_far = [tc.get("tool", "") for tc in tool_calls_made]
+            prereq_ok, prereq_msg = check_dirgraph_prerequisites(raw_dag, tool_name, called_so_far)
+            if not prereq_ok:
+                conversation_history.append({
+                    "role": "assistant",
+                    "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+                })
+                conversation_history.append({
+                    "role": "user",
+                    "content": f"Observation: You cannot call {tool_name} yet. {prereq_msg}. Please call the required prerequisite tool(s) first.",
+                })
+                logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
+                continue
 
         dag_correction = validate_tool_order(
             dag_plan,
