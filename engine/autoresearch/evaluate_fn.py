@@ -187,9 +187,13 @@ def _fix_credit_cards_in_content(content: Any) -> Any:
     Our Bank stores credit_cards as dict {card_number: {credit_limit, credit_balance}},
     but SOPBench evaluator expects list [{card_number, credit_limit, credit_balance}].
     This conversion is needed for constraint_not_violated and dirgraph_satisfied checks.
+
+    Preserves the original container type (tuple vs list) so that downstream
+    comparisons (e.g. dfsconvert_tuple_to_list) work correctly.
     """
     import copy as _copy
     if isinstance(content, (list, tuple)):
+        original_type = type(content)
         # Could be [True, {database}] from internal_get_database
         result = list(content)
         for i, item in enumerate(result):
@@ -202,7 +206,8 @@ def _fix_credit_cards_in_content(content: Any) -> Any:
                             {"card_number": cn, **cd} for cn, cd in cc.items()
                         ]
                 result[i] = item
-        return result
+        # Preserve original container type (tuple stays tuple, list stays list)
+        return original_type(result) if original_type is tuple else result
     return content
 
 
@@ -266,18 +271,29 @@ def _evaluate_outcome(
             "content": raw_content,
         })
 
-    # Build results dict (the evaluator checks final_database match)
-    # The evaluator reconstructs its own ground truth, so we pass the
-    # agent's reported final state; if not available, pass empty
-    results = {"final_database": agent_result.get("final_database", {})}
+    # Build results dict (the evaluator checks final_database match).
+    # Keep this in the same format the evaluator's own Bank_Strict will emit:
+    # credit_cards as dict keyed by card_number, not the external list format
+    # we expose in atlas-flow results.
+    results = {
+        "final_database": _fix_credit_cards_format(agent_result.get("final_database", {}))
+    }
 
     # Build log_msg_fcall (interaction log) — minimal format for statistics
     log_msg_fcall = [{"sender": "user"}] + [{"sender": "assistant"} for _ in func_calls]
 
+    # Fix Bug 1: The evaluator creates its own Bank_Strict from task["initial_database"].
+    # SOPBench task JSON has credit_cards as list of dicts, but Bank_Strict expects
+    # a dict keyed by card_number. Without this fix, operations like cancel_credit_card
+    # silently fail in the evaluator's Bank_Strict (returns False instead of True),
+    # causing constraint_not_violated=False and database_match=False.
+    eval_task = copy.deepcopy(task)
+    eval_task["initial_database"] = _fix_credit_cards_format(eval_task.get("initial_database", {}))
+
     try:
         eval_result = evaluator_function_directed_graph(
             domain_str="bank",
-            task=task,
+            task=eval_task,
             log_msg_fcall=log_msg_fcall,
             func_calls=func_calls,
             results=results,

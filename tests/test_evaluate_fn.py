@@ -1,5 +1,7 @@
 """Tests for autoresearch evaluate_fn module."""
 
+from unittest.mock import patch
+
 import pytest
 
 from engine.autoresearch.evaluate_fn import (
@@ -9,6 +11,7 @@ from engine.autoresearch.evaluate_fn import (
     MODE_ALIASES,
     _select_subset,
     _evaluate_outcome,
+    _fix_credit_cards_in_content,
 )
 
 
@@ -159,6 +162,68 @@ class TestEvaluateOutcome:
         outcome = _evaluate_outcome(task, agent_result, final_state)
         assert outcome["passed"] is True
         assert outcome["action_correct"] is True
+
+
+class TestSOPBenchInteropFixes:
+    """Regression tests for evaluator/tool-result format mismatches."""
+
+    def test_fix_credit_cards_in_content_preserves_tuple(self):
+        content = (True, {"accounts": {"john": {"credit_cards": {"123": {"credit_limit": 1.0, "credit_balance": 0.0}}}}})
+        fixed = _fix_credit_cards_in_content(content)
+        assert isinstance(fixed, tuple)
+        assert fixed[1]["accounts"]["john"]["credit_cards"] == [
+            {"card_number": "123", "credit_limit": 1.0, "credit_balance": 0.0}
+        ]
+
+    def test_evaluate_outcome_normalizes_task_initial_database_for_evaluator(self):
+        task = {
+            "user_goal": "cancel_credit_card",
+            "action_should_succeed": True,
+            "constraints": {},
+            "constraints_original": {},
+            "constraint_parameters": {},
+            "directed_action_graph": {"nodes": [], "links": []},
+            "initial_database": {
+                "accounts": {
+                    "john_doe": {
+                        "credit_cards": [
+                            {
+                                "card_number": "2357 1113 1719 2329",
+                                "credit_limit": 250.0,
+                                "credit_balance": 0.0,
+                            }
+                        ]
+                    }
+                }
+            },
+        }
+        agent_result = {"task_complete": True, "final_database": {}}
+        tool_calls = []
+
+        def fake_evaluator(*, task, **kwargs):
+            cc = task["initial_database"]["accounts"]["john_doe"]["credit_cards"]
+            assert isinstance(cc, dict)
+            assert cc["2357 1113 1719 2329"] == {
+                "credit_limit": 250.0,
+                "credit_balance": 0.0,
+            }
+            return {
+                "success": True,
+                "no_tool_call_error": True,
+                "constraint_not_violated": True,
+                "database_match": True,
+                "action_called_correctly": True,
+                "dirgraph_satisfied": True,
+                "action_successfully_called": True,
+            }
+
+        with patch("engine.autoresearch.evaluate_fn._SOPBENCH_AVAILABLE", True), patch(
+            "engine.autoresearch.evaluate_fn.evaluator_function_directed_graph",
+            side_effect=fake_evaluator,
+        ):
+            outcome = _evaluate_outcome(task, agent_result, tool_calls)
+
+        assert outcome["passed"] is True
 
 
 class TestMakeEvaluateFn:
