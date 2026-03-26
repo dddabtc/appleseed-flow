@@ -20,8 +20,11 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import sys
 from typing import Any
+
+logger = logging.getLogger("atlas_flow.sopbench.compiler")
 
 from engine.sopbench.dag_engine import format_step_guidance, parse_dag
 
@@ -223,25 +226,6 @@ def compile_task_to_flow(
     # and inject defaults for any not already in user_known.
     # This prevents Jinja2 StrictUndefined errors when variants omit
     # fields that tools still reference (e.g. admin_password, identification).
-    # HACK: Manually inject tools for cancel_credit_card
-    if task_name == "cancel_credit_card":
-        task["tools"] = [
-            {
-                "type": "function",
-                "function": {
-                    "name": "cancel_credit_card",
-                    "description": "Cancels a credit card that a user has.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "username": {"type": "string", "description": "The user's username"},
-                            "card_number": {"type": "string", "description": "The credit card number to cancel"},
-                        },
-                        "required": ["username", "card_number"],
-                    },
-                },
-            }
-        ]
     for node in nodes:
         if isinstance(node, list) and len(node) > 1:
             tool_args = node[1]
@@ -573,19 +557,30 @@ def compile_agent_loop(
         return t.get("id", t.get("name", ""))
 
     filtered_tools = [t for t in all_tools if _tool_name(t) in allowed_names]
-    
-    with open('/tmp/compiler_debug.log', 'a') as f:
-        f.write(f"DEBUG: task_name='{task_name}'\\n")
-        if task_name == 'cancel_credit_card':
-            f.write(f"  dag_tool_names={dag_tool_names}\\n")
-            f.write(f"  allowed_names={allowed_names}\\n")
-            f.write(f"  filtered_tools names={[t.get('function',{}).get('name') for t in filtered_tools]}\\n")
-            f.write(f"  len(filtered_tools)={len(filtered_tools)}\\n")
-            f.write('---\\n')
 
     # Fallback: if filtering produced nothing (e.g. schema format mismatch), use all tools.
     if not filtered_tools:
         filtered_tools = all_tools
+
+    # R1: Ensure target tool (user_goal) is always in available_tools.
+    # The DAG may reference the target tool but the SOPBench tool list from
+    # create_assistant() might not include it (format mismatch, missing internal tools, etc.).
+    target_tool_name = user_goal
+    target_in_filtered = any(_tool_name(t) == target_tool_name for t in filtered_tools)
+    if not target_in_filtered:
+        # Try to find it in all_tools
+        target_schemas = [t for t in all_tools if _tool_name(t) == target_tool_name]
+        if target_schemas:
+            filtered_tools.extend(target_schemas)
+        else:
+            # Fallback: try BANK_TOOLS (id format) and convert
+            from engine.tools.bank.domain_tools import get_openai_tools_schema
+            fallback_tools = get_openai_tools_schema()
+            target_fallback = [t for t in fallback_tools if _tool_name(t) == target_tool_name]
+            if target_fallback:
+                filtered_tools.extend(target_fallback)
+            else:
+                logger.error("R1 CRITICAL: target tool '%s' not found in any tool source", target_tool_name)
 
     # Build constraint dependency description (matching SOPBench system prompt format)
     constraint_desc = None  # Match SOPBench native: no constraint descriptions in prompt

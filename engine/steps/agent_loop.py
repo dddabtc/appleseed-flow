@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import time
 from typing import Any, Callable
 
 from engine.errors import ErrorType, FlowError
@@ -29,6 +31,16 @@ from engine.sopbench.dag_engine import (
 from engine.templates.renderer import render_template
 
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
+
+
+def _write_trace(trace_file: str, entry: dict[str, Any]) -> None:
+    """Append a trace entry to the trace file (fire-and-forget)."""
+    if trace_file:
+        try:
+            with open(trace_file, 'a') as f:
+                f.write(json.dumps(entry) + '\n')
+        except Exception:
+            pass
 
 
 def execute_agent_loop(
@@ -54,6 +66,14 @@ def execute_agent_loop(
             - steps_taken: int
             - task_complete: bool
     """
+    # R0: Initialize trace logging
+    trace_dir = step.get("trace_dir", "")
+    trace_task_id = step.get("trace_task_id", "")
+    trace_file = ""
+    if trace_dir and trace_task_id:
+        os.makedirs(trace_dir, exist_ok=True)
+        trace_file = os.path.join(trace_dir, f"{trace_task_id}.jsonl")
+
     # Resolve callable references from step
     llm_fn = step.get("_llm_fn")
     tool_executor = step.get("_tool_executor")
@@ -163,6 +183,17 @@ def execute_agent_loop(
                 max_history_tools,
             )
 
+        # Hook: pre_llm
+        _write_trace(trace_file, {
+            "step": steps_taken, "phase": "pre_llm",
+            "dag_state": {
+                "steps_taken": steps_taken,
+                "tools_called": [tc.get("tool", "") for tc in tool_calls_made],
+                "task_complete": task_complete,
+            },
+            "ts": time.time(),
+        })
+
         # Call LLM
         try:
             llm_response = llm_fn(llm_input)
@@ -176,6 +207,13 @@ def execute_agent_loop(
 
         # Parse LLM response
         decision = _parse_llm_response(llm_response)
+
+        # Hook: post_llm
+        _write_trace(trace_file, {
+            "step": steps_taken, "phase": "post_llm",
+            "decision": {"tool": decision.get("tool", ""), "done": decision.get("done", False)} if decision else None,
+            "ts": time.time(),
+        })
 
         if decision is None:
             # Couldn't parse — record the raw response and ask again
@@ -374,6 +412,14 @@ def execute_agent_loop(
                 logger.error("Step %d: %s validation failed after 3 retries: %s — executing anyway",
                              steps_taken, tool_name, validation_error)
 
+        # Hook: pre_tool
+        _write_trace(trace_file, {
+            "step": steps_taken, "phase": "pre_tool",
+            "tool": tool_name, "args": tool_args,
+            "prereq_passed": dirgraph_prereq_passed,
+            "ts": time.time(),
+        })
+
         # Record the agent's decision in ReAct format
         thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
         conversation_history.append({
@@ -387,6 +433,14 @@ def execute_agent_loop(
         except Exception as exc:
             logger.error("Tool %s failed: %s", tool_name, exc)
             tool_result = {"success": False, "error": str(exc)}
+
+        # Hook: post_tool
+        _write_trace(trace_file, {
+            "step": steps_taken, "phase": "post_tool",
+            "tool": tool_name, "args": tool_args,
+            "result_success": tool_result.get("success") if isinstance(tool_result, dict) else None,
+            "ts": time.time(),
+        })
 
         # Record the result
         tool_call_record = {

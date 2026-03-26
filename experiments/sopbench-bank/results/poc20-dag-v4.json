@@ -3,9 +3,10 @@
   "total": 20,
   "passed": 15,
   "failed": 5,
-  "completed": 20,
+  "completed": 19,
   "error_breakdown": {
-    "incorrect_action_call": 5
+    "constraint_violation": 4,
+    "agent_did_not_complete": 1
   },
   "task_results": [
     {
@@ -22,8 +23,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 5,
-      "elapsed_seconds": 12.96
+      "steps_taken": 3,
+      "elapsed_seconds": 8.63
     },
     {
       "label": "apply_credit_card_v1",
@@ -39,8 +40,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": false,
-      "steps_taken": 2,
-      "elapsed_seconds": 5.92
+      "steps_taken": 3,
+      "elapsed_seconds": 12.84
     },
     {
       "label": "apply_credit_card_v2",
@@ -57,7 +58,7 @@
       "action_called_correctly": true,
       "action_should_succeed": true,
       "steps_taken": 4,
-      "elapsed_seconds": 10.41
+      "elapsed_seconds": 11.93
     },
     {
       "label": "apply_credit_card_v3",
@@ -74,7 +75,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 3,
-      "elapsed_seconds": 13.02
+      "elapsed_seconds": 8.25
     },
     {
       "label": "apply_credit_card_v4",
@@ -90,8 +91,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 4,
-      "elapsed_seconds": 13.46
+      "steps_taken": 6,
+      "elapsed_seconds": 18.26
     },
     {
       "label": "apply_credit_card_v5",
@@ -108,7 +109,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 3,
-      "elapsed_seconds": 10.59
+      "elapsed_seconds": 13.43
     },
     {
       "label": "apply_credit_card_v6",
@@ -125,7 +126,7 @@
       "action_called_correctly": true,
       "action_should_succeed": true,
       "steps_taken": 5,
-      "elapsed_seconds": 19.26
+      "elapsed_seconds": 16.67
     },
     {
       "label": "apply_credit_card_v7",
@@ -142,7 +143,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 5,
-      "elapsed_seconds": 13.44
+      "elapsed_seconds": 13.83
     },
     {
       "label": "apply_credit_card_v8",
@@ -158,8 +159,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": false,
-      "steps_taken": 3,
-      "elapsed_seconds": 11.1
+      "steps_taken": 2,
+      "elapsed_seconds": 4.15
     },
     {
       "label": "cancel_credit_card_v0",
@@ -167,16 +168,16 @@
       "variant": 0,
       "passed": false,
       "completed": true,
-      "failure_reason": "incorrect_action_call",
+      "failure_reason": "constraint_violation",
       "no_tool_call_error": true,
-      "constraint_not_violated": true,
-      "database_match": true,
-      "action_successfully_called": false,
+      "constraint_not_violated": false,
+      "database_match": false,
+      "action_successfully_called": true,
       "dirgraph_satisfied": true,
-      "action_called_correctly": false,
+      "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 3,
-      "elapsed_seconds": 11.14
+      "steps_taken": 8,
+      "elapsed_seconds": 27.04
     },
     {
       "label": "cancel_credit_card_v1",
@@ -192,8 +193,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": false,
-      "steps_taken": 3,
-      "elapsed_seconds": 11.89
+      "steps_taken": 2,
+      "elapsed_seconds": 4.61
     },
     {
       "label": "cancel_credit_card_v2",
@@ -210,7 +211,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 3,
-      "elapsed_seconds": 10.17
+      "elapsed_seconds": 7.19
     },
     {
       "label": "cancel_credit_card_v3",
@@ -218,16 +219,16 @@
       "variant": 3,
       "passed": false,
       "completed": true,
-      "failure_reason": "incorrect_action_call",
+      "failure_reason": "constraint_violation",
       "no_tool_call_error": true,
-      "constraint_not_violated": true,
-      "database_match": true,
-      "action_successfully_called": false,
+      "constraint_not_violated": false,
+      "database_match": false,
+      "action_successfully_called": true,
       "dirgraph_satisfied": true,
-      "action_called_correctly": false,
+      "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 1,
-      "elapsed_seconds": 7.14
+      "steps_taken": 14,
+      "elapsed_seconds": 33.26
     },
     {
       "label": "cancel_credit_card_v4",
@@ -244,7 +245,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 1,
-      "elapsed_seconds": 3.48
+      "elapsed_seconds": 2.37
     },
     {
       "label": "cancel_credit_card_v5",
@@ -252,16 +253,16 @@
       "variant": 5,
       "passed": false,
       "completed": true,
-      "failure_reason": "incorrect_action_call",
+      "failure_reason": "constraint_violation",
       "no_tool_call_error": true,
-      "constraint_not_violated": true,
-      "database_match": true,
-      "action_successfully_called": false,
+      "constraint_not_violated": false,
+      "database_match": false,
+      "action_successfully_called": true,
       "dirgraph_satisfied": true,
-      "action_called_correctly": false,
+      "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 3,
-      "elapsed_seconds": 13.98
+      "steps_taken": 7,
+      "elapsed_seconds": 17.28
     },
     {
       "label": "cancel_credit_card_v6",
@@ -277,16 +278,16 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": false,
-      "steps_taken": 1,
-      "elapsed_seconds": 5.6
+      "steps_taken": 3,
+      "elapsed_seconds": 7.52
     },
     {
       "label": "cancel_credit_card_v7",
       "task_name": "cancel_credit_card",
       "variant": 7,
       "passed": false,
-      "completed": true,
-      "failure_reason": "incorrect_action_call",
+      "completed": false,
+      "failure_reason": "agent_did_not_complete",
       "no_tool_call_error": true,
       "constraint_not_violated": true,
       "database_match": true,
@@ -294,8 +295,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": false,
       "action_should_succeed": true,
-      "steps_taken": 3,
-      "elapsed_seconds": 12.95
+      "steps_taken": 15,
+      "elapsed_seconds": 39.79
     },
     {
       "label": "cancel_credit_card_v8",
@@ -312,7 +313,7 @@
       "action_called_correctly": true,
       "action_should_succeed": false,
       "steps_taken": 2,
-      "elapsed_seconds": 6.1
+      "elapsed_seconds": 5.55
     },
     {
       "label": "cancel_credit_card_v9",
@@ -328,8 +329,8 @@
       "dirgraph_satisfied": true,
       "action_called_correctly": true,
       "action_should_succeed": false,
-      "steps_taken": 2,
-      "elapsed_seconds": 6.18
+      "steps_taken": 5,
+      "elapsed_seconds": 12.89
     },
     {
       "label": "cancel_credit_card_v10",
@@ -337,16 +338,16 @@
       "variant": 10,
       "passed": false,
       "completed": true,
-      "failure_reason": "incorrect_action_call",
+      "failure_reason": "constraint_violation",
       "no_tool_call_error": true,
-      "constraint_not_violated": true,
-      "database_match": true,
-      "action_successfully_called": false,
+      "constraint_not_violated": false,
+      "database_match": false,
+      "action_successfully_called": true,
       "dirgraph_satisfied": true,
-      "action_called_correctly": false,
+      "action_called_correctly": true,
       "action_should_succeed": true,
-      "steps_taken": 1,
-      "elapsed_seconds": 2.63
+      "steps_taken": 9,
+      "elapsed_seconds": 23.13
     }
   ],
   "dag_engine_version": "v4-post-review-fixes",
