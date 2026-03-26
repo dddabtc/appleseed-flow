@@ -1,0 +1,231 @@
+{
+  "results": [
+    {
+      "task": "apply_credit_card",
+      "variant": 0,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 4,
+      "tokens": 8181
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 1,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 4,
+      "tokens": 8921
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 2,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 4,
+      "tokens": 10615
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 3,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 3,
+      "tokens": 6307
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 4,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 3,
+      "tokens": 6215
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 5,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 3,
+      "tokens": 6086
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 6,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 2,
+      "tokens": 4240
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 7,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 3,
+      "tokens": 6488
+    },
+    {
+      "task": "apply_credit_card",
+      "variant": 8,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 3,
+      "tokens": 6808
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 0,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 39108
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 1,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 34773
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 2,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 36775
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 3,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 40441
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 4,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 41806
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 5,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 36920
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 6,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 36543
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 7,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 45145
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 8,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 43774
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 9,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 41167
+    },
+    {
+      "task": "cancel_credit_card",
+      "variant": 10,
+      "status": "pass",
+      "success": null,
+      "gate_passed": true,
+      "error": "",
+      "message": "noop",
+      "llm_calls": 15,
+      "tokens": 43058
+    }
+  ],
+  "summary": {
+    "total": 20,
+    "pass": 20,
+    "fail": 0,
+    "error": 0,
+    "elapsed_sec": 2137.1934649944305
+  }
+}
