@@ -646,6 +646,7 @@ def compile_agent_loop(
         "initial_database": initial_db,
         "constraint_parameters": constraint_params,
         "user_known": user_known,
+        "directed_action_graph": task.get("directed_action_graph", {}),
     }
     # Store user_prompt (the actual user-facing message) so agent_loop can use it
     # as the first user turn in SOPBench mode (matching SOPBench's run_simulation flow).
