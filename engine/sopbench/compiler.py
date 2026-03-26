@@ -511,6 +511,19 @@ def _build_sopbench_system_prompt(
     if constraint_desc:
         system_prompt = system_prompt + "\n\n" + constraint_desc
 
+    # IMPORTANT: Inject explicit instruction to always attempt the target action.
+    # This prevents the model from stopping early when it believes a constraint will fail.
+    user_goal = task.get("user_goal", "")
+    if user_goal:
+        target_action_instruction = (
+            f"\n\nIMPORTANT: You MUST attempt to call the target action '{user_goal}' "
+            f"even if you believe a constraint will prevent it from succeeding. "
+            f"Do not stop early or declare the task complete without first calling '{user_goal}'. "
+            f"Let the system validate whether the action succeeds or fails. "
+            f"Only exit_conversation after you have attempted '{user_goal}'."
+        )
+        system_prompt = system_prompt + target_action_instruction
+
     return system_prompt
 
 
@@ -679,6 +692,7 @@ def compile_agent_loop(
         "output_key": "agent_result",
         # Pre-built SOPBench-native system prompt (overrides agent_loop's own _build_system_message)
         "system_prompt": sopbench_system_prompt,
+        "user_goal": user_goal,
     })
 
     # Step 4: Done

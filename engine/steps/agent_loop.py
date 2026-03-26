@@ -95,6 +95,7 @@ def execute_agent_loop(
     task_complete = False
     final_response = ""
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
+    premature_termination_count = 0  # Track consecutive premature termination attempts
 
     # Add system context to conversation.
     # If a pre-built system_prompt is provided (e.g., from compile_agent_loop using
@@ -182,7 +183,68 @@ def execute_agent_loop(
             continue
 
         if decision.get("done"):
-            # Agent decided task is complete
+            # Agent decided task is complete — but check if it actually called the target action.
+            user_goal = step.get("user_goal", "")
+            if user_goal:
+                tools_called = [tc.get("tool", "") for tc in tool_calls_made]
+                if user_goal not in tools_called:
+                    premature_termination_count += 1
+                    logger.warning(
+                        "Step %d: agent declared done without calling target action '%s' "
+                        "(called: %s) — injecting correction #%d",
+                        steps_taken, user_goal, tools_called, premature_termination_count,
+                    )
+                    conversation_history.append({
+                        "role": "assistant",
+                        "content": decision.get("message", "Task completed."),
+                    })
+
+                    if premature_termination_count <= 2:
+                        # First two corrections: polite reminder
+                        correction = (
+                            f"SYSTEM ERROR: You have not yet called the required action "
+                            f"'{user_goal}'. You MUST attempt to call '{user_goal}' before "
+                            f"completing the task — even if you believe a constraint will "
+                            f"cause it to fail. Call '{user_goal}' now."
+                        )
+                        conversation_history.append({
+                            "role": "user",
+                            "content": correction,
+                        })
+                        continue
+                    else:
+                        # Escalated: force-call the target action with user_known args
+                        user_known = initial_state.get("user_known", {}) if initial_state else {}
+                        logger.warning(
+                            "Step %d: escalating — force-calling '%s' with args %s",
+                            steps_taken, user_goal, user_known,
+                        )
+                        try:
+                            forced_result = tool_executor(user_goal, user_known)
+                        except Exception as exc:
+                            forced_result = {"success": False, "error": str(exc)}
+                        # Record the forced call
+                        tool_calls_made.append({
+                            "tool": user_goal,
+                            "args": user_known,
+                            "result": forced_result,
+                        })
+                        result_str = json.dumps(forced_result) if isinstance(forced_result, dict) else str(forced_result)
+                        conversation_history.append({
+                            "role": "assistant",
+                            "content": f"Thought: I must call {user_goal} as required.\nAction: {user_goal}\nAction Input: {json.dumps(user_known)}\n<End Action>",
+                        })
+                        conversation_history.append({
+                            "role": "user",
+                            "content": f'Observation ({json.dumps({user_goal: json.dumps(user_known)})}):\n{result_str}',
+                        })
+                        # Now allow the agent to wrap up
+                        continue
+
+                # Reset counter when target action is found
+                premature_termination_count = 0
+
+            # Target action was called (or no user_goal specified) — task is truly complete
             task_complete = True
             final_response = decision.get("message", "Task completed.")
             conversation_history.append({
