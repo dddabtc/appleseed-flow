@@ -172,6 +172,16 @@ def execute_agent_loop(
                 "role": "assistant",
                 "content": f"[ERROR: LLM call failed: {exc}]",
             })
+            # Hook: LLM failure break — log if target action was never called
+            user_goal = step.get("user_goal", "")
+            if not _check_target_action_called(user_goal, tool_calls_made):
+                logger.warning(
+                    "LLM call failed at step %d and target action '%s' was never called "
+                    "(called: %s)",
+                    steps_taken,
+                    user_goal,
+                    [tc.get("tool", "") for tc in tool_calls_made],
+                )
             break
 
         # Parse LLM response
@@ -179,14 +189,13 @@ def execute_agent_loop(
 
         if decision is None:
             # Couldn't parse — record the raw response and inject correction.
-            # If target_tool hasn't been called yet, remind the agent explicitly.
+            # Hook: if target_tool hasn't been called yet, remind the agent explicitly.
             conversation_history.append({
                 "role": "assistant",
                 "content": llm_response,
             })
             user_goal = step.get("user_goal", "")
-            tools_called_names = [tc.get("tool", "") for tc in tool_calls_made]
-            if user_goal and user_goal not in tools_called_names:
+            if not _check_target_action_called(user_goal, tool_calls_made):
                 correction_msg = (
                     f"You have not yet called the target action '{user_goal}'. "
                     f"The authentication/prerequisite steps are NOT the task itself — "
@@ -218,7 +227,8 @@ def execute_agent_loop(
             enforce_target_action = bool(user_goal and _validate_tool_name(user_goal, available_tools))
             if enforce_target_action:
                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
-                if user_goal not in tools_called:
+                # Hook: use unified check for whether target action was called
+                if not _check_target_action_called(user_goal, tool_calls_made):
                     # If the task expects the action to FAIL (action_should_succeed=False),
                     # the model refusing to call the target action is correct behavior —
                     # it recognized constraints are violated and properly declined.
@@ -427,6 +437,14 @@ def execute_agent_loop(
     if not task_complete and steps_taken >= max_steps:
         logger.warning("Agent loop hit max_steps=%d without completion", max_steps)
         final_response = final_response or "Max steps reached without task completion."
+        # Hook: max_steps exhausted — check if target action was ever called
+        user_goal = step.get("user_goal", "")
+        if not _check_target_action_called(user_goal, tool_calls_made):
+            logger.warning(
+                "max_steps reached but target action '%s' was never called (called: %s)",
+                user_goal,
+                [tc.get("tool", "") for tc in tool_calls_made],
+            )
 
     return {
         output_key: {
@@ -442,6 +460,21 @@ def execute_agent_loop(
         "task_complete": task_complete,
         "final_response": final_response,
     }
+
+
+def _check_target_action_called(
+    target_tool: str,
+    tool_calls_made: list[dict[str, Any]],
+) -> bool:
+    """Return True if target_tool has been called (or no target is set).
+
+    Used as a unified hook at every loop-exit point to detect premature
+    termination before the target action was executed.
+    """
+    if not target_tool:
+        return True  # No target set — nothing to enforce
+    called = [tc.get("tool", "") for tc in tool_calls_made]
+    return target_tool in called
 
 
 def _format_tool_schemas(tools: list[dict[str, Any]]) -> str:
