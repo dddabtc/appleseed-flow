@@ -23,6 +23,8 @@ import json
 import sys
 from typing import Any
 
+from engine.sopbench.dag_engine import format_step_guidance, parse_dag
+
 # Import tool schema helpers for agent loop mode
 try:
     from engine.tools.bank.domain_tools import BANK_TOOLS, get_sopbench_tool_schemas
@@ -332,68 +334,20 @@ def _extract_dag_steps(
     nodes: list,
     connections: list[list[int]],
 ) -> list[dict[str, Any]]:
-    """Extract ordered DAG steps for the agent loop prompt.
-
-    SOPBench DAG convention: connections represent PREREQUISITE edges.
-    Edge [src, dst] means "before calling src, dst must have been called."
-    The user_goal action (src of all connections) must be called LAST.
-
-    To get execution order, we INVERT the edges: reverse connections so
-    that edges point from prerequisites to dependent actions, then do
-    topological sort.
-
-    Returns a list of step descriptors in execution order (prerequisites first,
-    goal action last), suitable for embedding in the LLM prompt as a procedure guide.
-    """
-    if not nodes:
-        return []
-
-    # Invert connections: [src, dst] becomes [dst, src] for execution order
-    inverted_connections = [[dst, src] for src, dst in connections]
-    sorted_indices = _topological_sort(nodes, inverted_connections)
-
-    # Build adjacency for branch detection (using original for OR description)
-    outgoing_orig: dict[int, list[int]] = {}
-    for src, dst in connections:
-        outgoing_orig.setdefault(dst, []).append(src)  # prerequisites of dst
-
-    # Also track "what each node feeds into" for OR descriptions
-    prereqs_of: dict[int, list[int]] = {}  # prereqs_of[node] = [nodes that node is prereq for]
-    for src, dst in connections:
-        prereqs_of.setdefault(dst, []).append(src)
-
-    # And what are the children of or-nodes in execution order
-    # In original: or-node connects to alternatives (these are the PREREQUISITES for the goal)
-    outgoing_inv: dict[int, list[int]] = {}
-    for src, dst in inverted_connections:
-        outgoing_inv.setdefault(src, []).append(dst)
-
-    dag_steps = []
-    step_num = 0
-    for idx in sorted_indices:
-        node = nodes[idx]
-
-        if isinstance(node, str) and node in ("or", "and", "single", "chain", "gate"):
-            # Skip logical operator nodes — the constraint description section already explains them
-            pass
-        elif isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
-            tool_name = node[0]
-            tool_args = node[1] if len(node) > 1 else {}
-            step_num += 1
-            # Build a human-readable description
-            args_str = ", ".join(f"{k}={v}" for k, v in tool_args.items()) if tool_args else ""
-            desc = f"Call {tool_name}"
-            if args_str:
-                desc += f" with {args_str}"
-            dag_steps.append({
-                "type": "tool",
-                "step": step_num,
-                "tool": tool_name,
-                "description": desc,
-            })
-        # Skip unknown literal string nodes
-
-    return dag_steps
+    """Extract prompt-facing DAG steps using the shared DAG engine."""
+    plan = parse_dag({"nodes": nodes, "connections": connections})
+    return [
+        {
+            "type": "tool",
+            "step": idx,
+            "tool": step.tool,
+            "description": f"Call {step.tool}",
+            "required": step.required,
+            "depends_on": step.depends_on,
+            "params": step.params,
+        }
+        for idx, step in enumerate(plan.steps, start=1)
+    ]
 
 
 def _build_constraint_check(
@@ -577,7 +531,9 @@ def compile_agent_loop(
     dag = task.get("directed_action_graph", {})
     dag_nodes = dag.get("nodes", [])
     dag_connections = dag.get("connections", [])
+    dag_plan = parse_dag(task)
     dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
+    step_guidance = format_step_guidance(dag_plan)
 
     # Extract tool names referenced in this task's DAG.
     # DAG nodes are: list nodes like ["tool_name", {...}] or string nodes like "or".
@@ -656,6 +612,9 @@ def compile_agent_loop(
         initial_state["user_prompt"] = user_prompt
     if constraint_desc:
         initial_state["constraint_description"] = constraint_desc
+    if step_guidance:
+        initial_state["step_guidance"] = step_guidance
+    initial_state["dag_plan"] = dag_plan.to_dict()
     if agent_mods.get("few_shot"):
         initial_state["few_shot"] = agent_mods["few_shot"]
     if agent_mods.get("max_history_tools"):
@@ -676,6 +635,8 @@ def compile_agent_loop(
         "available_tools": filtered_tools,
         "max_steps": effective_max_steps,
         "dag_steps": dag_steps,
+        "step_guidance": step_guidance,
+        "dag_plan": dag_plan.to_dict(),
         "initial_state": initial_state,
         "output_key": "agent_result",
         # Pre-built SOPBench-native system prompt (overrides agent_loop's own _build_system_message)
