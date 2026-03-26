@@ -15,7 +15,7 @@ Atlas Flow 介于两者之间：**以声明方式定义流程，以确定性方�
 
 ## 当前重点 (Current Focus): SOPBench 银行领域 — DAG 引擎 + Harness 工程
 
-最新结果: 在 GPT-5.4 (tag `v0.2.0-dag-engine-or-fix`) 上达到 **107/134 = 79.85%**。
+最新结果: 在 GPT-5.4 上达到 **109/134 = 81.34%**（v4 eval，参数感知前置检查 + guidance 按节点去重）。
 
 DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (directed action graph) 前置条件：
 - **LLM 调用前**: `format_step_guidance` 将正确的顺序约束注入到提示中。
@@ -23,7 +23,7 @@ DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (dire
 
 这两个层面都模仿了 SOPBench 的 `dfscheck_called_functions` 逻辑 (AND = 所有子节点, OR = 至少一个子节点)。
 
-下一个目标：减少剩余的 27 个失败（agent 行为问题 —— tool 参数错误、不正确的 action 调用）。
+进展：47% → 80% → 81.3%。剩余 19% 失败：cancel_credit_card（缺少 tool schema）、set_safety_box、get_loan、transfer_funds（agent 行为问题 —— tool 参数错误、不正确的 action 调用）。
 
 ### SOPBench 测试什么
 

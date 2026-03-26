@@ -15,7 +15,7 @@ Atlas Flow sits in between: **define flows declaratively, execute them determini
 
 ## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
 
-Latest result: **107/134 = 79.85%** on GPT-5.4 (tag `v0.2.0-dag-engine-or-fix`).
+Latest result: **109/134 = 81.34%** on GPT-5.4 (v4 eval, parameter-aware prereq check + guidance dedup).
 
 The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
 - **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
@@ -23,7 +23,7 @@ The DAG engine correctly enforces SOPBench's directed action graph prerequisites
 
 Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
 
-Next target: reducing the remaining 27 failures (agent behavior — tool parameter errors, incorrect action calls).
+Progress: 47% → 80% → 81.3%. Remaining 19% failures: cancel_credit_card (missing tool schema), set_safety_box, get_loan, transfer_funds (agent behavior — tool parameter errors, incorrect action calls).
 
 ### What SOPBench Tests
 
