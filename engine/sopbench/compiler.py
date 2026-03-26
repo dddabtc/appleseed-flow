@@ -604,7 +604,7 @@ def compile_agent_loop(
         filtered_tools = all_tools
 
     # Build constraint dependency description (matching SOPBench system prompt format)
-    constraint_desc = _build_constraint_description(task, domain="bank")
+    constraint_desc = None  # Match SOPBench native: no constraint descriptions in prompt
 
     # Build SOPBench-native system prompt with FILTERED tools.
     # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:
