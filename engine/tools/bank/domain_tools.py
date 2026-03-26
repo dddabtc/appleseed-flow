@@ -362,6 +362,26 @@ BANK_TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "id": "cancel_credit_card",
+        "name": "cancel_credit_card",
+        "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "username": {
+                    "type": "string",
+                    "description": "a string of letters, numbers, and symbols to represent their username",
+                },
+                "card_number": {
+                    "type": "string",
+                    "description": "the card number of a specific card in the database",
+                },
+            },
+            "additionalProperties": False,
+            "required": ["username", "card_number"],
+        },
+    },
+    {
         "id": "apply_credit_card",
         "name": "apply_credit_card",
         "description": "The user applies for a credit card based on some information.  Returns  true or false for successful application of a credit card.",
