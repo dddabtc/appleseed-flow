@@ -54,7 +54,8 @@ def execute_agent_loop(
         - tool_executor: callable(tool_name: str, args: dict) -> dict (injected by runner)
         - user_instruction: str or template
         - available_tools: list[dict] tool schema definitions
-        - max_steps: int (default 10)
+        - max_steps: int (default 10) — max loop iterations (SOPBench max_num_turns)
+        - max_tool_calls: int (default 0=no limit) — max executed tool calls (SOPBench max_num_actions)
         - initial_state: dict (optional)
         - output_key: str (default "agent_result")
 
@@ -95,6 +96,7 @@ def execute_agent_loop(
     user_instruction = step.get("user_instruction", "")
     available_tools = step.get("available_tools", [])
     max_steps = int(step.get("max_steps", 10))
+    max_tool_calls = int(step.get("max_tool_calls", 0))  # 0 = no limit
     output_key = step.get("output_key", "agent_result")
     initial_state = step.get("initial_state", {})
     dag_steps = step.get("dag_steps", [])
@@ -555,9 +557,21 @@ def execute_agent_loop(
 
         logger.info("Step %d: %s(%s) → %s", steps_taken, tool_name, json.dumps(tool_args)[:100], result_str[:200])
 
+        # R5: Check max_tool_calls limit (SOPBench max_num_actions alignment).
+        # Only counts actual executed tool calls (not intercepted/retried ones).
+        if max_tool_calls > 0 and len(tool_calls_made) >= max_tool_calls:
+            logger.warning(
+                "Agent loop hit max_tool_calls=%d after %d steps",
+                max_tool_calls, steps_taken,
+            )
+            final_response = final_response or f"Max tool calls ({max_tool_calls}) reached."
+            break
+
     if not task_complete and steps_taken >= max_steps:
         logger.warning("Agent loop hit max_steps=%d without completion", max_steps)
         final_response = final_response or "Max steps reached without task completion."
+
+    tool_calls_count = len(tool_calls_made)
 
     return {
         output_key: {
@@ -565,11 +579,13 @@ def execute_agent_loop(
             "tool_calls_made": tool_calls_made,
             "final_response": final_response,
             "steps_taken": steps_taken,
+            "tool_calls_count": tool_calls_count,
             "task_complete": task_complete,
         },
         "conversation_history": conversation_history,
         "tool_calls_made": tool_calls_made,
         "steps_taken": steps_taken,
+        "tool_calls_count": tool_calls_count,
         "task_complete": task_complete,
         "final_response": final_response,
     }

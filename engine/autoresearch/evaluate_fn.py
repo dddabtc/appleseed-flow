@@ -421,6 +421,7 @@ class EvaluateFn:
         timeout_per_task: float = 300.0,
         compile_mode: str = "deterministic",
         agent_max_steps: int = 10,
+        agent_max_tool_calls: int = 10,
         pricing: LLMPricing | None = None,
         api_key: str = "",
     ):
@@ -434,6 +435,7 @@ class EvaluateFn:
         self.timeout_per_task = timeout_per_task
         self.compile_mode = compile_mode  # "deterministic" or "agent_loop"
         self.agent_max_steps = agent_max_steps
+        self.agent_max_tool_calls = agent_max_tool_calls
         self._current_hypothesis: dict[str, Any] = {}
         self.pricing = pricing or LLMPricing()
 
@@ -608,6 +610,7 @@ class EvaluateFn:
                 flow_data = compile_agent_loop(
                     task, task_name, variant,
                     max_steps=self.agent_max_steps,
+                    max_tool_calls=self.agent_max_tool_calls,
                     modifications=mods,
                 )
             else:
@@ -764,6 +767,7 @@ def make_evaluate_fn(
     think: bool = False,
     compile_mode: str = "deterministic",
     agent_max_steps: int = 10,
+    agent_max_tool_calls: int = 10,
     pricing: LLMPricing | None = None,
     api_key: str = "",
 ) -> EvaluateFn:
@@ -777,6 +781,7 @@ def make_evaluate_fn(
     Args:
         compile_mode: "deterministic" (pre-baked) or "agent_loop" (LLM-driven).
         agent_max_steps: Max iterations for agent_loop mode (default 10).
+        agent_max_tool_calls: Max tool calls for agent_loop mode (default 10, SOPBench max_num_actions).
         api_key: API key for OpenAI-compatible endpoints (empty = Ollama).
     """
     return EvaluateFn(
@@ -787,6 +792,7 @@ def make_evaluate_fn(
         think=think,
         compile_mode=compile_mode,
         agent_max_steps=agent_max_steps,
+        agent_max_tool_calls=agent_max_tool_calls,
         pricing=pricing,
         api_key=api_key,
     )

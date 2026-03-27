@@ -476,6 +476,7 @@ def compile_agent_loop(
     task_name: str = "",
     variant_index: int = 0,
     max_steps: int = 10,
+    max_tool_calls: int = 10,
     tool_schemas: list[dict[str, Any]] | None = None,
     modifications: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -657,6 +658,7 @@ def compile_agent_loop(
         "user_instruction": effective_instruction,
         "available_tools": filtered_tools,
         "max_steps": effective_max_steps,
+        "max_tool_calls": max_tool_calls,
         "dag_steps": dag_steps,
         "step_guidance": step_guidance,
         "dag_plan": dag_plan.to_dict(),
