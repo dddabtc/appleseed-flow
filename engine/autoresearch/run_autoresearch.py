@@ -31,7 +31,7 @@ def main() -> None:
                         help="Benchmark name for artifacts (default: sopbench-<tasks stem>)")
     parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
     parser.add_argument("--threshold", type=float, default=0.05, help="Target improvement threshold")
-    parser.add_argument("--max-steps", type=int, default=10, help="Max agent loop steps")
+    parser.add_argument("--max-steps", type=int, default=18, help="Max agent loop steps")
     parser.add_argument("--smoke-size", type=int, default=5, help="Tasks to run in smoke phase")
     parser.add_argument("--poc-size", type=int, default=20, help="Tasks to run in poc phase")
     parser.add_argument("--full-size", type=int, default=None,
@@ -91,6 +91,7 @@ def main() -> None:
         think=args.think,
         compile_mode="agent_loop",
         agent_max_steps=args.max_steps,
+        agent_max_tool_calls=10,
         pricing=pricing,
         api_key=api_key,
     )

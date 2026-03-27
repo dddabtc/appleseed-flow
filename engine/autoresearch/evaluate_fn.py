@@ -32,6 +32,7 @@ import logging
 import sys
 import time
 import traceback
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -421,10 +422,11 @@ class EvaluateFn:
         max_retries: int = 3,
         timeout_per_task: float = 300.0,
         compile_mode: str = "deterministic",
-        agent_max_steps: int = 10,
+        agent_max_steps: int = 18,
         agent_max_tool_calls: int = 10,
         pricing: LLMPricing | None = None,
         api_key: str = "",
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
@@ -439,6 +441,7 @@ class EvaluateFn:
         self.agent_max_tool_calls = agent_max_tool_calls
         self._current_hypothesis: dict[str, Any] = {}
         self.pricing = pricing or LLMPricing()
+        self.progress_callback = progress_callback
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
@@ -479,6 +482,11 @@ class EvaluateFn:
         task_results: list[dict[str, Any]] = []
         passed = 0
         failed = 0
+        started_at = time.time()
+        total = len(subset)
+        milestone_targets = {max(1, int(total * milestone / 100)) for milestone in (25, 50, 75, 100)} if total else set()
+        reported_milestones: set[int] = set()
+        last_interval_report_at = started_at
 
         for i, task in enumerate(subset):
             task_name = task["task_name"]
@@ -501,7 +509,31 @@ class EvaluateFn:
             else:
                 failed += 1
 
-        total = len(subset)
+            completed = i + 1
+            should_report = False
+            trigger = "interval"
+            if completed in milestone_targets and completed not in reported_milestones:
+                reported_milestones.add(completed)
+                should_report = True
+                trigger = "milestone"
+            elif completed < total and (time.time() - last_interval_report_at) >= 600:
+                should_report = True
+            if should_report and self.progress_callback:
+                score_so_far = passed / completed if completed > 0 else 0.0
+                self.progress_callback({
+                    "event": "batch_progress",
+                    "phase": mode,
+                    "completed": completed,
+                    "total": total,
+                    "passed": passed,
+                    "failed": failed,
+                    "score_so_far": score_so_far,
+                    "milestone_percent": int((completed / total) * 100) if total else 0,
+                    "elapsed_seconds": time.time() - started_at,
+                    "trigger": trigger,
+                })
+                last_interval_report_at = time.time()
+
         pass_rate = passed / total if total > 0 else 0.0
 
         # Build error breakdown
@@ -572,6 +604,20 @@ class EvaluateFn:
             mode, pass_rate, passed, total,
             details["completion_rate"], completed_count, total,
         )
+
+        if self.progress_callback:
+            self.progress_callback({
+                "event": "batch_complete",
+                "phase": mode,
+                "completed": total,
+                "total": total,
+                "passed": passed,
+                "failed": failed,
+                "score": pass_rate,
+                "completion_rate": details["completion_rate"],
+                "elapsed_seconds": time.time() - started_at,
+                "error_breakdown": error_breakdown,
+            })
 
         return pass_rate, details
 
@@ -767,10 +813,11 @@ def make_evaluate_fn(
     project_dir: str = ".",
     think: bool = False,
     compile_mode: str = "deterministic",
-    agent_max_steps: int = 10,
+    agent_max_steps: int = 18,
     agent_max_tool_calls: int = 10,
     pricing: LLMPricing | None = None,
     api_key: str = "",
+    progress_callback: Callable[[dict[str, Any]], None] | None = None,
 ) -> EvaluateFn:
     """Factory function to create an evaluate_fn for InnerLoop.
 
@@ -781,7 +828,7 @@ def make_evaluate_fn(
 
     Args:
         compile_mode: "deterministic" (pre-baked) or "agent_loop" (LLM-driven).
-        agent_max_steps: Max iterations for agent_loop mode (default 10).
+        agent_max_steps: Max iterations for agent_loop mode (default 18, SOPBench max_num_turns).
         agent_max_tool_calls: Max tool calls for agent_loop mode (default 10, SOPBench max_num_actions).
         api_key: API key for OpenAI-compatible endpoints (empty = Ollama).
     """
@@ -796,6 +843,7 @@ def make_evaluate_fn(
         agent_max_tool_calls=agent_max_tool_calls,
         pricing=pricing,
         api_key=api_key,
+        progress_callback=progress_callback,
     )
 
 

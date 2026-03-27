@@ -1,5 +1,6 @@
 """Tests for autoresearch evaluate_fn module."""
 
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -309,6 +310,33 @@ class TestMakeEvaluateFn:
     def test_tasks_loaded(self):
         fn = make_evaluate_fn(tasks_path="data/bank_tasks.json")
         assert len(fn._flat_tasks) > 0
+
+
+class TestProgressMonitoring:
+    def test_progress_callback_reports_milestones_and_completion(self, tmp_path):
+        events = []
+        fn = EvaluateFn(tasks_path="data/bank_tasks.json", project_dir=str(tmp_path), progress_callback=events.append)
+        fn._flat_tasks = [{"task_name": f"task_{i}", "variant_index": 0} for i in range(4)]
+        fn._wire_llm = lambda: object()
+        fn._run_single_task = lambda task, task_name, variant, label: {
+            "passed": task_name != "task_3",
+            "completed": True,
+            "label": label,
+            "task_name": task_name,
+            "variant": variant,
+            "outcome": {},
+            "_task_data": {},
+            "_tool_calls": [],
+        }
+
+        score, details = fn(count=4, mode="full")
+
+        assert score == 0.75
+        progress_events = [e for e in events if e["event"] == "batch_progress"]
+        assert [e["completed"] for e in progress_events] == [1, 2, 3, 4]
+        assert events[-1]["event"] == "batch_complete"
+        assert events[-1]["passed"] == 3
+        assert details["failed"] == 1
 
 
 class TestRunFullEvaluationWarning:

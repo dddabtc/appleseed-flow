@@ -13,7 +13,8 @@ This file is the mandatory pre-read for ANY work on atlas-flow. If you're touchi
 Before writing ANY code or spawning ANY subagent for atlas-flow:
 1. Read `README.md` → Methodology section
 2. Read `DESIGN_AUTORESEARCH_SOPBENCH.md` → P0-P7 principles
-3. Follow them
+3. Read `https://github.com/dddabtc/practical-autoresearch/blob/main/docs/methodology.md` → full methodology (telescope, monitoring, failure sampling, acceptance gates, experiment directory, etc.)
+4. Follow them ALL
 
 ### 3. Subagent task template
 When spawning a subagent for atlas-flow work, the task MUST include:
@@ -21,6 +22,8 @@ When spawning a subagent for atlas-flow work, the task MUST include:
 先读以下文件理解方法论和约束：
 1. README.md 的 Methodology section
 2. DESIGN_AUTORESEARCH_SOPBENCH.md 的 P0-P7 原则
+3. practical-autoresearch methodology: https://github.com/dddabtc/practical-autoresearch/blob/main/docs/methodology.md
+   （重点：§16 monitoring, §17 experiment directory, §19 failure sampling, §4 post-round analysis）
 按这些原则执行任务。
 ```
 
@@ -60,6 +63,14 @@ R{n}/
   report.md    — final report AFTER results
   current_status.md — live status
 ```
+
+### 8.5 Monitoring is mandatory for long runs
+Per practical-autoresearch methodology §16:
+- Long-running experiments (>10 min) MUST report progress automatically
+- Report at 25% / 50% / 75% / 100% milestones
+- Report every 10 minutes while still running
+- Report final summary on completion
+- Alert immediately on crash/failure when a notification channel is configured
 
 ### 9. CI must pass (P6)
 Before pushing:

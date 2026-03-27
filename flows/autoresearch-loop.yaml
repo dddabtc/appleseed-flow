@@ -32,6 +32,7 @@ flow:
           - run_telescope
           - merge_telescope
           - deep_analysis
+          - round_monitoring
           - gate
           - persist_round
           - stop_branch
@@ -89,6 +90,15 @@ flow:
       tool: deep_analysis_tool
       input:
         signal_strength: "{{signal_strength}}"
+
+    - id: round_monitoring
+      name: Round monitoring report
+      type: tool_call
+      tool: round_monitoring
+      input:
+        current_score: "{{current_score}}"
+        signal_strength: "{{signal_strength}}"
+        phase_label: telescope
 
     - id: gate
       name: Acceptance gate

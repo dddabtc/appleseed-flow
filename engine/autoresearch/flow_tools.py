@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,7 +15,10 @@ from engine.autoresearch.experiment_artifacts import finalize_experiment_dir, in
 from engine.autoresearch.hypothesis_selector import select_hypothesis
 from engine.autoresearch.inner_loop import ExperimentState, RoundResult
 from engine.autoresearch.llm_utils import LLMPricing, call_json
+from engine.notifications import send_stdout_notification, send_telegram_notification, send_webhook_notification
 from engine.tools.registry import ToolDefinition, register_tool
+
+logger = logging.getLogger("atlas_flow.autoresearch.flow_tools")
 
 
 @dataclass
@@ -42,6 +47,107 @@ class AutoresearchRuntime:
             baseline_score=self.baseline_score,
             current_score=self.baseline_score,
         )
+
+    def _notification_config(self) -> dict[str, Any] | None:
+        channel = os.getenv("AUTORESEARCH_NOTIFICATION_CHANNEL")
+        if not channel:
+            return None
+        config: dict[str, Any] = {"channel": channel, "message": ""}
+        if channel == "telegram":
+            bot_token = os.getenv("AUTORESEARCH_TELEGRAM_BOT_TOKEN")
+            chat_id = os.getenv("AUTORESEARCH_TELEGRAM_CHAT_ID")
+            if not bot_token or not chat_id:
+                logger.warning("Telegram notification channel configured but bot token/chat id missing")
+                return None
+            config.update({"bot_token": bot_token, "chat_id": chat_id})
+        elif channel == "webhook":
+            url = os.getenv("AUTORESEARCH_WEBHOOK_URL")
+            if not url:
+                logger.warning("Webhook notification channel configured but AUTORESEARCH_WEBHOOK_URL missing")
+                return None
+            config.update({"url": url})
+        elif channel != "stdout":
+            logger.warning("Unknown notification channel: %s", channel)
+            return None
+        return config
+
+    def _send_notification(self, message: str, **extra: Any) -> dict[str, Any] | None:
+        config = self._notification_config()
+        if not config:
+            return None
+        payload = {**config, **extra, "message": message}
+        try:
+            if config["channel"] == "telegram":
+                return send_telegram_notification(payload)
+            if config["channel"] == "webhook":
+                payload.setdefault("body", {k: v for k, v in extra.items() if k != "message"} | {"message": message})
+                return send_webhook_notification(payload)
+            return send_stdout_notification(payload)
+        except Exception as exc:
+            logger.warning("Failed to send autoresearch notification: %s", exc)
+            return None
+
+    def report_progress(self, payload: dict[str, Any]) -> None:
+        event = payload.get("event")
+        phase = str(payload.get("phase", "unknown")).upper()
+        if event == "batch_progress":
+            completed = int(payload.get("completed", 0))
+            total = int(payload.get("total", 0))
+            pct = (completed / total * 100.0) if total else 0.0
+            passed = int(payload.get("passed", 0))
+            score = float(payload.get("score_so_far", 0.0))
+            message = (
+                f"[PROGRESS] {phase} {completed}/{total} ({pct:.0f}%) — "
+                f"score so far: {score:.3f} ({passed}/{completed if completed else 1})"
+            )
+            logger.info(message)
+            self._send_notification(
+                message,
+                event="batch_progress",
+                phase=payload.get("phase"),
+                completed=completed,
+                total=total,
+                passed=passed,
+                failed=int(payload.get("failed", 0)),
+                score_so_far=score,
+                elapsed_seconds=float(payload.get("elapsed_seconds", 0.0)),
+                trigger=payload.get("trigger"),
+            )
+            return
+        if event == "batch_complete":
+            completed = int(payload.get("completed", 0))
+            total = int(payload.get("total", 0))
+            passed = int(payload.get("passed", 0))
+            failed = int(payload.get("failed", 0))
+            score = float(payload.get("score", 0.0))
+            completion_rate = float(payload.get("completion_rate", 0.0))
+            message = (
+                f"[SUMMARY] {phase} complete — score: {score:.3f} ({passed}/{total}), "
+                f"pass/fail: {passed}/{failed}, completion: {completion_rate:.3f}"
+            )
+            logger.info(message)
+            self._send_notification(
+                message,
+                event="batch_complete",
+                phase=payload.get("phase"),
+                completed=completed,
+                total=total,
+                passed=passed,
+                failed=failed,
+                score=score,
+                completion_rate=completion_rate,
+                elapsed_seconds=float(payload.get("elapsed_seconds", 0.0)),
+                error_breakdown=payload.get("error_breakdown", {}),
+            )
+
+    def projected_gate_verdict(self, score: float | None) -> str:
+        if score is None:
+            return "REJECT"
+        if score > self.state.baseline_score + self.target_threshold:
+            return "ACCEPT"
+        if score >= self.state.baseline_score - self.regression_reject_threshold:
+            return "EXPLORE"
+        return "REJECT"
 
     def empty_usage(self) -> dict[str, Any]:
         return {
@@ -366,7 +472,20 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             count = None
         elif count is not None and not isinstance(count, int):
             count = int(count)
-        score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
+        if hasattr(runtime.evaluate_fn, "progress_callback"):
+            runtime.evaluate_fn.progress_callback = runtime.report_progress
+        try:
+            score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
+        except Exception as exc:
+            message = f"[ALERT] {phase.upper()} evaluation crashed — {exc}"
+            logger.exception(message)
+            runtime._send_notification(
+                message,
+                event="batch_crash",
+                phase=phase,
+                hypothesis=hypothesis.get("name") if isinstance(hypothesis, dict) else None,
+            )
+            raise
         details = dict(details)
         details["score"] = score
         current_round.details[phase] = details
@@ -430,6 +549,43 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "recommended_next_move": analysis.get("recommended_next_move"),
             "signal_strength": analysis.get("signal_strength", input_data.get("signal_strength")),
             "evidence_summary": analysis.get("evidence_summary"),
+        }
+
+    def round_monitoring_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for round monitoring")
+        summary = current_round.details.get("telescope_summary", {})
+        current_score = summary.get("final_score")
+        if current_score is None:
+            current_score = input_data.get("current_score")
+        current_score = float(current_score or 0.0)
+        baseline_score = runtime.state.baseline_score
+        delta = current_score - baseline_score
+        projected_verdict = runtime.projected_gate_verdict(current_score)
+        message = (
+            f"[ROUND] R{current_round.round_num} {input_data.get('phase_label', 'telescope')} — "
+            f"score={current_score:.4f}, baseline={baseline_score:.4f}, delta={delta:+.4f}, "
+            f"projected_verdict={projected_verdict}"
+        )
+        logger.info(message)
+        runtime._send_notification(
+            message,
+            event="round_monitoring",
+            round_num=current_round.round_num,
+            score=current_score,
+            baseline_score=baseline_score,
+            delta=delta,
+            projected_verdict=projected_verdict,
+            hypothesis=(current_round.details.get("hypothesis") or {}).get("name"),
+            signal_strength=input_data.get("signal_strength") or summary.get("signal_strength"),
+        )
+        return {
+            "monitoring_message": message,
+            "baseline_delta": delta,
+            "projected_verdict": projected_verdict,
         }
 
     def acceptance_gate_tool(input_data: dict[str, Any]) -> dict[str, Any]:
@@ -584,6 +740,7 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         "artifact_persist": artifact_persist_tool,
         "final_report": final_report_tool,
         "deep_analysis_tool": deep_analysis_tool,
+        "round_monitoring": round_monitoring_tool,
     }
     for name, func in specs.items():
         register_tool(name, func, ToolDefinition(id=name, name=name, description=name, input_schema={}, output_schema={}))
