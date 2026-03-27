@@ -362,6 +362,10 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         if not isinstance(hypothesis, dict):
             hypothesis = runtime.active_hypothesis or current_round.details.get("hypothesis", {})
         count = input_data.get("count")
+        if count in ("", "null", "None"):
+            count = None
+        elif count is not None and not isinstance(count, int):
+            count = int(count)
         score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
         details = dict(details)
         details["score"] = score
