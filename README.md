@@ -12,7 +12,7 @@
 | R5 (with cheat) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
 | R6 (no cheat) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
 | R7v2 (constraint gate) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
-| R7v3 (production mode) | — | — | Inject constraints + post-LLM audit + retry | PENDING (full 134 running) |
+| R7v3 (production mode) | 118/134 | 88.1% | Inject constraints + post-LLM audit + retry | ACCEPT |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
@@ -56,7 +56,7 @@ Atlas Flow sits in between: **define flows declaratively, execute them determini
 
 ## Current Focus: SOPBench Bank Domain — Deterministic Constraint Enforcement
 
-Latest result: **R7v3 POC 20/20 = 100%** (full 134 running). Previous best without cheating: R7v2 122/134 = 91.0%.
+Latest result: **R7v3 full 134 = 118/134 = 88.1%**. Previous best without cheating remains **R7v2 122/134 = 91.0%**.
 
 ### Architecture Principle
 
@@ -75,7 +75,7 @@ The DAG engine enforces SOPBench's directed action graph prerequisites at two la
 
 R7v3 adds a third layer: **constraint audit** — deterministic business rule enforcement (login state, admin auth, balance, credit score, eligibility) that blocks invalid target actions before execution.
 
-Progress: 72.4% (native) → 88.8% (R2) → 94.8% (R4) → 61.2% (R6, cheat removed) → 91.0% (R7v2) → **R7v3 pending**
+Progress: 72.4% (native) → 88.8% (R2) → 94.8% (R4) → 61.2% (R6, cheat removed) → 91.0% (R7v2) → **88.1% (R7v3, production mode)**
 
 ## Results / Experiments
 

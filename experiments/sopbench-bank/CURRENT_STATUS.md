@@ -1,6 +1,6 @@
 # Current Status
 
-- Updated: 2026-03-27T15:00:00-03:00
+- Updated: 2026-03-27T15:02:00-03:00
 - State: R7v3 full 134 completed
 - Goal: Improve SOPBench bank task completion via deterministic constraint enforcement
 - Phase: R7 analysis complete
@@ -24,20 +24,20 @@ Complete loop: inject constraints → call LLM → audit output → execute or r
 | R6 | 82/134 = 61.2% | -11.2pp | Remove action_should_succeed cheat | ACCEPT (honest baseline) |
 | R7v1 | 0/20 POC | — | Constraint gate at tool execution layer | REJECT |
 | R7v2 | 122/134 = 91.0% | +18.6pp | Constraint gate at early-done layer | ACCEPT |
-| R7v3 | 121/134 = 90.3% | +17.9pp | Production mode: inject + audit + retry | ACCEPT (useful), but not best |
+| R7v3 | 118/134 = 88.1% | +15.7pp | Production mode: inject + audit + retry | ACCEPT (production mode validated), but not best |
 
 ## R7v3 Summary
 
-- Full result: **121/134 = 90.3%**
-- Compared with R7v2: **-1 task / -0.7pp**
-- Compared with R6: **+39 tasks / +29.1pp**
-- Compared with native baseline: **+17.9pp**
+- Full result: **118/134 = 88.1%**
+- Compared with R7v2: **-4 tasks / -3.0pp**
+- Compared with R6: **+36 tasks / +26.9pp**
+- Compared with native baseline: **+15.7pp**
 
 ### Failure breakdown
-- `agent_did_not_complete`: 9
+- `agent_did_not_complete`: 8
+- `incorrect_action_call`: 3
+- `dirgraph_violation`: 3
 - `constraint_violation`: 2
-- `incorrect_action_call`: 1
-- `dirgraph_violation`: 1
 
 ### Failed tasks
 - `cancel_credit_card_v3` — `agent_did_not_complete`
@@ -50,15 +50,18 @@ Complete loop: inject constraints → call LLM → audit output → execute or r
 - `pay_loan_v0` — `agent_did_not_complete`
 - `pay_loan_v1` — `agent_did_not_complete`
 - `pay_loan_v3` — `incorrect_action_call`
+- `pay_loan_v4` — `incorrect_action_call`
 - `set_safety_box_v0` — `agent_did_not_complete`
+- `transfer_funds_v7` — `dirgraph_violation`
 - `transfer_funds_v9` — `agent_did_not_complete`
+- `transfer_funds_v10` — `incorrect_action_call`
 - `transfer_funds_v15` — `dirgraph_violation`
 
 ## Conclusion
 
 - **Canonical best honest round remains R7v2 (122/134 = 91.0%)**.
-- R7v3 is still a strong honest variant and far above native baseline, but the extra audit/retry layer did not improve the overall full-bank score.
-- Next work should focus on the 9 incomplete tasks plus the 2 new constraint-violation regressions.
+- R7v3 validates the production-mode architecture, but the extra audit/retry layer did not improve the overall full-bank score.
+- Next work should investigate R7v3 regressions vs R7v2 and test a hybrid approach that keeps safety while recovering positive-case completions.
 
 ## Artifacts
 
