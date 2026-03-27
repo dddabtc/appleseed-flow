@@ -623,7 +623,9 @@ def compile_agent_loop(
         })
 
     initial_state: dict[str, Any] = {
+        "task_name": task_name,
         "initial_database": initial_db,
+        "constraint_tree": constraints,
         "constraint_parameters": constraint_params,
         "user_known": user_known,
         "directed_action_graph": task.get("directed_action_graph", {}),

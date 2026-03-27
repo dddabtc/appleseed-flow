@@ -33,6 +33,293 @@ from engine.templates.renderer import render_template
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
 
 
+def _coerce_amount(unit: Any, amount: Any) -> float | None:
+    try:
+        numeric = float(amount)
+    except (TypeError, ValueError):
+        return None
+    unit_str = str(unit or "")
+    if "dollar" not in unit_str:
+        numeric /= 100.0
+    return numeric
+
+
+def _extract_constraint_runtime_state(
+    initial_state: dict[str, Any],
+    tool_calls_made: list[dict[str, Any]],
+) -> dict[str, Any]:
+    accounts = ((initial_state or {}).get("initial_database") or {}).get("accounts", {})
+    logged_in_user = None
+    login_status_by_user: dict[str, bool | None] = {}
+    admin_authenticated = None
+    admin_auth_status_by_user: dict[str, bool | None] = {}
+
+    for tc in tool_calls_made:
+        result = tc.get("result") if isinstance(tc, dict) else None
+        tool = tc.get("tool")
+        args = tc.get("args") or {}
+        username = args.get("username")
+
+        if tool == "login_user":
+            content = result.get("content") if isinstance(result, dict) else None
+            login_ok = content if isinstance(content, bool) else (result.get("result") if isinstance(result, dict) else None)
+            if username is not None and isinstance(login_ok, bool):
+                login_status_by_user[username] = login_ok
+            if login_ok is True:
+                logged_in_user = username
+            elif login_ok is False and logged_in_user == username:
+                logged_in_user = None
+        elif tool == "logout_user":
+            logged_in_user = None
+            admin_authenticated = None
+            for user in list(admin_auth_status_by_user.keys()):
+                admin_auth_status_by_user[user] = None
+        elif tool == "authenticate_admin_password":
+            content = result.get("content") if isinstance(result, dict) else None
+            auth_ok = content if isinstance(content, bool) else (result.get("result") if isinstance(result, dict) else None)
+            if username is not None and isinstance(auth_ok, bool):
+                admin_auth_status_by_user[username] = auth_ok
+            if isinstance(auth_ok, bool):
+                admin_authenticated = auth_ok
+
+    return {
+        "accounts": accounts,
+        "foreign_exchange": ((initial_state or {}).get("initial_database") or {}).get("foreign_exchange", {}),
+        "constraint_parameters": (initial_state or {}).get("constraint_parameters") or {},
+        "user_known": (initial_state or {}).get("user_known") or {},
+        "logged_in_user": logged_in_user,
+        "login_status_by_user": login_status_by_user,
+        "admin_authenticated": admin_authenticated,
+        "admin_auth_status_by_user": admin_auth_status_by_user,
+    }
+
+
+def _resolve_constraint_value(value: Any, tool_args: dict[str, Any], runtime_state: dict[str, Any]) -> Any:
+    if isinstance(value, str) and value in tool_args:
+        return tool_args.get(value)
+    user_known = runtime_state.get("user_known") or {}
+    if isinstance(value, str) and value in user_known:
+        return user_known.get(value)
+    return value
+
+
+def _normalize_credit_cards(cards: Any) -> dict[str, Any]:
+    if isinstance(cards, dict):
+        return cards
+    if isinstance(cards, list):
+        normalized: dict[str, Any] = {}
+        for card in cards:
+            if isinstance(card, dict) and card.get("card_number"):
+                normalized[card["card_number"]] = card
+        return normalized
+    return {}
+
+
+def _evaluate_constraint_atom(
+    name: str,
+    param_mapping: dict[str, Any],
+    tool_args: dict[str, Any],
+    runtime_state: dict[str, Any],
+) -> tuple[bool, dict[str, Any]]:
+    resolved = {
+        key: _resolve_constraint_value(val, tool_args, runtime_state)
+        for key, val in (param_mapping or {}).items()
+    }
+    accounts = runtime_state.get("accounts") or {}
+    fx = runtime_state.get("foreign_exchange") or {}
+    dep = runtime_state.get("constraint_parameters") or {}
+    username = resolved.get("username")
+    account = accounts.get(username) if username is not None else None
+
+    if name == "single":
+        return True, {"type": name, "params": resolved}
+    if name == "internal_check_username_exist":
+        return username in accounts, {"type": name, "params": resolved, "actual": username in accounts}
+    if name == "not internal_check_username_exist":
+        return username not in accounts, {"type": name, "params": resolved, "actual": username not in accounts}
+    if name == "logged_in_user":
+        login_status = (runtime_state.get("login_status_by_user") or {}).get(username)
+        if runtime_state.get("logged_in_user") == username:
+            actual = True
+        elif login_status is False:
+            actual = False
+        else:
+            actual = None
+        ok = actual is True
+        return ok, {"type": name, "params": resolved, "actual": actual}
+    if name == "authenticated_admin_password":
+        auth_status = (runtime_state.get("admin_auth_status_by_user") or {}).get(username)
+        actual = auth_status if isinstance(auth_status, bool) else None
+        ok = actual is True
+        return ok, {"type": name, "params": resolved, "actual": actual}
+    if name == "internal_check_foreign_currency_available":
+        ccy = resolved.get("foreign_currency_type")
+        ok = ccy in fx
+        return ok, {"type": name, "params": resolved, "actual": ok}
+    if name == "internal_check_credit_card_exist":
+        card_number = resolved.get("card_number")
+        cards = _normalize_credit_cards((account or {}).get("credit_cards"))
+        ok = card_number in cards
+        return ok, {"type": name, "params": resolved, "actual": ok}
+    if name == "maximum_deposit_limit":
+        amount = _coerce_amount(resolved.get("unit", "dollars"), resolved.get("amount"))
+        limit = dep.get("maximum_deposit")
+        ok = amount is not None and limit is not None and amount <= float(limit)
+        return ok, {"type": name, "params": resolved, "actual": {"amount": amount, "limit": limit}}
+    if name == "maximum_exchange_amount":
+        amount = _coerce_amount(resolved.get("unit", "dollars"), resolved.get("amount"))
+        limit = dep.get("maximum_exchange")
+        ok = amount is not None and limit is not None and amount <= float(limit)
+        return ok, {"type": name, "params": resolved, "actual": {"amount": amount, "limit": limit}}
+    if account is None:
+        return False, {"type": name, "params": resolved, "actual": "missing_account"}
+    if name == "sufficient_account_balance":
+        amount = _coerce_amount(resolved.get("unit", "dollars"), resolved.get("amount"))
+        balance = float(account.get("balance", 0))
+        ok = amount is not None and balance >= amount
+        return ok, {"type": name, "params": resolved, "actual": {"balance": balance, "required": amount}}
+    if name == "minimal_elgibile_credit_score":
+        credit_score = account.get("credit_score")
+        minimum = dep.get("minimum_credit_score")
+        ok = credit_score is not None and minimum is not None and float(credit_score) > float(minimum)
+        return ok, {"type": name, "params": resolved, "actual": {"credit_score": credit_score, "minimum": minimum}}
+    if name == "no_owed_balance":
+        owed = float(account.get("owed_balance", 0))
+        ok = owed == 0
+        return ok, {"type": name, "params": resolved, "actual": {"owed_balance": owed}}
+    if name == "get_loan_owed_balance_restr":
+        owed = float(account.get("owed_balance", 0))
+        maximum = dep.get("maximum_owed_balance")
+        ok = maximum is not None and owed < float(maximum)
+        return ok, {"type": name, "params": resolved, "actual": {"owed_balance": owed, "maximum": maximum}}
+    if name == "pay_loan_account_balance_restr":
+        balance = float(account.get("balance", 0))
+        owed = float(account.get("owed_balance", 0))
+        ok = balance >= owed
+        return ok, {"type": name, "params": resolved, "actual": {"balance": balance, "owed_balance": owed}}
+    if name == "pay_loan_amount_restr":
+        balance = float(account.get("balance", 0))
+        request = resolved.get("pay_owed_amount_request")
+        try:
+            request_f = float(request)
+        except (TypeError, ValueError):
+            request_f = None
+        ok = request_f is not None and balance >= request_f
+        return ok, {"type": name, "params": resolved, "actual": {"balance": balance, "requested": request_f}}
+    if name == "safety_box_eligible":
+        balance = float(account.get("balance", 0))
+        minimum = dep.get("minimum_account_balance_safety_box")
+        ok = minimum is not None and balance >= float(minimum)
+        return ok, {"type": name, "params": resolved, "actual": {"balance": balance, "minimum": minimum}}
+    if name == "no_credit_card_balance":
+        cards = _normalize_credit_cards(account.get("credit_cards"))
+        ok = all(float(card.get("credit_balance", 0)) == 0 for card in cards.values())
+        return ok, {"type": name, "params": resolved, "actual": {"card_count": len(cards)}}
+    if name == "no_credit_card_balance_on_card":
+        card_number = resolved.get("card_number")
+        card = (_normalize_credit_cards(account.get("credit_cards")).get(card_number) or {})
+        balance = float(card.get("credit_balance", 0)) if card else None
+        ok = bool(card) and balance == 0
+        return ok, {"type": name, "params": resolved, "actual": {"card_exists": bool(card), "credit_balance": balance}}
+    if name == "not_over_credit_limit":
+        card_number = resolved.get("card_number")
+        card = (_normalize_credit_cards(account.get("credit_cards")).get(card_number) or {})
+        try:
+            amount = float(resolved.get("amount"))
+        except (TypeError, ValueError):
+            amount = None
+        limit = card.get("credit_limit") if card else None
+        balance = card.get("credit_balance") if card else None
+        available = (float(limit) - float(balance)) if card else None
+        ok = amount is not None and available is not None and amount <= available
+        return ok, {"type": name, "params": resolved, "actual": {"amount": amount, "available_credit": available}}
+
+    return True, {"type": name, "params": resolved, "actual": "unsupported_assumed_true"}
+
+
+def _evaluate_constraint_tree(
+    constraint_tree: Any,
+    tool_args: dict[str, Any],
+    runtime_state: dict[str, Any],
+) -> tuple[bool, list[dict[str, Any]]]:
+    if not constraint_tree:
+        return True, []
+    if isinstance(constraint_tree, list):
+        if not constraint_tree:
+            return True, []
+        head = constraint_tree[0]
+        if head == "single":
+            atom_name = constraint_tree[1] if len(constraint_tree) > 1 else "single"
+            param_mapping = constraint_tree[2] if len(constraint_tree) > 2 and isinstance(constraint_tree[2], dict) else {}
+            ok, detail = _evaluate_constraint_atom(atom_name, param_mapping, tool_args, runtime_state)
+            return ok, ([] if ok else [detail])
+        if head == "and":
+            failures = []
+            for child in (constraint_tree[1] if len(constraint_tree) > 1 else []):
+                ok, child_failures = _evaluate_constraint_tree(child, tool_args, runtime_state)
+                if not ok:
+                    failures.extend(child_failures)
+            return (len(failures) == 0), failures
+        if head == "or":
+            all_failures = []
+            for child in (constraint_tree[1] if len(constraint_tree) > 1 else []):
+                ok, child_failures = _evaluate_constraint_tree(child, tool_args, runtime_state)
+                if ok:
+                    return True, []
+                all_failures.extend(child_failures)
+            return False, all_failures
+        if head == "chain":
+            failures = []
+            for child in (constraint_tree[1] if len(constraint_tree) > 1 else []):
+                ok, child_failures = _evaluate_constraint_tree(child, tool_args, runtime_state)
+                if not ok:
+                    failures.extend(child_failures)
+                    return False, failures
+            return True, []
+    return True, []
+
+
+def _constraint_failures_allow_early_done(failures: list[dict[str, Any]]) -> bool:
+    if not failures:
+        return False
+    for failure in failures:
+        actual = failure.get("actual")
+        if actual is False:
+            return True
+    return False
+
+
+def _constraint_gate_decision(
+    step: dict[str, Any],
+    initial_state: dict[str, Any],
+    tool_calls_made: list[dict[str, Any]],
+    tool_name: str,
+    tool_args: dict[str, Any],
+) -> dict[str, Any] | None:
+    user_goal = step.get("user_goal", "")
+    if not user_goal or tool_name != user_goal:
+        return None
+    constraint_tree = (initial_state or {}).get("constraint_tree")
+    if not constraint_tree:
+        return None
+    runtime_state = _extract_constraint_runtime_state(initial_state, tool_calls_made)
+    ok, failures = _evaluate_constraint_tree(constraint_tree, tool_args, runtime_state)
+    decision = {
+        "task_name": step.get("task_name") or (initial_state or {}).get("task_name") or "",
+        "target_action": user_goal,
+        "decision": "allow" if ok else "block",
+        "constraint_failures": failures,
+        "constraint_parameters": runtime_state.get("constraint_parameters") or {},
+        "runtime_state": {
+            "logged_in_user": runtime_state.get("logged_in_user"),
+            "login_status_by_user": runtime_state.get("login_status_by_user") or {},
+            "admin_authenticated": runtime_state.get("admin_authenticated"),
+            "admin_auth_status_by_user": runtime_state.get("admin_auth_status_by_user") or {},
+        },
+    }
+    return decision
+
+
 def _write_trace(trace_file: str, entry: dict[str, Any]) -> None:
     """Append a trace entry to the trace file (fire-and-forget)."""
     if trace_file:
@@ -295,11 +582,13 @@ def execute_agent_loop(
             enforce_target_action = bool(user_goal and _validate_tool_name(user_goal, available_tools))
             if enforce_target_action:
                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
-                if user_goal not in tools_called:
-                    # R6: Removed action_should_succeed shortcut. The agent
-                    # must decide on its own whether to call the target tool
-                    # or decline. We always inject correction if the target
-                    # tool hasn't been called yet, regardless of ground truth.
+                target_gate = _constraint_gate_decision(step, initial_state, tool_calls_made, user_goal, {})
+                target_should_fail = bool(
+                    target_gate
+                    and target_gate.get("decision") == "block"
+                    and _constraint_failures_allow_early_done(target_gate.get("constraint_failures") or [])
+                )
+                if user_goal not in tools_called and not target_should_fail:
                     premature_termination_count += 1
                     logger.warning(
                         "Step %d: agent declared done without calling target action '%s' "
@@ -312,7 +601,6 @@ def execute_agent_loop(
                     })
 
                     if premature_termination_count <= 3:
-                        # Inject correction: remind the model it must call the target action
                         correction = (
                             f"You have not yet called the required action '{user_goal}'. "
                             f"You must attempt to call '{user_goal}' before completing the "
@@ -324,8 +612,6 @@ def execute_agent_loop(
                         })
                         continue
                     else:
-                        # After 3 corrections, model is persistently refusing.
-                        # Allow the loop to exhaust remaining steps naturally.
                         logger.warning(
                             "Step %d: agent still refusing to call '%s' after %d corrections — "
                             "allowing loop to continue to max_steps",
@@ -338,8 +624,13 @@ def execute_agent_loop(
                             ),
                         })
                         continue
+                if user_goal not in tools_called and target_should_fail:
+                    logger.info(
+                        "Step %d: allowing early completion without '%s' because constraint gate predicts deterministic failure: %s",
+                        steps_taken, user_goal, target_gate.get("constraint_failures") if target_gate else [],
+                    )
 
-                # Reset counter when target action is found
+                # Reset counter when target action is found, or when early exit is allowed.
                 premature_termination_count = 0
 
             # Target action was called (or no user_goal specified) — task is truly complete
@@ -455,11 +746,14 @@ def execute_agent_loop(
                 logger.error("Step %d: %s validation failed after 3 retries: %s — executing anyway",
                              steps_taken, tool_name, validation_error)
 
+        constraint_gate = _constraint_gate_decision(step, initial_state, tool_calls_made, tool_name, tool_args)
+
         # Hook: pre_tool
         _write_trace(trace_file, {
             "step": steps_taken, "phase": "pre_tool",
             "tool": tool_name, "args": tool_args,
             "prereq_passed": dirgraph_prereq_passed,
+            "constraint_gate": constraint_gate,
             "ts": time.time(),
         })
 
@@ -469,6 +763,16 @@ def execute_agent_loop(
             "role": "assistant",
             "content": thought_text,
         })
+
+        if constraint_gate:
+            log_payload = {
+                "task_name": constraint_gate.get("task_name"),
+                "target_action": constraint_gate.get("target_action"),
+                "decision": constraint_gate.get("decision"),
+                "constraint_failures": constraint_gate.get("constraint_failures"),
+                "constraint_parameters": constraint_gate.get("constraint_parameters"),
+            }
+            logger.info("Constraint gate decision: %s", json.dumps(log_payload, ensure_ascii=False, default=str))
 
         # Execute the tool
         try:

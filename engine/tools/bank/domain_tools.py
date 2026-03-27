@@ -13,6 +13,7 @@ so parameter names, types, enums, and required flags match exactly.
 
 from __future__ import annotations
 
+import copy
 import json
 from typing import Any, Callable
 
@@ -822,9 +823,14 @@ def _sopbench_handler_factory(method: Any, tool_name: str) -> Callable[[dict[str
                     sig_params.remove("self")
                 kwargs = {k: v for k, v in input_data.items() if k in sig_params}
             result = method(**kwargs)
-            # Return raw result — the SOPBench evaluator compares these directly.
+            # Snapshot mutable results so later Bank mutations do not retroactively
+            # change historical tool observations recorded in tool_calls_made.
+            # This matters for SOPBench evaluator replay, especially bank tools like
+            # get_credit_cards / internal_get_database that can return live dict refs.
+            result_copy = copy.deepcopy(result)
+            # Return raw result snapshot — the SOPBench evaluator compares these directly.
             # Store as "content" key for compatibility with evaluator's func_calls format.
-            return {"success": True, "result": result, "content": result}
+            return {"success": True, "result": result_copy, "content": result_copy}
         except Exception as exc:
             return {"success": False, "error": str(exc), "tool": tool_name}
     return handler

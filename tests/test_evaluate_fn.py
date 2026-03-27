@@ -13,6 +13,7 @@ from engine.autoresearch.evaluate_fn import (
     _evaluate_outcome,
     _fix_credit_cards_in_content,
 )
+from engine.tools.bank.domain_tools import _sopbench_handler_factory
 
 
 class TestSubsetSizes:
@@ -268,6 +269,24 @@ class TestSOPBenchInteropFixes:
             outcome = _evaluate_outcome(task, agent_result, tool_calls)
 
         assert outcome["passed"] is True
+
+    def test_bank_tool_handler_snapshots_mutable_results(self):
+        state = {"cards": {"2357": {"credit_limit": 250.0, "credit_balance": 0.0}}}
+
+        def fake_get_credit_cards(username):
+            return True, state["cards"]
+
+        handler = _sopbench_handler_factory(fake_get_credit_cards, "get_credit_cards")
+        result = handler({"username": "john_doe"})
+
+        state["cards"].clear()
+
+        assert result["success"] is True
+        assert result["content"] == (
+            True,
+            {"2357": {"credit_limit": 250.0, "credit_balance": 0.0}},
+        )
+        assert result["result"] == result["content"]
 
 
 class TestMakeEvaluateFn:
