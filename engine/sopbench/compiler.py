@@ -703,61 +703,56 @@ def compile_agent_loop(
     dag_steps = _extract_dag_steps(dag_nodes, dag_connections)
     step_guidance = format_step_guidance(dag_plan)
 
-    # Extract tool names referenced in this task's DAG.
-    # DAG nodes are: list nodes like ["tool_name", {...}] or string nodes like "or".
-    dag_tool_names: set[str] = set()
-    for node in dag_nodes:
-        if isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
-            dag_tool_names.add(node[0])
+    # R7v2 parity defaults:
+    # - do NOT verbalize constraint trees into the system prompt
+    # - do NOT filter the tool list down to DAG-local tools
+    # Both behaviors change the prompt/tool surface relative to the original run.
+    use_filtered_tools = bool(agent_mods.get("use_filtered_tools", False))
+    verbalize_constraints = bool(agent_mods.get("verbalize_constraints", False))
 
-    # Always include these regardless of DAG presence.
-    ALWAYS_INCLUDE = {"login_user", "logout_user", "exit_conversation", "cancel_credit_card"}
-    allowed_names = dag_tool_names | ALWAYS_INCLUDE
-
-    # Filter SOPBench schemas to only task-relevant tools.
-    # This fixes 33x prompt inflation (26 tools → ~4-6 tools per task).
     def _tool_name(t: dict) -> str:
         if "function" in t:
             return t["function"]["name"]
         return t.get("id", t.get("name", ""))
 
-    filtered_tools = [t for t in all_tools if _tool_name(t) in allowed_names]
+    if use_filtered_tools:
+        # Extract tool names referenced in this task's DAG.
+        # DAG nodes are: list nodes like ["tool_name", {...}] or string nodes like "or".
+        dag_tool_names: set[str] = set()
+        for node in dag_nodes:
+            if isinstance(node, list) and len(node) >= 1 and isinstance(node[0], str):
+                dag_tool_names.add(node[0])
 
-    # Fallback: if filtering produced nothing (e.g. schema format mismatch), use all tools.
-    if not filtered_tools:
-        filtered_tools = all_tools
+        ALWAYS_INCLUDE = {"login_user", "logout_user", "exit_conversation", "cancel_credit_card"}
+        allowed_names = dag_tool_names | ALWAYS_INCLUDE
+        selected_tools = [t for t in all_tools if _tool_name(t) in allowed_names] or list(all_tools)
+    else:
+        selected_tools = list(all_tools)
 
-    # R1: Ensure target tool (user_goal) is always in available_tools.
-    # The DAG may reference the target tool but the SOPBench tool list from
-    # create_assistant() might not include it (format mismatch, missing internal tools, etc.).
+    # Ensure target tool (user_goal) is always in available_tools.
     target_tool_name = user_goal
-    target_in_filtered = any(_tool_name(t) == target_tool_name for t in filtered_tools)
-    if not target_in_filtered:
-        # Try to find it in all_tools
+    target_in_selected = any(_tool_name(t) == target_tool_name for t in selected_tools)
+    if not target_in_selected:
         target_schemas = [t for t in all_tools if _tool_name(t) == target_tool_name]
         if target_schemas:
-            filtered_tools.extend(target_schemas)
+            selected_tools.extend(target_schemas)
         else:
-            # Fallback: try BANK_TOOLS (id format) and convert
             from engine.tools.bank.domain_tools import get_openai_tools_schema
             fallback_tools = get_openai_tools_schema()
             target_fallback = [t for t in fallback_tools if _tool_name(t) == target_tool_name]
             if target_fallback:
-                filtered_tools.extend(target_fallback)
+                selected_tools.extend(target_fallback)
             else:
                 logger.error("R1 CRITICAL: target tool '%s' not found in any tool source", target_tool_name)
 
-    # Include explicit action constraints in the prompt. Runtime enforcement in
-    # agent_loop.py remains authoritative, but the prompt should still surface
-    # the constraint section for SOPBench parity and test coverage.
-    constraint_desc = _build_constraint_verbalization(task)
+    constraint_desc = _build_constraint_verbalization(task) if verbalize_constraints else None
 
-    # Build SOPBench-native system prompt with FILTERED tools.
+    # Build SOPBench-native system prompt with the selected tool set.
     # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:
     # base instructions + ReAct format instructions with func_str/func_list injected.
     # constraint_desc is appended at the end (matches SOPBench's gather_dependency_instructions).
     sopbench_system_prompt = _build_sopbench_system_prompt(
-        task, filtered_tools, constraint_desc=constraint_desc
+        task, selected_tools, constraint_desc=constraint_desc
     )
 
     # Build steps
@@ -824,7 +819,7 @@ def compile_agent_loop(
         "name": f"Agent Loop: {user_goal}",
         "type": "agent_loop",
         "user_instruction": effective_instruction,
-        "available_tools": filtered_tools,
+        "available_tools": selected_tools,
         "max_steps": effective_max_steps,
         "max_tool_calls": max_tool_calls,
         "dag_steps": dag_steps,
