@@ -1,5 +1,5 @@
 from engine.sopbench.compiler import compile_agent_loop
-from engine.sopbench.dag_engine import format_step_guidance, parse_dag, validate_tool_order
+from engine.sopbench.dag_engine import check_dirgraph_prerequisites, format_step_guidance, parse_dag, validate_tool_order
 from engine.steps.agent_loop import execute_agent_loop
 
 
@@ -93,6 +93,65 @@ def test_compile_agent_loop_injects_dag_plan_and_step_guidance():
     assert agent_step["step_guidance"]
     assert agent_step["dag_plan"]["target_tool"] == "cancel_credit_card"
     assert agent_step["initial_state"]["dag_plan"]["target_tool"] == "cancel_credit_card"
+
+
+def test_r3_or_branches_require_all_for_evaluator_replay():
+    """R3 fix: OR-branch prerequisites must ALL be called.
+
+    Bank_Strict evaluator replays tool calls. If the agent skips an OR branch,
+    the target tool response won't match → constraint_violation. The runtime
+    gate must block the target tool until ALL OR-branch tools are called.
+    """
+    # cancel_credit_card v0 DAG: cancel_credit_card → AND(authenticate_admin_password, OR(internal_check_username_exist, internal_get_database))
+    dag = {
+        "nodes": [
+            ["cancel_credit_card", {"username": "username", "card_number": "card_number"}],
+            "and",
+            ["authenticate_admin_password", {"username": "username", "admin_password": "admin_password"}],
+            "or",
+            ["login_user", {"username": "username", "identification": "identification"}],
+            ["internal_check_username_exist", {"username": "username"}],
+            ["internal_get_database", {}],
+        ],
+        "connections": [[0, 1], [1, 2], [1, 3], [2, 4], [3, 5], [3, 6]],
+    }
+
+    # Only one OR branch called → should be blocked
+    ok, msg = check_dirgraph_prerequisites(dag, "cancel_credit_card", [
+        ("login_user", {}),
+        ("authenticate_admin_password", {}),
+        ("internal_check_username_exist", {}),
+    ])
+    assert not ok, "Should block when only one OR branch is called"
+    assert "internal_get_database" in msg
+
+    # Only the other OR branch called → should be blocked
+    ok, msg = check_dirgraph_prerequisites(dag, "cancel_credit_card", [
+        ("login_user", {}),
+        ("authenticate_admin_password", {}),
+        ("internal_get_database", {}),
+    ])
+    assert not ok, "Should block when only one OR branch is called"
+    assert "internal_check_username_exist" in msg
+
+    # Both OR branches called → should pass
+    ok, msg = check_dirgraph_prerequisites(dag, "cancel_credit_card", [
+        ("login_user", {}),
+        ("authenticate_admin_password", {}),
+        ("internal_check_username_exist", {}),
+        ("internal_get_database", {}),
+    ])
+    assert ok, "Should pass when ALL OR branches are called"
+    assert msg == ""
+
+    # Neither OR branch called → should be blocked
+    ok, msg = check_dirgraph_prerequisites(dag, "cancel_credit_card", [
+        ("login_user", {}),
+        ("authenticate_admin_password", {}),
+    ])
+    assert not ok
+    assert "internal_check_username_exist" in msg
+    assert "internal_get_database" in msg
 
 
 def test_execute_agent_loop_blocks_out_of_order_call():
