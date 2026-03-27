@@ -1,0 +1,103 @@
+# atlas-flow AGENTS.md
+
+This file is the mandatory pre-read for ANY work on atlas-flow. If you're touching this repo, you MUST follow these rules.
+
+## Hard Rules (violations = broken experiments)
+
+### 1. No hand-written Python loops for autoresearch
+- Autoresearch MUST run via YAML flow (`flows/autoresearch-loop.yaml`) through FlowRunner
+- NEVER directly instantiate `InnerLoop` and call `run_round()` in a loop
+- This is P0: deterministic logic is compiled and executed, not hand-coded
+
+### 2. Always read methodology first
+Before writing ANY code or spawning ANY subagent for atlas-flow:
+1. Read `README.md` → Methodology section
+2. Read `DESIGN_AUTORESEARCH_SOPBENCH.md` → P0-P7 principles
+3. Follow them
+
+### 3. Subagent task template
+When spawning a subagent for atlas-flow work, the task MUST include:
+```
+先读以下文件理解方法论和约束：
+1. README.md 的 Methodology section
+2. DESIGN_AUTORESEARCH_SOPBENCH.md 的 P0-P7 原则
+按这些原则执行任务。
+```
+
+### 4. Execution chain (P1)
+Every tool call follows: inject → call LLM → audit → execute/reject+retry
+- inject: constraints + tools + env + memory into prompt
+- audit: check against constraints, DAG prerequisites, schema
+- violates → block + feedback + retry (consumes step budget)
+- passes → execute tool → log result
+
+### 5. Four hooks required (P2)
+`agent_loop.py` must have: `pre_llm`, `post_llm`, `pre_tool`, `post_tool`
+
+### 6. Telescope evaluation (P3)
+All evaluations use progressive telescope: smoke(5) → POC(20) → full(134)
+- Smoke failure → stop early
+- POC below baseline → stop early
+- Only full determines final score
+
+### 7. Acceptance gate (P4)
+- ACCEPT: score > baseline + threshold
+- REJECT: score ≈ baseline (noise)
+- 2 consecutive REJECTs → plateau stop
+- Gate logic is deterministic, no LLM involved
+
+### 8. Experiment directory structure (P5)
+Every experiment round goes in `experiments/<benchmark>/R{n}/`:
+```
+R{n}/
+  scripts/     — run scripts
+  code/        — code patches
+  logs/        — compressed logs (.log.gz)
+  results/     — JSON results
+  design.md    — written BEFORE running
+  plan.md      — written BEFORE running
+  thoughts.md  — analysis AFTER results
+  report.md    — final report AFTER results
+  current_status.md — live status
+```
+
+### 9. CI must pass (P6)
+Before pushing:
+- `python3 scripts/check_experiment_artifacts.py` — artifact completeness
+- `python3 scripts/check_architecture_compliance.py` — P0-P7 compliance
+- `python3 scripts/validate_flow.py flows/*.yaml` — flow self-validation
+- `pytest tests/ -q -m "not functional"` — unit tests
+
+### 10. No ground truth cheating
+- Never read `action_should_succeed` from task data
+- Never modify SOPBench evaluator
+- Constraint gate must be pure deterministic logic
+
+## Current State
+
+- Best score: R7v2 = 122/134 = 91.0% (benchmark mode, early-done gate)
+- R7v3 = 121/134 = 90.3% (production mode, inject + audit + retry)
+- Bottleneck: `agent_did_not_complete` — agent too cautious, not constraint violations
+- LLM: gpt-5.4
+- API: https://www.right.codes/codex/v1
+
+## Key Files
+
+- `flows/autoresearch-loop.yaml` — main autoresearch YAML flow
+- `flows/autoresearch-telescope.yaml` — telescope sub-flow
+- `engine/autoresearch/run_autoresearch.py` — CLI entry (loads YAML flow)
+- `engine/autoresearch/flow_tools.py` — step handlers for YAML flow
+- `engine/steps/agent_loop.py` — core agent loop with hooks
+- `engine/sopbench/compiler.py` — task compiler
+- `engine/sopbench/dag_engine.py` — DAG engine
+- `engine/tools/bank/domain_tools.py` — bank domain tools
+- `DESIGN_AUTORESEARCH_SOPBENCH.md` — design document with P0-P7
+- `data/bank_tasks.json` — 134 bank benchmark tasks
+
+## Anti-patterns (things that went wrong before)
+
+1. **Hand-writing Python autoresearch loop** — violated P0, wasted a session
+2. **Spawning subagent without methodology reference** — subagent wrote code that didn't follow principles
+3. **Injecting too many constraints into prompt** — made LLM over-cautious, score dropped (R7v3 lesson)
+4. **Not compressing logs before commit** — CI fails on raw .log files
+5. **Updating report.md before results** — placeholder content overwrites final report
