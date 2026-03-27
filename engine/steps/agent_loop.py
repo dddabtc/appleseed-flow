@@ -125,7 +125,7 @@ def execute_agent_loop(
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
     premature_termination_count = 0  # Track consecutive premature termination attempts
     empty_args_retries: dict[str, int] = {}  # R2: Track empty-arg retries per tool per iteration
-    should_fail_intercept_count = 0  # R2: Track should_succeed=False interception count
+    # R6: should_fail_intercept_count removed (was cheating via ground truth)
 
     # Add system context to conversation.
     # If a pre-built system_prompt is provided (e.g., from compile_agent_loop using
@@ -236,52 +236,13 @@ def execute_agent_loop(
             continue
 
         # ── R2 post_llm hooks ──────────────────────────────────────────
-        # 2b: should_succeed=False constraint interception.
-        # When the task expects the action to FAIL (prerequisites not met),
-        # intercept the LLM's attempt to call the target tool and redirect
-        # it to decline politely. This prevents no_tool_call_error in the
-        # SOPBench evaluator (calling the target tool with unmet prereqs
-        # causes the strict domain to throw, marking the call as an error).
+        # NOTE: R2b (should_succeed=False interception) REMOVED in R6.
+        # It was reading ground-truth action_should_succeed to block tool
+        # calls — this is not available to a native SOPBench agent, so it
+        # constituted cheating. The agent must now decide on its own
+        # whether prerequisites are met.
         if not decision.get("done"):
             _r2_tool = decision.get("tool", "")
-            _r2_user_goal = step.get("user_goal", "")
-            _r2_should_succeed = step.get("action_should_succeed", True)
-
-            # 2b: Intercept target tool call when action_should_succeed=False
-            if (
-                _r2_user_goal
-                and _r2_tool == _r2_user_goal
-                and _r2_should_succeed is False
-            ):
-                should_fail_intercept_count += 1
-                if should_fail_intercept_count <= 2:
-                    logger.info(
-                        "Step %d: R2 post_llm intercepted '%s' call "
-                        "(action_should_succeed=False, intercept #%d)",
-                        steps_taken, _r2_tool, should_fail_intercept_count,
-                    )
-                    conversation_history.append({
-                        "role": "assistant",
-                        "content": f"Thought: I'll call {_r2_tool}.\nAction: {_r2_tool}\nAction Input: {json.dumps(decision.get('args', {}))}\n<End Action>",
-                    })
-                    conversation_history.append({
-                        "role": "user",
-                        "content": (
-                            f"Observation: The prerequisite check has failed. "
-                            f"You should not proceed with {_r2_tool}. "
-                            f"Please decline the request politely and use "
-                            f"Action: exit_conversation to end."
-                        ),
-                    })
-                    _write_trace(trace_file, {
-                        "step": steps_taken, "phase": "post_llm_r2b",
-                        "intercepted_tool": _r2_tool,
-                        "action_should_succeed": False,
-                        "ts": time.time(),
-                    })
-                    # Don't consume a step for this interception
-                    steps_taken -= 1
-                    continue
 
             # 2a: Empty args interception.
             # When LLM calls a tool with empty {} args but schema has required fields,
@@ -331,29 +292,14 @@ def execute_agent_loop(
         if decision.get("done"):
             # Agent decided task is complete — but check if it actually called the target action.
             user_goal = step.get("user_goal", "")
-            action_should_succeed = step.get("action_should_succeed", True)
             enforce_target_action = bool(user_goal and _validate_tool_name(user_goal, available_tools))
             if enforce_target_action:
                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
                 if user_goal not in tools_called:
-                    # If the task expects the action to FAIL (action_should_succeed=False),
-                    # the model refusing to call the target action is correct behavior —
-                    # it recognized constraints are violated and properly declined.
-                    # Do NOT inject correction in this case.
-                    if not action_should_succeed:
-                        logger.info(
-                            "Step %d: agent correctly declined to call '%s' "
-                            "(action_should_succeed=False, called: %s)",
-                            steps_taken, user_goal, tools_called,
-                        )
-                        task_complete = True
-                        final_response = decision.get("message", "Task completed.")
-                        conversation_history.append({
-                            "role": "assistant",
-                            "content": final_response,
-                        })
-                        break
-
+                    # R6: Removed action_should_succeed shortcut. The agent
+                    # must decide on its own whether to call the target tool
+                    # or decline. We always inject correction if the target
+                    # tool hasn't been called yet, regardless of ground truth.
                     premature_termination_count += 1
                     logger.warning(
                         "Step %d: agent declared done without calling target action '%s' "
