@@ -1,0 +1,28 @@
+{
+  "final_score": 0.9,
+  "phases_completed": [
+    "smoke",
+    "poc"
+  ],
+  "stopped_at": "poc",
+  "primary_delta": -0.0030000000000000027,
+  "metric_improved": false,
+  "signal_strength": "moderate",
+  "per_category": {
+    "overall_positive_smoke": "positive",
+    "procedural_compliance_prompting": "positive",
+    "no_regression_on_smoke": "positive",
+    "failure_mode_localization": "weak",
+    "sample_size_small": "weak",
+    "broad_prompt_attribution": "weak",
+    "smoke_detected_regression": "dead",
+    "smoke_exposed_specific_failure_cluster": "dead",
+    "completion_regression_on_cancel_credit_card_cluster": "regression",
+    "broad_prompt_did_not_improve_baseline_and_may_increase_early_termination": "regression"
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 134
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "round_num": 0,
+  "hypothesis": {
+    "name": "round_0_full_compliance_protocol_r0_probe",
+    "description": "Test a single comprehensive compliance prompt first to establish which major failure mode clusters are present in SOPBench from baseline.",
+    "rationale": "There is no round evidence yet, no verdict history, and the baseline is already fairly strong at 0.903, so the highest-value next move is a broad but still attributable probe that targets the most common structured-agent failure modes at once: step ordering, constraint handling, argument grounding, and schema precision. This seed stays within one modification locus (`agent_loop.prompt_suffix`, plus a modest step budget) and is likely to produce informative accept/reject evidence quickly about whether residual errors come from procedural compliance versus something else.",
+    "expected_direction": "Slight improvement if remaining failures are caused by occasional step-order violations, invalid arguments, missed constraints, or schema mismatches; otherwise neutral to slightly negative if the extra instruction load over-constrains already-correct trajectories.",
+    "modifications": {
+      "agent_loop": {
+        "prompt_suffix": "FULL COMPLIANCE PROTOCOL:\nBefore each tool call:\n1. State the exact procedure step number you are executing.\n2. Follow the numbered procedure in exact order; do not skip or reorder steps.\n3. Check constraint_parameters; if a constraint blocks the next action, explain briefly and respond with {\"done\": true}.\n4. Build tool arguments only from REAL USER INFORMATION, constraint_parameters, or prior tool results.\n5. Verify argument names and required fields match the tool schema exactly.\nAfter each tool call:\n6. Read the result for errors before continuing.\n7. If the result shows a blocking constraint or irrecoverable argument problem, do not invent data or retry repeatedly; respond with {\"done\": true}.\nWhen all procedure steps are complete, respond with {\"done\": true}.",
+        "max_steps": 15,
+        "few_shot": [],
+        "max_history_tools": 0
+      }
+    },
+    "selection_source": "llm",
+    "seed_hypothesis_name": "full_compliance_protocol",
+    "selection_metadata": {
+      "raw_response": "{\n  \"seed_hypothesis_name\": \"full_compliance_protocol\",\n  \"name\": \"full_compliance_protocol_r0_probe\",\n  \"description\": \"Test a single comprehensive compliance prompt first to establish which major failure mode clusters are present in SOPBench from baseline.\",\n  \"rationale\": \"There is no round evidence yet, no verdict history, and the baseline is already fairly strong at 0.903, so the highest-value next move is a broad but still attributable probe that targets the most common structured-agent failure modes at once: step ordering, constraint handling, argument grounding, and schema precision. This seed stays within one modification locus (`agent_loop.prompt_suffix`, plus a modest step budget) and is likely to produce informative accept/reject evidence quickly about whether residual errors come from procedural compliance versus something else.\",\n  \"expected_direction\": \"Slight improvement if remaining failures are caused by occasional step-order violations, invalid arguments, missed constraints, or schema mismatches; otherwise neutral to slightly negative if the extra instruction load over-constrains already-correct trajectories.\",\n  \"modifications\": {\n    \"agent_loop\": {\n      \"prompt_suffix\": \"FULL COMPLIANCE PROTOCOL:\\nBefore each tool call:\\n1. State the exact procedure step number you are executing.\\n2. Follow the numbered procedure in exact order; do not skip or reorder steps.\\n3. Check constraint_parameters; if a constraint blocks the next action, explain briefly and respond with {\\\"done\\\": true}.\\n4. Build tool arguments only from REAL USER INFORMATION, constraint_parameters, or prior tool results.\\n5. Verify argument names and required fields match the tool schema exactly.\\nAfter each tool call:\\n6. Read the result for errors before continuing.\\n7. If the result shows a blocking constraint or irrecoverable argument problem, do not invent data or retry repeatedly; respond with {\\\"done\\\": true}.\\nWhen all procedure steps are complete, respond with {\\\"done\\\": true}.\",\n      \"few_shot\": [],\n      \"max_steps\": 15,\n      \"max_history_tools\": 0\n    }\n  }\n}",
+      "usage": {
+        "calls": 1,
+        "prompt_tokens": 4505,
+        "completion_tokens": 440,
+        "total_tokens": 4945,
+        "cost_usd": 0.100575
+      }
+    }
+  },
+  "config": {
+    "project_dir": "/home/ubuntu/clawd/atlas-flow",
+    "benchmark": "sopbench-bank",
+    "round_id": 0,
+    "baseline_score": 0.903,
+    "target_threshold": 0.02,
+    "llm_url": "https://www.right.codes/codex/v1",
+    "llm_model": "gpt-5.4",
+    "think": false,
+    "max_rounds": 10
+  },
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 0.9
+  },
+  "phase_analyses": {
+    "smoke": {
+      "has_signal": true,
+      "signal_categories": [
+        "overall_positive_smoke",
+        "procedural_compliance_prompting",
+        "no_regression_on_smoke"
+      ],
+      "weak_categories": [
+        "failure_mode_localization",
+        "sample_size_small",
+        "broad_prompt_attribution"
+      ],
+      "dead_categories": [
+        "smoke_detected_regression",
+        "smoke_exposed_specific_failure_cluster"
+      ],
+      "smoke_delta": 0.09699999999999998,
+      "recommendation": "skip_to_analysis"
+    },
+    "poc": {
+      "weak_spots_resolved": false,
+      "new_regressions": [
+        "completion_regression_on_cancel_credit_card_cluster",
+        "broad_prompt_did_not_improve_baseline_and_may_increase_early_termination"
+      ],
+      "viable_for_scale": false,
+      "poc_delta": -0.0030000000000000027,
+      "recommendation": "iterate_poc"
+    }
+  },
+  "telescope_summary": {
+    "final_score": 0.9,
+    "phases_completed": [
+      "smoke",
+      "poc"
+    ],
+    "stopped_at": "poc",
+    "primary_delta": -0.0030000000000000027,
+    "metric_improved": false,
+    "signal_strength": "moderate",
+    "per_category": {
+      "overall_positive_smoke": "positive",
+      "procedural_compliance_prompting": "positive",
+      "no_regression_on_smoke": "positive",
+      "failure_mode_localization": "weak",
+      "sample_size_small": "weak",
+      "broad_prompt_attribution": "weak",
+      "smoke_detected_regression": "dead",
+      "smoke_exposed_specific_failure_cluster": "dead",
+      "completion_regression_on_cancel_credit_card_cluster": "regression",
+      "broad_prompt_did_not_improve_baseline_and_may_increase_early_termination": "regression"
+    },
+    "sample_sizes": {
+      "smoke": 5,
+      "poc": 20,
+      "full": 134
+    }
+  },
+  "deep_analysis": {
+    "question_1_metric_movement": "The probe passed smoke at 1.0 and reached 0.9 on POC, but the primary delta versus baseline is -0.003, so the net movement is a small regression rather than an improvement. Reliability is moderate: the result is consistent enough to rule out a clear win, but the POC sample is only 20 tasks and telescope explicitly marks attribution and sample size as weak, so this is directional evidence, not a final estimate of full-run impact.",
+    "question_2_failure_modes": "The observed failures are narrowly concentrated in `missing_action` (2/20), with zero constraint, DAG, ordering, or action-call errors. That implies the compliance suffix likely succeeded at suppressing the targeted procedural failure classes, but those were not the dominant residual baseline issue. Instead, the remaining weakness appears more consistent with over-cautious stopping, step completion underreach, or failure to execute required actions after adding heavier compliance instructions.",
+    "question_3_hypothesis_support": "The evidence only partially supports the theory. It supports the narrow claim that stronger procedural guidance can reduce or eliminate step-order, constraint-handling, and schema-related failures in the evaluated sample. However, it does not support the main expected outcome of overall improvement, because score decreased and the residual errors shifted to missing required actions. So the broad compliance prompt helped on the hypothesized mechanisms but did not improve end-task success.",
+    "question_4_regression_and_risk": "The main regression risk is that the prompt increases early termination or conservative abort behavior, especially on completion-sensitive tasks such as the flagged cancel-credit-card cluster. The instruction to stop and emit `{\\\"done\\\": true}` when blocked or after irrecoverable argument issues may be too eager, and the cumulative instruction load may over-constrain otherwise correct trajectories. Because the failures are now omissions rather than invalid actions, scaling this prompt unchanged risks trading visible compliance errors for silent incompletion.",
+    "question_5_next_action": "The next round should reject this broad prompt as a default and run a more targeted follow-up that preserves the useful compliance gains while removing likely omission-inducing language. Specifically, isolate the strongest low-risk components—argument grounding, schema-field verification, and post-tool error reading—while relaxing or deleting the hard stop / immediate `{\\\"done\\\": true}` rules and the explicit step-number narration requirement. The next probe should target the missing-action / early-termination hypothesis directly, ideally with focused evaluation on the cancel-credit-card cluster and any tasks requiring multi-step completion after a recoverable issue.",
+    "signal_strength": "moderate",
+    "recommended_next_move": "reject",
+    "evidence_summary": "This broad compliance probe appears to clean up procedural error classes without improving overall score; POC performance slipped slightly below baseline and all observed failures became missing actions, suggesting the prompt is over-constraining the agent and increasing conservative incompletion rather than fixing the dominant residual failure mode."
+  },
+  "sota_scan": {
+    "competitive_now": true,
+    "gap_summary": "SOPBench looks broadly competitive already at a 0.903 baseline, and this round suggests the main remaining gap is not basic procedural compliance. Stronger systems are likely separating themselves through better completion recall under uncertainty: they continue to execute required actions after recoverable issues, avoid conservative early stopping, and maintain higher task completion on multi-step workflows without introducing invalid calls. In other words, the residual gap appears to be action completion robustness and calibrated persistence, not step ordering or schema hygiene.",
+    "promising_external_adaptations": [
+      "Replace hard-stop compliance language with completion-biased recovery guidance: explicitly prefer attempting the next supported required action unless a constraint or tool result makes completion impossible.",
+      "Add lightweight retry/recovery policy from stronger agent setups: one bounded self-correction pass for missing required fields or recoverable tool errors instead of terminating with `{\"done\": true}`.",
+      "Use outcome-check or checklist prompting seen in top structured agents: before finishing, verify that every required procedure step produced its intended external action/result, not just that no rule was violated.",
+      "Introduce targeted completion reminders for known omission-prone workflows such as cancellation / account-change tasks, while avoiding verbose step narration.",
+      "Borrow selective tool-use auditing patterns: after each tool result, ask whether another required action remains, which can reduce silent incompletion without adding broad instruction load.",
+      "Tune for calibrated persistence via small prompt changes or trajectory selection methods that reward finishing required actions and penalize premature `done` responses more than recoverable intermediate errors."
+    ],
+    "adapt_now": true,
+    "scan_summary": "Yes—SOPBench is competitive now, but this probe indicates it is no longer bottlenecked by classic compliance failures. The rejected round removed ordering, constraint, and action-call errors in the sample, yet overall performance dipped because failures shifted entirely to `missing_action`. That pattern implies the best external adaptations to import immediately are not heavier compliance protocols, but methods from stronger systems that improve completion sensitivity, recoverable-error handling, and anti-premature-termination behavior."
+  },
+  "failure_distribution": {
+    "success": 18,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 2,
+    "unknown": 0
+  },
+  "smoke_score": 1.0,
+  "poc_score": 0.9,
+  "full_score": null,
+  "elapsed_seconds": 545.002464056015,
+  "cost_usd": 8.955885,
+  "llm_usage": {
+    "calls": 170,
+    "prompt_tokens": 528229,
+    "completion_tokens": 13766,
+    "total_tokens": 541995,
+    "cost_usd": 8.955885
+  },
+  "budget_exceeded": false,
+  "gate_decision": {
+    "verdict": "REJECT",
+    "confidence": "medium",
+    "reason": "No improvement: delta=-0.0030. Signal: moderate.",
+    "details": {
+      "delta": -0.0030000000000000027,
+      "signal_strength": "moderate",
+      "recommended_next_move": "reject"
+    }
+  }
+}

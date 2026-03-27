@@ -1,0 +1,16 @@
+{
+  "smoke": {
+    "has_signal": false,
+    "signal_categories": [],
+    "weak_categories": [
+      "smoke_pass_only",
+      "constraint_refusal_hypothesis_untested"
+    ],
+    "dead_categories": [
+      "failure_reproduction",
+      "category_shift_detection"
+    ],
+    "smoke_delta": 0.09699999999999998,
+    "recommendation": "skip_to_analysis"
+  }
+}

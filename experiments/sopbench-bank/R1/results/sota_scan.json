@@ -1,0 +1,14 @@
+{
+  "competitive_now": false,
+  "gap_summary": "SOPBench competitiveness is not established from this round because the change only cleared smoke on 5 cases and produced no evidence on the hard regime that separates stronger systems: selective refusal under explicit constraints without over-refusing solvable tasks. Stronger systems usually show robust behavior on constrained, impossible, and ambiguity-heavy tasks across larger slices, with evidence that they both stop when blocked and continue correctly when allowed. This result leaves unresolved whether the agent can generalize the refusal gate beyond easy cases, whether it can distinguish hard constraints from soft preferences, and whether prompt-only control is sufficient versus needing tighter policy/runtime checks.",
+  "promising_external_adaptations": [
+    "Constraint-focused eval slice or replay set drawn from known impossible/disallowed SOPBench tasks to directly measure correct early termination versus over-refusal",
+    "Runtime constraint checker that classifies each planned tool call against `constraint_parameters` before execution, instead of relying only on prompt wording",
+    "Two-stage act-or-refuse policy: first produce a structured feasibility verdict, then permit tool use only if the verdict is 'allowed'",
+    "Few-shot examples specifically covering blocked-action tasks, ambiguous constraints, and cases where the correct behavior is to continue despite scary wording",
+    "Verifier or critic pass that audits a proposed next action for business-rule violations and can veto execution",
+    "Broader phase evaluation with per-category breakdowns and calibration metrics for false-refusal versus false-action rates"
+  ],
+  "adapt_now": true,
+  "scan_summary": "This hypothesis looks safe but not yet competitive-making. The smoke pass suggests the constraint pre-check does not obviously harm easy tasks, but it gives no signal on the mechanism that matters for SOPBench ranking. The main gap versus stronger systems is evidence-backed reliability on constrained and impossible tasks, ideally with a stronger control layer than prompt text alone. Adapt the idea now, but do it as a targeted externalized constraint-policy intervention and test it on a constraint-stressing slice before treating it as a serious competitiveness gain."
+}

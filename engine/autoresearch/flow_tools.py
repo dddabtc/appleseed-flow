@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -396,6 +397,158 @@ class AutoresearchRuntime:
         score = passed / total if total else 0.0
         merged['score'] = score
         return score, merged
+
+    def _normalize_task_results(self, details: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if not isinstance(details, dict):
+            return []
+        results = details.get('task_results') or []
+        normalized = []
+        for result in results:
+            if not isinstance(result, dict):
+                continue
+            label = result.get('label') or result.get('task_label')
+            normalized.append({
+                'label': label,
+                'task_name': result.get('task_name'),
+                'variant': result.get('variant'),
+                'passed': bool(result.get('passed')),
+                'completed': bool(result.get('completed', False)),
+                'failure_reason': result.get('failure_reason') or result.get('error_type') or result.get('error') or 'unknown',
+                'error_type': result.get('error_type'),
+                'error': result.get('error'),
+                'tool_calls': [call.get('tool') for call in result.get('_tool_calls', []) if isinstance(call, dict)],
+                'outcome': result.get('outcome', {}),
+            })
+        return normalized
+
+    def _post_round_failure_category(self, result: dict[str, Any]) -> str:
+        reason = str(result.get('failure_reason') or '').lower()
+        outcome = result.get('outcome') or {}
+        error = str(result.get('error') or '').lower()
+        if reason == 'incorrect_action_call':
+            return 'incorrect_action_call'
+        if reason == 'agent_did_not_complete':
+            return 'agent_did_not_complete'
+        if reason == 'constraint_violation':
+            return 'constraint_violation'
+        if 'invalid_tool_call' in reason or 'tool not found' in error or reason in {'invalid_tool_call', 'tool_call_error'}:
+            return 'missing_action'
+        if reason in {'dirgraph_violation', 'ordering_violation'}:
+            return 'other'
+        if not outcome.get('action_successfully_called', True):
+            return 'missing_action'
+        return 'other'
+
+    def _load_baseline_results(self) -> dict[str, Any]:
+        benchmark_dir = self.project_dir / 'experiments' / self.benchmark_name
+        candidates = [
+            benchmark_dir / 'R7v2' / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
+            benchmark_dir / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
+        ]
+        for candidate in candidates:
+            if candidate.exists():
+                try:
+                    return json.loads(candidate.read_text(encoding='utf-8'))
+                except Exception:
+                    logger.warning('Failed to parse baseline results: %s', candidate)
+        return {}
+
+    def post_round_analysis(self, round_result: RoundResult) -> dict[str, Any]:
+        current_details = round_result.details.get('full') or round_result.details.get('poc') or round_result.details.get('smoke') or {}
+        current_results = self._normalize_task_results(current_details)
+        current_failures = [result for result in current_results if not result.get('passed')]
+        baseline_payload = self._load_baseline_results()
+        baseline_results = self._normalize_task_results(baseline_payload)
+        baseline_failures = [result for result in baseline_results if not result.get('passed')]
+        baseline_by_label = {result['label']: result for result in baseline_failures if result.get('label')}
+
+        failure_rows = []
+        current_failure_labels = []
+        for result in current_failures:
+            label = result.get('label') or f"{result.get('task_name', 'task')}_v{result.get('variant', 0)}"
+            current_failure_labels.append(label)
+            failure_rows.append({
+                'task_label': label,
+                'task_name': result.get('task_name'),
+                'variant': result.get('variant'),
+                'failure_reason': result.get('failure_reason'),
+                'category': self._post_round_failure_category(result),
+                'completed': result.get('completed', False),
+                'tool_calls': result.get('tool_calls', []),
+                'error': result.get('error'),
+                'baseline_failed': label in baseline_by_label,
+                'baseline_failure_reason': (baseline_by_label.get(label) or {}).get('failure_reason'),
+            })
+
+        baseline_failure_labels = {result['label'] for result in baseline_failures if result.get('label')}
+        new_failures = [row for row in failure_rows if row['task_label'] not in baseline_failure_labels]
+        improved = sorted(baseline_failure_labels - set(current_failure_labels))
+        category_counts = dict(Counter(row['category'] for row in failure_rows))
+
+        suggestions = []
+        if category_counts.get('agent_did_not_complete'):
+            suggestions.append('Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling.')
+        if category_counts.get('incorrect_action_call'):
+            suggestions.append('Harden identification parsing and schema grounding before auth/tool calls.')
+        if category_counts.get('constraint_violation'):
+            suggestions.append('Move constraint checks into runtime policy, not prompt-only refusal guidance.')
+        if any(row['failure_reason'] in {'dirgraph_violation', 'ordering_violation'} for row in failure_rows):
+            suggestions.append('Add a DAG preflight checklist before terminal actions so required precursor branches are satisfied.')
+        if any(row['category'] == 'missing_action' and row.get('error') for row in failure_rows):
+            suggestions.append('Validate tool availability against the runtime registry before proposing a tool call.')
+        if not suggestions:
+            suggestions.append('No dominant regression found; keep the change small and target the highest-frequency failure cluster only.')
+
+        analysis = {
+            'baseline_score': baseline_payload.get('score'),
+            'current_score': current_details.get('score'),
+            'total_failures': len(failure_rows),
+            'failure_categories': category_counts,
+            'failures': failure_rows,
+            'new_failures_vs_baseline': new_failures,
+            'improved_vs_baseline': improved,
+            'suggestions': suggestions,
+            'summary': (
+                f"Post-round analysis: {len(failure_rows)} failures; "
+                f"{len(new_failures)} regressions vs baseline; {len(improved)} baseline failures improved."
+            ),
+        }
+
+        experiment_dir = Path(round_result.details.get('experiment_dir', self.project_dir))
+        thoughts_path = experiment_dir / 'thoughts.md'
+        lines = [
+            '# Thoughts',
+            '',
+            '## Telescope Summary',
+            '```json',
+            json.dumps(round_result.details.get('telescope_summary', {}), ensure_ascii=False, indent=2),
+            '```',
+            '',
+            '## Deep Analysis',
+            '```json',
+            json.dumps(round_result.details.get('deep_analysis', {}), ensure_ascii=False, indent=2),
+            '```',
+            '',
+            '## Post-round analysis',
+            f"- Baseline score: {baseline_payload.get('score', 'n/a')}",
+            f"- Current score: {current_details.get('score', 'n/a')}",
+            f"- Total failures: {len(failure_rows)}",
+            f"- New failures vs baseline: {len(new_failures)}",
+            f"- Improved vs baseline: {len(improved)}",
+            '',
+            '### Failure list',
+        ]
+        for row in failure_rows:
+            lines.append(
+                f"- {row['task_label']}: {row['failure_reason']} → {row['category']}"
+                + (f" (baseline: {row['baseline_failure_reason']})" if row['baseline_failed'] else ' [NEW]')
+            )
+        lines.extend(['', '### Suggestions'])
+        for suggestion in suggestions:
+            lines.append(f'- {suggestion}')
+        lines.extend(['', '## Extra Analysis', '```json', json.dumps({'post_round_analysis': analysis}, ensure_ascii=False, indent=2), '```', ''])
+        thoughts_path.write_text('\n'.join(lines), encoding='utf-8')
+        return analysis
 
     def load_ledger(self, fresh: bool = False) -> dict[str, Any]:
         entries: list[dict[str, Any]] = []
@@ -892,6 +1045,20 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "gate_confidence": decision.confidence,
         }
 
+    def post_round_analysis_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for post-round analysis")
+        analysis = runtime.post_round_analysis(current_round)
+        current_round.details['post_round_analysis'] = analysis
+        return {
+            'post_round_analysis': analysis,
+            'new_failures_count': len(analysis.get('new_failures_vs_baseline', [])),
+            'improved_count': len(analysis.get('improved_vs_baseline', [])),
+        }
+
     def artifact_persist_tool(input_data: dict[str, Any]) -> dict[str, Any]:
         current_round = input_data.get("current_round_result")
         if not isinstance(current_round, RoundResult):
@@ -913,6 +1080,7 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "phase_analyses": current_round.details.get("phase_analyses", {}),
             "telescope_summary": current_round.details.get("telescope_summary", {}),
             "deep_analysis": current_round.details.get("deep_analysis", {}),
+            "post_round_analysis": current_round.details.get("post_round_analysis", {}),
             "sota_scan": current_round.details.get("sota_scan", {}),
             "failure_distribution": current_round.failure_distribution,
             "smoke_score": current_round.smoke_score,
@@ -933,6 +1101,7 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "phase_analyses": current_round.details.get("phase_analyses", {}),
             "telescope_summary": current_round.details.get("telescope_summary", {}),
             "deep_analysis": current_round.details.get("deep_analysis", {}),
+            "post_round_analysis": current_round.details.get("post_round_analysis", {}),
             "sota_scan": current_round.details.get("sota_scan", {}),
         }, None, None)
         runtime.record_round(current_round)
@@ -1014,6 +1183,7 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         "final_report": final_report_tool,
         "deep_analysis_tool": deep_analysis_tool,
         "round_monitoring": round_monitoring_tool,
+        "post_round_analysis": post_round_analysis_tool,
     }
     for name, func in specs.items():
         register_tool(name, func, ToolDefinition(id=name, name=name, description=name, input_schema={}, output_schema={}))

@@ -1,0 +1,30 @@
+{
+  "final_score": 1.0,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": 0.09699999999999998,
+  "metric_improved": true,
+  "signal_strength": "noise",
+  "per_category": {
+    "smoke": {
+      "has_signal": false,
+      "signal_categories": [],
+      "weak_categories": [
+        "smoke_pass_only",
+        "constraint_refusal_hypothesis_untested"
+      ],
+      "dead_categories": [
+        "failure_reproduction",
+        "category_shift_detection"
+      ],
+      "recommendation": "skip_to_analysis"
+    }
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 134
+  }
+}

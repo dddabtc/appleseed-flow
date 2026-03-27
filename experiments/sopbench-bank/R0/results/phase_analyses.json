@@ -1,0 +1,31 @@
+{
+  "smoke": {
+    "has_signal": true,
+    "signal_categories": [
+      "overall_positive_smoke",
+      "procedural_compliance_prompting",
+      "no_regression_on_smoke"
+    ],
+    "weak_categories": [
+      "failure_mode_localization",
+      "sample_size_small",
+      "broad_prompt_attribution"
+    ],
+    "dead_categories": [
+      "smoke_detected_regression",
+      "smoke_exposed_specific_failure_cluster"
+    ],
+    "smoke_delta": 0.09699999999999998,
+    "recommendation": "skip_to_analysis"
+  },
+  "poc": {
+    "weak_spots_resolved": false,
+    "new_regressions": [
+      "completion_regression_on_cancel_credit_card_cluster",
+      "broad_prompt_did_not_improve_baseline_and_may_increase_early_termination"
+    ],
+    "viable_for_scale": false,
+    "poc_delta": -0.0030000000000000027,
+    "recommendation": "iterate_poc"
+  }
+}

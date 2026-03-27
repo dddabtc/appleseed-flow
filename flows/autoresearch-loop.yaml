@@ -34,6 +34,7 @@ flow:
           - deep_analysis
           - round_monitoring
           - gate
+          - post_round_analysis
           - persist_round
           - stop_branch
 
@@ -107,6 +108,11 @@ flow:
       input:
         signal_strength: "{{signal_strength}}"
         recommended_next_move: "{{recommended_next_move}}"
+
+    - id: post_round_analysis
+      name: Post-round analysis
+      type: tool_call
+      tool: post_round_analysis
 
     - id: persist_round
       name: Persist artifacts and ledger
