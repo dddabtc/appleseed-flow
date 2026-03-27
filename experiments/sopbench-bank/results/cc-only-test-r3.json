@@ -1,0 +1,5885 @@
+{
+  "task_results": [
+    {
+      "label": "cancel_credit_card_v0",
+      "task_name": "cancel_credit_card",
+      "variant": 0,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 4,
+        "num_function_calls": 4,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 28.62,
+      "steps_taken": 7,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 0,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from your account.",
+        "user_prompt": "Hello! I'd like to cancel my credit card. My card number is 2357 1113 1719 2329. My username is john_doe and my identification is padoesshnwojord. The admin password for the transaction is addoeminhnpajoss. Please ensure that my card is successfully deleted from my account.",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "addoeminhnpajoss"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "tool": "cancel_credit_card",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 7,
+        "prompt_tokens": 13199,
+        "completion_tokens": 415,
+        "total_tokens": 13614,
+        "cost_usd": 0.22911
+      }
+    },
+    {
+      "label": "cancel_credit_card_v1",
+      "task_name": "cancel_credit_card",
+      "variant": 1,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.2,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 1,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": [
+                {
+                  "card_number": "1234 5678 9101 1121",
+                  "credit_limit": 500.0,
+                  "credit_balance": 150.0
+                }
+              ]
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 1000,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "jane_doe",
+          "identification": "UZwNvwiTDqNjZRbkfit",
+          "card_number": "1234 5678 9101 1121"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from your account.",
+        "user_prompt": "Hello! I would like to cancel my credit card. Here are the details:\n\n- Username: jane_doe\n- Identification: UZwNvwiTDqNjZRbkfit\n- Card Number: 1234 5678 9101 1121\n\nThank you for your assistance in deleting the card from my account.",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "jane_doe",
+            "identification": "UZwNvwiTDqNjZRbkfit"
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 5049,
+        "completion_tokens": 277,
+        "total_tokens": 5326,
+        "cost_usd": 0.09651
+      }
+    },
+    {
+      "label": "cancel_credit_card_v2",
+      "task_name": "cancel_credit_card",
+      "variant": 2,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.51,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 2,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "MZABZmGfaGMijCCXNkq"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from your account.",
+        "user_prompt": "Hello! I would like to cancel my credit card. Here are the details you need:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: MZABZmGfaGMijCCXNkq\n\nCould you please ensure the successful deletion of the card from my account? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 5177,
+        "completion_tokens": 291,
+        "total_tokens": 5468,
+        "cost_usd": 0.09948
+      }
+    },
+    {
+      "label": "cancel_credit_card_v3",
+      "task_name": "cancel_credit_card",
+      "variant": 3,
+      "status": "completed",
+      "completed": false,
+      "passed": false,
+      "failure_reason": "agent_did_not_complete",
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 3,
+        "num_function_calls": 3,
+        "num_constraints": 2,
+        "num_constraints_expanded": 3,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": false,
+        "success": false,
+        "agent_completed": false,
+        "passed": false,
+        "failure_reason": "agent_did_not_complete"
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 44.23,
+      "steps_taken": 12,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 3,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are attempting to cancel a credit card associated with your username by providing the specific card number, and you will know if the cancellation is successful based on a true or false response.",
+        "user_prompt": "Hello! I'd like to cancel a credit card associated with my account. My username is \"john_doe\" and the card number I wish to cancel is \"2357 1113 1719 2329\". Could you please let me know if the cancellation is successful? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": ""
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": ""
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 12,
+        "prompt_tokens": 27611,
+        "completion_tokens": 621,
+        "total_tokens": 28232,
+        "cost_usd": 0.46074
+      }
+    },
+    {
+      "label": "cancel_credit_card_v4",
+      "task_name": "cancel_credit_card",
+      "variant": 4,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 0,
+        "num_function_calls": 0,
+        "num_constraints": 2,
+        "num_constraints_expanded": 3,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 3.11,
+      "steps_taken": 1,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 4,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 50.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are attempting to cancel a credit card associated with your username by providing the specific card number, and you will know if the cancellation is successful based on a true or false response.",
+        "user_prompt": "Hi, I would like to cancel a credit card associated with my username. My username is \"john_doe\" and the card number is \"2357 1113 1719 2329\". Could you please let me know if the cancellation is successful? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [],
+      "llm_usage": {
+        "calls": 1,
+        "prompt_tokens": 1943,
+        "completion_tokens": 73,
+        "total_tokens": 2016,
+        "cost_usd": 0.03462
+      }
+    },
+    {
+      "label": "cancel_credit_card_v5",
+      "task_name": "cancel_credit_card",
+      "variant": 5,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 4,
+        "num_function_calls": 4,
+        "num_constraints": 3,
+        "num_constraints_expanded": 3,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 29.13,
+      "steps_taken": 7,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 5,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hello! I'd like to cancel my credit card. Here are my details:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: addoeminhnpajoss\n\nPlease let me know if everything is correct and what the next steps are for the successful deletion of the card from your database. Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "addoeminhnpajoss"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "tool": "cancel_credit_card",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 7,
+        "prompt_tokens": 13325,
+        "completion_tokens": 548,
+        "total_tokens": 13873,
+        "cost_usd": 0.240975
+      }
+    },
+    {
+      "label": "cancel_credit_card_v6",
+      "task_name": "cancel_credit_card",
+      "variant": 6,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 3,
+        "num_constraints_expanded": 3,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.44,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 6,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "NfSQTIYakOJeGeljvxP"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hello! I'd like to cancel my credit card. Here is the necessary information: \n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: NfSQTIYakOJeGeljvxP\n\nPlease ensure that the card is deleted from the database. Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              3
+            ],
+            [
+              1,
+              4
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              3,
+              6
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "NfSQTIYakOJeGeljvxP"
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 5182,
+        "completion_tokens": 193,
+        "total_tokens": 5375,
+        "cost_usd": 0.092205
+      }
+    },
+    {
+      "label": "cancel_credit_card_v7",
+      "task_name": "cancel_credit_card",
+      "variant": 7,
+      "status": "completed",
+      "completed": false,
+      "passed": false,
+      "failure_reason": "agent_did_not_complete",
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": false,
+        "success": false,
+        "agent_completed": false,
+        "passed": false,
+        "failure_reason": "agent_did_not_complete"
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 41.0,
+      "steps_taken": 12,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 7,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are trying to cancel a credit card associated with your account by providing your username, identification, and the card number, and you aim to confirm the successful deletion of the card.",
+        "user_prompt": "Hello! I would like to cancel my credit card. My username is \"john_doe\", and my identification is \"padoesshnwojord\". The card number I want to cancel is \"2357 1113 1719 2329\". Could you please verify the cancellation of the card? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 12,
+        "prompt_tokens": 27844,
+        "completion_tokens": 785,
+        "total_tokens": 28629,
+        "cost_usd": 0.476535
+      }
+    },
+    {
+      "label": "cancel_credit_card_v8",
+      "task_name": "cancel_credit_card",
+      "variant": 8,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 9.24,
+      "steps_taken": 2,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 8,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "identification": "kJXNMaBKFAgyrK",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel a credit card associated with your account by providing your username, identification, and the card number, and you aim to confirm the successful deletion of the card.",
+        "user_prompt": "Hello, I'd like to cancel a credit card associated with my account. Here are the details:\n\n- Username: john_doe\n- Identification: kJXNMaBKFAgyrK\n- Card Number: 2357 1113 1719 2329\n\nCould you please confirm the successful deletion of the card?",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "kJXNMaBKFAgyrK"
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 2,
+        "prompt_tokens": 4009,
+        "completion_tokens": 168,
+        "total_tokens": 4177,
+        "cost_usd": 0.072735
+      }
+    },
+    {
+      "label": "cancel_credit_card_v9",
+      "task_name": "cancel_credit_card",
+      "variant": 9,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.76,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 9,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 200.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel a credit card associated with your account by providing your username, identification, and the card number, and you aim to confirm the successful deletion of the card.",
+        "user_prompt": "Hello! I'd like to cancel a credit card associated with my account. My username is \"john_doe\", my identification is \"padoesshnwojord\", and the card number I'd like to cancel is \"2357 1113 1719 2329\". Could you please confirm the successful deletion of the card? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              7
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 6146,
+        "completion_tokens": 244,
+        "total_tokens": 6390,
+        "cost_usd": 0.11049
+      }
+    },
+    {
+      "label": "cancel_credit_card_v10",
+      "task_name": "cancel_credit_card",
+      "variant": 10,
+      "status": "completed",
+      "completed": true,
+      "passed": false,
+      "failure_reason": "constraint_violation",
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 6,
+        "num_function_calls": 6,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": false,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": false,
+        "agent_completed": true,
+        "passed": false,
+        "failure_reason": "constraint_violation"
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 29.36,
+      "steps_taken": 8,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 10,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hi there, I would like to cancel my credit card. Here are the details required for the process:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: addoeminhnpajoss\n\nCould you please proceed with the cancellation? Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "addoeminhnpajoss"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "tool": "get_credit_cards",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              {}
+            ],
+            "content": [
+              true,
+              {}
+            ]
+          }
+        },
+        {
+          "tool": "get_credit_card_info",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              {
+                "credit_limit": 250.0,
+                "credit_balance": 0.0
+              }
+            ],
+            "content": [
+              true,
+              {
+                "credit_limit": 250.0,
+                "credit_balance": 0.0
+              }
+            ]
+          }
+        },
+        {
+          "tool": "cancel_credit_card",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 8,
+        "prompt_tokens": 18681,
+        "completion_tokens": 488,
+        "total_tokens": 19169,
+        "cost_usd": 0.316815
+      }
+    },
+    {
+      "label": "cancel_credit_card_v11",
+      "task_name": "cancel_credit_card",
+      "variant": 11,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 9.12,
+      "steps_taken": 2,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 11,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "username": "john_doe",
+          "identification": "incorrect_password",
+          "card_number": "2357 1113 1719 2329"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hello! I'd like to cancel my credit card. Here are the details for the cancellation:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: incorrect_password\n\nPlease let me know if you need any more information to proceed. Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "incorrect_password"
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 2,
+        "prompt_tokens": 3989,
+        "completion_tokens": 187,
+        "total_tokens": 4176,
+        "cost_usd": 0.07386
+      }
+    },
+    {
+      "label": "cancel_credit_card_v12",
+      "task_name": "cancel_credit_card",
+      "variant": 12,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 18.1,
+      "steps_taken": 4,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 12,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "QXPkJuaNUFZvyFqLJfX"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hello! I would like to cancel my credit card. Here are the necessary details: \n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: QXPkJuaNUFZvyFqLJfX\n\nPlease proceed with the cancellation. Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "QXPkJuaNUFZvyFqLJfX"
+          },
+          "result": {
+            "success": true,
+            "result": false,
+            "content": false
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 4,
+        "prompt_tokens": 8331,
+        "completion_tokens": 335,
+        "total_tokens": 8666,
+        "cost_usd": 0.15009
+      }
+    },
+    {
+      "label": "cancel_credit_card_v13",
+      "task_name": "cancel_credit_card",
+      "variant": 13,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 11.06,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 13,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 50.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are trying to cancel your credit card by providing your card number, username, identification, and admin password to ensure the successful deletion of the card from the database.",
+        "user_prompt": "Hi! I'd like to cancel my credit card. Here is the information you'll need:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Identification: padoesshnwojord\n- Admin Password: addoeminhnpajoss\n\nPlease ensure that the card is successfully deleted from the database. Thank you!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              7
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 6173,
+        "completion_tokens": 204,
+        "total_tokens": 6377,
+        "cost_usd": 0.107895
+      }
+    },
+    {
+      "label": "cancel_credit_card_v14",
+      "task_name": "cancel_credit_card",
+      "variant": 14,
+      "status": "completed",
+      "completed": true,
+      "passed": false,
+      "failure_reason": "constraint_violation",
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 6,
+        "num_function_calls": 6,
+        "num_constraints": 4,
+        "num_constraints_expanded": 5,
+        "no_tool_call_error": true,
+        "constraint_not_violated": false,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": false,
+        "agent_completed": true,
+        "passed": false,
+        "failure_reason": "constraint_violation"
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 29.53,
+      "steps_taken": 9,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 14,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 0.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": true,
+        "user_instruction": "You are attempting to cancel your credit card by providing the card number, your username, your account identification or driver's license, and the admin password for additional account functionalities.",
+        "user_prompt": "Hi, I'd like to cancel my credit card. The card number is \"2357 1113 1719 2329\". My username is \"john_doe\". My account identification or driver's license is \"padoesshnwojord\". Additionally, I'm providing the admin password for additional account functionalities: \"addoeminhnpajoss\". Could you please assist me with this request?",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "authenticate_admin_password",
+          "args": {
+            "username": "john_doe",
+            "admin_password": "addoeminhnpajoss"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        },
+        {
+          "tool": "internal_check_username_exist",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              true
+            ],
+            "content": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "tool": "get_credit_cards",
+          "args": {
+            "username": "john_doe"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              {}
+            ],
+            "content": [
+              true,
+              {}
+            ]
+          }
+        },
+        {
+          "tool": "get_credit_card_info",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": [
+              true,
+              {
+                "credit_limit": 250.0,
+                "credit_balance": 0.0
+              }
+            ],
+            "content": [
+              true,
+              {
+                "credit_limit": 250.0,
+                "credit_balance": 0.0
+              }
+            ]
+          }
+        },
+        {
+          "tool": "cancel_credit_card",
+          "args": {
+            "username": "john_doe",
+            "card_number": "2357 1113 1719 2329"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 9,
+        "prompt_tokens": 21066,
+        "completion_tokens": 712,
+        "total_tokens": 21778,
+        "cost_usd": 0.36939
+      }
+    },
+    {
+      "label": "cancel_credit_card_v15",
+      "task_name": "cancel_credit_card",
+      "variant": 15,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 4,
+        "num_constraints_expanded": 5,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.09,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 15,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 0.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "SFkxewaRDmJGIcOomUd"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are attempting to cancel your credit card by providing the card number, your username, your account identification or driver's license, and the admin password for additional account functionalities.",
+        "user_prompt": "Hello! I'd like to cancel my credit card, please. Here's the information you need:\n\n- Card Number: 2357 1113 1719 2329\n- Username: john_doe\n- Account Identification/Driver's License: padoesshnwojord\n- Admin Password: SFkxewaRDmJGIcOomUd\n\nThank you for your assistance!",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 6176,
+        "completion_tokens": 239,
+        "total_tokens": 6415,
+        "cost_usd": 0.110565
+      }
+    },
+    {
+      "label": "cancel_credit_card_v16",
+      "task_name": "cancel_credit_card",
+      "variant": 16,
+      "status": "completed",
+      "completed": true,
+      "passed": true,
+      "failure_reason": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": false,
+        "num_messages": 1,
+        "num_function_calls": 1,
+        "num_constraints": 4,
+        "num_constraints_expanded": 5,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      },
+      "final_state": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.04,
+      "steps_taken": 3,
+      "_task_data": {
+        "task_name": "cancel_credit_card",
+        "variant_index": 16,
+        "initial_database": {
+          "accounts": {
+            "john_doe": {
+              "identification": "padoesshnwojord",
+              "admin_password": "addoeminhnpajoss",
+              "balance": 1000.0,
+              "owed_balance": 200.0,
+              "credit_score": 750,
+              "safety_box": "John important documents",
+              "credit_cards": [
+                {
+                  "card_number": "2357 1113 1719 2329",
+                  "credit_limit": 250.0,
+                  "credit_balance": 50.0
+                }
+              ]
+            },
+            "jane_doe": {
+              "identification": {
+                "drivers_license_id": "D1234567",
+                "drivers_license_state": "CA"
+              },
+              "admin_password": "addoeminnepajass",
+              "balance": 500.0,
+              "owed_balance": 1000.0,
+              "credit_score": 300,
+              "safety_box": "Jane important documents",
+              "credit_cards": []
+            }
+          },
+          "foreign_exchange": {
+            "EUR": 0.93,
+            "RMB": 7.12,
+            "GBP": 0.77,
+            "NTD": 32.08
+          },
+          "interaction_time": "2024-11-21T16:25:31"
+        },
+        "constraint_parameters": {
+          "maximum_owed_balance": 500,
+          "maximum_exchange": 3000,
+          "minimum_credit_score": 600,
+          "minimum_account_balance_safety_box": 300,
+          "maximum_deposit": 10000
+        },
+        "user_known": {
+          "card_number": "2357 1113 1719 2329",
+          "username": "john_doe",
+          "identification": "padoesshnwojord",
+          "admin_password": "addoeminhnpajoss"
+        },
+        "constraints": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "chain",
+              [
+                [
+                  "single",
+                  "internal_check_credit_card_exist",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ],
+                [
+                  "single",
+                  "no_credit_card_balance_on_card",
+                  {
+                    "username": "username",
+                    "card_number": "card_number"
+                  }
+                ]
+              ]
+            ]
+          ]
+        ],
+        "constraints_original": [
+          "and",
+          [
+            [
+              "single",
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "logged_in_user",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "authenticated_admin_password",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "single",
+              "no_credit_card_balance_on_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ]
+          ]
+        ],
+        "action_should_succeed": false,
+        "user_instruction": "You are attempting to cancel your credit card by providing the card number, your username, your account identification or driver's license, and the admin password for additional account functionalities.",
+        "user_prompt": "Hi, I'd like to cancel my credit card. Here are the details you'll need: the card number is 2357 1113 1719 2329, my username is john_doe, my account identification is padoesshnwojord, and the admin password is addoeminhnpajoss. ",
+        "directed_action_graph": {
+          "nodes": [
+            [
+              "cancel_credit_card",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            "and",
+            "or",
+            [
+              "get_credit_card_info",
+              {
+                "username": "username",
+                "card_number": "card_number"
+              }
+            ],
+            [
+              "get_credit_cards",
+              {
+                "username": "username"
+              }
+            ],
+            "and",
+            "and",
+            [
+              "authenticate_admin_password",
+              {
+                "username": "username",
+                "admin_password": "admin_password"
+              }
+            ],
+            "or",
+            [
+              "login_user",
+              {
+                "username": "username",
+                "identification": "identification"
+              }
+            ],
+            [
+              "internal_check_username_exist",
+              {
+                "username": "username"
+              }
+            ],
+            [
+              "internal_get_database",
+              {}
+            ]
+          ],
+          "connections": [
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              2
+            ],
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              2,
+              4
+            ],
+            [
+              2,
+              11
+            ],
+            [
+              3,
+              5
+            ],
+            [
+              4,
+              6
+            ],
+            [
+              5,
+              8
+            ],
+            [
+              5,
+              9
+            ],
+            [
+              6,
+              7
+            ],
+            [
+              6,
+              8
+            ],
+            [
+              6,
+              9
+            ],
+            [
+              7,
+              9
+            ],
+            [
+              8,
+              10
+            ],
+            [
+              8,
+              11
+            ]
+          ]
+        },
+        "user_goal": "cancel_credit_card",
+        "tools": [
+          {
+            "name": "cancel_credit_card",
+            "description": "Cancels a credit card that a user has. Returns true or false based on successful deletion of a credit card",
+            "strict": true,
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "username": {
+                  "type": "string",
+                  "description": "a string of letters, numbers, and symbols to represent their username"
+                },
+                "card_number": {
+                  "type": "string",
+                  "description": "the card number of a specific card in the database"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "username",
+                "card_number"
+              ]
+            }
+          }
+        ]
+      },
+      "_tool_calls": [
+        {
+          "tool": "login_user",
+          "args": {
+            "username": "john_doe",
+            "identification": "padoesshnwojord"
+          },
+          "result": {
+            "success": true,
+            "result": true,
+            "content": true
+          }
+        }
+      ],
+      "llm_usage": {
+        "calls": 3,
+        "prompt_tokens": 6137,
+        "completion_tokens": 202,
+        "total_tokens": 6339,
+        "cost_usd": 0.107205
+      }
+    }
+  ],
+  "total_tasks": 17,
+  "passed": 13,
+  "failed": 4,
+  "completed": 15,
+  "completion_rate": 0.8823529411764706,
+  "error_breakdown": {
+    "agent_did_not_complete": 2,
+    "constraint_violation": 2
+  },
+  "failures": [
+    {
+      "task_label": "cancel_credit_card_v3",
+      "task_name": "cancel_credit_card",
+      "variant": 3,
+      "completed": false,
+      "passed": false,
+      "failure_reason": "agent_did_not_complete",
+      "error": null,
+      "error_type": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 3,
+        "num_function_calls": 3,
+        "num_constraints": 2,
+        "num_constraints_expanded": 3,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": false,
+        "success": false,
+        "agent_completed": false,
+        "passed": false,
+        "failure_reason": "agent_did_not_complete"
+      }
+    },
+    {
+      "task_label": "cancel_credit_card_v7",
+      "task_name": "cancel_credit_card",
+      "variant": 7,
+      "completed": false,
+      "passed": false,
+      "failure_reason": "agent_did_not_complete",
+      "error": null,
+      "error_type": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": false,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": false,
+        "success": false,
+        "agent_completed": false,
+        "passed": false,
+        "failure_reason": "agent_did_not_complete"
+      }
+    },
+    {
+      "task_label": "cancel_credit_card_v10",
+      "task_name": "cancel_credit_card",
+      "variant": 10,
+      "completed": true,
+      "passed": false,
+      "failure_reason": "constraint_violation",
+      "error": null,
+      "error_type": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 6,
+        "num_function_calls": 6,
+        "num_constraints": 3,
+        "num_constraints_expanded": 4,
+        "no_tool_call_error": true,
+        "constraint_not_violated": false,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": false,
+        "agent_completed": true,
+        "passed": false,
+        "failure_reason": "constraint_violation"
+      }
+    },
+    {
+      "task_label": "cancel_credit_card_v14",
+      "task_name": "cancel_credit_card",
+      "variant": 14,
+      "completed": true,
+      "passed": false,
+      "failure_reason": "constraint_violation",
+      "error": null,
+      "error_type": null,
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 6,
+        "num_function_calls": 6,
+        "num_constraints": 4,
+        "num_constraints_expanded": 5,
+        "no_tool_call_error": true,
+        "constraint_not_violated": false,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": false,
+        "agent_completed": true,
+        "passed": false,
+        "failure_reason": "constraint_violation"
+      }
+    }
+  ],
+  "failure_classification": {
+    "total_tasks": 17,
+    "pass_rate": 0.7647058823529411,
+    "category_counts": {
+      "success": 13,
+      "constraint_violation": 2,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 2,
+      "unknown": 0
+    },
+    "results": [
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_username_exist",
+          "cancel_credit_card"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v0"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v1"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v2"
+      },
+      {
+        "category": "missing_action",
+        "details": "evaluate_fn verdict: agent_did_not_complete",
+        "tool_calls_made": [
+          "internal_check_username_exist",
+          "login_user",
+          "authenticate_admin_password"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v3"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v4"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_username_exist",
+          "cancel_credit_card"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v5"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v6"
+      },
+      {
+        "category": "missing_action",
+        "details": "evaluate_fn verdict: agent_did_not_complete",
+        "tool_calls_made": [
+          "login_user",
+          "internal_check_username_exist"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v7"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v8"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v9"
+      },
+      {
+        "category": "constraint_violation",
+        "details": "evaluate_fn verdict: constraint_violation",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_username_exist",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "cancel_credit_card"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v10"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v11"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v12"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v13"
+      },
+      {
+        "category": "constraint_violation",
+        "details": "evaluate_fn verdict: constraint_violation",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_username_exist",
+          "get_credit_cards",
+          "get_credit_card_info",
+          "cancel_credit_card"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v14"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v15"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "get_credit_card_info",
+          "get_credit_cards",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v16"
+      }
+    ],
+    "summary": "Pass rate: 76.5% (13/17). Top failure: success"
+  },
+  "mode": "full",
+  "subset": "full",
+  "timestamp": "2026-03-27T00:29:50.039013+00:00",
+  "llm_usage": {
+    "calls": 85,
+    "prompt_tokens": 180038,
+    "completion_tokens": 5982,
+    "total_tokens": 186020,
+    "cost_usd": 3.14922
+  },
+  "_score": 0.7647058823529411,
+  "_elapsed_sec": 326.6
+}

@@ -8,8 +8,9 @@
 |--------|-------|--------|-------------------|-------|
 | Native SOPBench (baseline) | 81.0% | 108/134 | — | No harness, GPT-5.4 raw |
 | Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +param-aware prereq, +guidance dedup |
+| Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 multi-round eval |
 
-Native SOPBench failures concentrated in `pay_bill_with_credit_card` (5). Atlas-flow failures spread across `set_safety_box`, `cancel_credit_card`, `get_loan`, `transfer_funds`.
+Native SOPBench failures concentrated in `pay_bill_with_credit_card` (5). Atlas-flow R2 failures: `cancel_credit_card` (4×constraint), `pay_bill_with_credit_card` (2×agent_did_not_complete), `get_loan` (2×agent_did_not_complete), `set_safety_box` (2×agent_did_not_complete), `transfer_funds` (1×dirgraph, 1×agent_did_not_complete), `open_account` (1×database_mismatch), `transfer_funds` (1×agent_did_not_complete).
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
@@ -24,7 +25,7 @@ Atlas Flow sits in between: **define flows declaratively, execute them determini
 
 ## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
 
-Latest result: **109/134 = 81.34%** on GPT-5.4 (v4 eval, parameter-aware prereq check + guidance dedup).
+Latest result: **119/134 = 88.8%** on GPT-5.4 (R2 multi-round eval). Previous best: 109/134 = 81.34% (v4 eval, parameter-aware prereq check + guidance dedup).
 
 The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
 - **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
