@@ -9,7 +9,8 @@
 | Native SOPBench (baseline) | 81.0% | 108/134 | — | No harness, GPT-5.4 raw |
 | Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +param-aware prereq, +guidance dedup |
 | Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 multi-round eval |
-| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18 |
+| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18 (no tool call limit) |
+| Atlas-flow DAG engine R5 | **93.3%** | **125/134** | 1 | R4 + max_tool_calls=10 (SOPBench standard) |
 
 Native SOPBench failures concentrated in `pay_bill_with_credit_card` (5). Atlas-flow R2 failures: `cancel_credit_card` (4×constraint), `pay_bill_with_credit_card` (2×agent_did_not_complete), `get_loan` (2×agent_did_not_complete), `set_safety_box` (2×agent_did_not_complete), `transfer_funds` (1×dirgraph, 1×agent_did_not_complete), `open_account` (1×database_mismatch), `transfer_funds` (1×agent_did_not_complete).
 
@@ -26,7 +27,7 @@ Atlas Flow sits in between: **define flows declaratively, execute them determini
 
 ## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
 
-Latest result: **127/134 = 94.8%** on GPT-5.4 (R4, max_steps 15→18). Previous best: 119/134 = 88.8% (R2 multi-round eval).
+Latest result: **125/134 = 93.3%** on GPT-5.4 (R5, max_tool_calls=10, SOPBench standard). Previous: 127/134 = 94.8% (R4, no tool call limit).
 
 The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
 - **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
@@ -34,7 +35,7 @@ The DAG engine correctly enforces SOPBench's directed action graph prerequisites
 
 Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
 
-Progress: 47% → 80% → 81.3% → 88.8% → **94.8%**. Remaining ~5% failures: cancel_credit_card (evaluator constraint matching), agent_did_not_complete (step-budget edge cases).
+Progress: 47% → 80% → 81.3% → 88.8% → 94.8% → **93.3%** (R5 with SOPBench-standard max_tool_calls=10). Remaining ~7% failures: pay_bill/pay_loan tasks needing >10 tool calls, cancel_credit_card (evaluator constraint matching).
 
 ### Harness Engineering Principles
 

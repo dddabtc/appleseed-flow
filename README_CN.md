@@ -9,7 +9,8 @@
 | Native SOPBench (基线) | 81.0% | 108/134 | — | 无 harness，GPT-5.4 裸跑 |
 | Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +参数感知前置检查, +guidance 按节点去重 |
 | Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 多轮 eval |
-| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18 |
+| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18（无 tool call 次数限制） |
+| Atlas-flow DAG engine R5 | **93.3%** | **125/134** | 1 | R4 + max_tool_calls=10（SOPBench 标准） |
 
 R2 失败分布：`cancel_credit_card` (4×constraint), `agent_did_not_complete` (9), `database_mismatch` (1), `dirgraph_violation` (1)。
 
@@ -26,7 +27,7 @@ Atlas Flow 介于两者之间：**以声明方式定义流程，以确定性方�
 
 ## 当前重点 (Current Focus): SOPBench 银行领域 — DAG 引擎 + Harness 工程
 
-最新结果: 在 GPT-5.4 上达到 **127/134 = 94.8%**（R4，max_steps 15→18）。前一最佳: 119/134 = 88.8%（R2 多轮 eval）。
+最新结果: 在 GPT-5.4 上达到 **125/134 = 93.3%**（R5，max_tool_calls=10，SOPBench 标准）。前一结果: 127/134 = 94.8%（R4，无 tool call 次数限制）。
 
 DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (directed action graph) 前置条件：
 - **LLM 调用前**: `format_step_guidance` 将正确的顺序约束注入到提示中。
@@ -34,7 +35,7 @@ DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (dire
 
 这两个层面都模仿了 SOPBench 的 `dfscheck_called_functions` 逻辑 (AND = 所有子节点, OR = 至少一个子节点)。
 
-进展：47% → 80% → 81.3% → 88.8% → **94.8%**。剩余 ~5% 失败：cancel_credit_card（evaluator 约束匹配）、agent_did_not_complete（步数边缘 task）。
+进展：47% → 80% → 81.3% → 88.8% → 94.8% → **93.3%**（R5，SOPBench 标准 max_tool_calls=10）。剩余 ~7% 失败：pay_bill/pay_loan 类任务需要 >10 次 tool call、cancel_credit_card（evaluator 约束匹配）。
 
 ### Harness 工程原则
 
