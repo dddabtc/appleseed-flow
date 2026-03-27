@@ -105,6 +105,11 @@ Before pushing:
 - `DESIGN_AUTORESEARCH_SOPBENCH.md` — design document with P0-P7
 - `data/bank_tasks.json` — 134 bank benchmark tasks
 
+### 11. Subagent timeout
+- atlas-flow subagents that modify code + run pytest: `runTimeoutSeconds=900` (15 min)
+- atlas-flow subagents that only read/check: `runTimeoutSeconds=120` (2 min)
+- Never use 30s or 60s for anything that touches code
+
 ## Anti-patterns (things that went wrong before)
 
 1. **Hand-writing Python autoresearch loop** — violated P0, wasted a session
