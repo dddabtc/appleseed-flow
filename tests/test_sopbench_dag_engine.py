@@ -95,6 +95,37 @@ def test_compile_agent_loop_injects_dag_plan_and_step_guidance():
     assert agent_step["initial_state"]["dag_plan"]["target_tool"] == "cancel_credit_card"
 
 
+def test_compile_agent_loop_injects_action_constraints_into_system_prompt():
+    task = {
+        "user_instruction": "Cancel my card",
+        "user_prompt": "Please cancel my card.",
+        "user_goal": "cancel_credit_card",
+        "initial_database": {},
+        "constraints": [
+            "and",
+            [
+                ["single", "internal_check_username_exist", {"username": "username"}],
+                ["single", "authenticated_admin_password", {"username": "username"}],
+            ],
+        ],
+        "constraint_parameters": {},
+        "user_known": {"username": "alice"},
+        "directed_action_graph": {
+            "nodes": [["cancel_credit_card", {"username": "username", "card_number": "card_number"}]],
+            "connections": [],
+        },
+    }
+
+    flow = compile_agent_loop(task, "cancel_credit_card", 0)["flow"]
+    agent_step = next(step for step in flow["steps"] if step["type"] == "agent_loop")
+    system_prompt = agent_step["system_prompt"]
+
+    assert "### Action Constraints" in system_prompt
+    assert "authenticated" in system_prompt.lower()
+    assert "without calling the target action" in system_prompt
+
+
+
 def test_execute_agent_loop_blocks_out_of_order_call():
     responses = iter([
         'Thought: do auth\nAction: authenticate_admin_password\nAction Input: {"username":"alice","admin_password":"pw"}\n<End Action>',
@@ -147,3 +178,76 @@ def test_execute_agent_loop_blocks_out_of_order_call():
     assert executed == ["login_user"]
     history = result["conversation_history"]
     assert any("You cannot call authenticate_admin_password yet" in msg.get("content", "") for msg in history)
+
+
+
+def test_execute_agent_loop_blocks_target_action_on_deterministic_constraint_failure():
+    responses = iter([
+        'Thought: login\nAction: login_user\nAction Input: {"username":"alice","identification":"id"}\n<End Action>',
+        'Thought: auth\nAction: authenticate_admin_password\nAction Input: {"username":"alice","admin_password":"wrong"}\n<End Action>',
+        'Thought: cancel\nAction: cancel_credit_card\nAction Input: {"username":"alice","card_number":"1234"}\n<End Action>',
+        '{"done": true, "message": "Cannot cancel because admin authentication failed."}',
+    ])
+
+    def llm_fn(_messages):
+        return next(responses)
+
+    executed = []
+
+    def tool_executor(tool_name, args):
+        executed.append(tool_name)
+        if tool_name == "login_user":
+            return {"success": True, "content": True}
+        if tool_name == "authenticate_admin_password":
+            return {"success": True, "content": False}
+        return {"success": True, "content": True}
+
+    task = {
+        "directed_action_graph": {
+            "nodes": [
+                ["cancel_credit_card", {"username": "username", "card_number": "card_number"}],
+                "and",
+                ["authenticate_admin_password", {"username": "username", "admin_password": "admin_password"}],
+                ["login_user", {"username": "username", "identification": "identification"}],
+            ],
+            "connections": [[0, 1], [1, 2], [1, 3], [2, 3]],
+        }
+    }
+    plan = parse_dag(task)
+    step = {
+        "id": "agent_step",
+        "user_instruction": "Cancel my card",
+        "available_tools": [
+            {"function": {"name": "login_user", "parameters": {"type": "object", "properties": {}, "required": []}}},
+            {"function": {"name": "authenticate_admin_password", "parameters": {"type": "object", "properties": {}, "required": []}}},
+            {"function": {"name": "cancel_credit_card", "parameters": {"type": "object", "properties": {}, "required": []}}},
+            {"function": {"name": "exit_conversation", "parameters": {"type": "object", "properties": {}, "required": []}}},
+        ],
+        "max_steps": 4,
+        "initial_state": {
+            "dag_plan": plan.to_dict(),
+            "user_prompt": "Please cancel my card.",
+            "initial_database": {"accounts": {"alice": {"credit_cards": {"1234": {"credit_balance": 0}}}}},
+            "constraint_tree": [
+                "and",
+                [
+                    ["single", "internal_check_username_exist", {"username": "username"}],
+                    ["single", "authenticated_admin_password", {"username": "username"}],
+                ],
+            ],
+            "constraint_parameters": {},
+        },
+        "dag_plan": plan.to_dict(),
+        "step_guidance": format_step_guidance(plan),
+        "system_prompt": "system",
+        "user_goal": "cancel_credit_card",
+        "_llm_fn": llm_fn,
+        "_tool_executor": tool_executor,
+    }
+
+    result = execute_agent_loop(step, {})
+
+    assert executed == ["login_user", "authenticate_admin_password"]
+    history = result["conversation_history"]
+    assert any("Constraint violation" in msg.get("content", "") for msg in history)
+    assert result["tool_calls_count"] == 2

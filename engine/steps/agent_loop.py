@@ -289,6 +289,29 @@ def _constraint_failures_allow_early_done(failures: list[dict[str, Any]]) -> boo
     return False
 
 
+def _deterministic_constraint_failures(failures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Return only failures that are deterministically false (not unknown/pending)."""
+    deterministic: list[dict[str, Any]] = []
+    for failure in failures or []:
+        if failure.get("actual") is False:
+            deterministic.append(failure)
+    return deterministic
+
+
+def _format_constraint_violation_observation(failure: dict[str, Any]) -> str:
+    """Format a constraint-audit rejection as a user Observation string."""
+    constraint_type = failure.get("type", "constraint")
+    details = failure.get("actual")
+    if isinstance(details, dict):
+        detail_str = json.dumps(details, ensure_ascii=False, sort_keys=True)
+    else:
+        detail_str = str(details)
+    return (
+        f"Observation: Constraint violation — {constraint_type} failed ({detail_str}). "
+        "The target action cannot succeed. You should complete the task and report the failure."
+    )
+
+
 def _constraint_gate_decision(
     step: dict[str, Any],
     initial_state: dict[str, Any],
@@ -757,13 +780,6 @@ def execute_agent_loop(
             "ts": time.time(),
         })
 
-        # Record the agent's decision in ReAct format
-        thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
-        conversation_history.append({
-            "role": "assistant",
-            "content": thought_text,
-        })
-
         if constraint_gate:
             log_payload = {
                 "task_name": constraint_gate.get("task_name"),
@@ -773,6 +789,57 @@ def execute_agent_loop(
                 "constraint_parameters": constraint_gate.get("constraint_parameters"),
             }
             logger.info("Constraint gate decision: %s", json.dumps(log_payload, ensure_ascii=False, default=str))
+
+        # ── R7v3: Pre-execution constraint audit for target action ──────
+        # If the agent wants to call the target action but constraints are
+        # deterministically failed, block the call with a correction
+        # observation (same pattern as DAG prerequisite blocking).
+        # Does NOT consume a tool_call count; consumes a step.
+        if (
+            constraint_gate
+            and constraint_gate.get("decision") == "block"
+            and _constraint_failures_allow_early_done(constraint_gate.get("constraint_failures") or [])
+        ):
+            _det_failures = _deterministic_constraint_failures(
+                constraint_gate.get("constraint_failures") or []
+            )
+            # Use first deterministic failure for the observation message
+            _obs_msg = (
+                _format_constraint_violation_observation(_det_failures[0])
+                if _det_failures
+                else (
+                    "Observation: Constraint violation — constraint check failed. "
+                    "The target action cannot succeed. "
+                    "You should complete the task and report the failure."
+                )
+            )
+            conversation_history.append({
+                "role": "assistant",
+                "content": f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+            })
+            conversation_history.append({
+                "role": "user",
+                "content": _obs_msg,
+            })
+            logger.warning(
+                "Step %d: R7v3 constraint audit blocked %s — %s",
+                steps_taken, tool_name, _obs_msg,
+            )
+            _write_trace(trace_file, {
+                "step": steps_taken, "phase": "r7v3_constraint_block",
+                "tool": tool_name, "args": tool_args,
+                "constraint_failures": _det_failures,
+                "ts": time.time(),
+            })
+            # Consume a step but NOT a tool_call
+            continue
+
+        # Record the agent's decision in ReAct format
+        thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
+        conversation_history.append({
+            "role": "assistant",
+            "content": thought_text,
+        })
 
         # Execute the tool
         try:

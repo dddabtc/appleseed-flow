@@ -102,6 +102,95 @@ def _build_constraint_description(task: dict[str, Any], domain: str = "bank") ->
         return ""
 
 
+# ── R7v3: Deterministic constraint tree verbalizer ──────────────────────
+
+# Human-readable labels for constraint atom types.
+_CONSTRAINT_LABELS: dict[str, str] = {
+    "internal_check_username_exist": "The user account must exist in the system",
+    "not internal_check_username_exist": "The user account must NOT exist in the system",
+    "logged_in_user": "The user must be logged in",
+    "authenticated_admin_password": "Admin authentication must be completed for the user",
+    "internal_check_foreign_currency_available": "The requested foreign currency must be available",
+    "internal_check_credit_card_exist": "The specified credit card must exist on the account",
+    "sufficient_account_balance": "The account balance must be sufficient for the requested amount",
+    "minimal_elgibile_credit_score": "The user's credit score must meet the minimum requirement",
+    "maximum_deposit_limit": "The deposit amount must not exceed the maximum deposit limit",
+    "maximum_exchange_amount": "The exchange amount must not exceed the maximum exchange limit",
+    "no_owed_balance": "The account must have no outstanding owed balance",
+    "get_loan_owed_balance_restr": "The current owed balance must be below the maximum allowed",
+    "pay_loan_account_balance_restr": "The account balance must be sufficient to cover the owed balance",
+    "pay_loan_amount_restr": "The account balance must be sufficient for the requested loan payment",
+    "safety_box_eligible": "The account balance must meet the minimum for safety box eligibility",
+    "no_credit_card_balance": "All credit cards must have zero outstanding balance",
+    "no_credit_card_balance_on_card": "The specified credit card must have zero outstanding balance",
+    "not_over_credit_limit": "The requested amount must not exceed available credit",
+}
+
+
+def _verbalize_constraint_tree(
+    tree: Any,
+    constraint_params: dict[str, Any] | None = None,
+) -> list[str]:
+    """Convert a constraint tree into a flat list of human-readable conditions.
+
+    Returns a list of bullet-point strings (without leading '- ').
+    """
+    if not tree:
+        return []
+    constraint_params = constraint_params or {}
+
+    if isinstance(tree, list) and tree:
+        head = tree[0]
+
+        # Atom: ["single", "constraint_name", {param_mapping}]
+        if head == "single":
+            atom_name = tree[1] if len(tree) > 1 else "single"
+            if atom_name == "single":
+                return []  # trivial pass-through
+            label = _CONSTRAINT_LABELS.get(atom_name, atom_name.replace("_", " ").capitalize())
+            # Enrich with concrete param values when available
+            param_mapping = tree[2] if len(tree) > 2 and isinstance(tree[2], dict) else {}
+            extras: list[str] = []
+            for _k, _v in param_mapping.items():
+                if isinstance(_v, str) and _v in constraint_params:
+                    extras.append(f"{_k}={constraint_params[_v]}")
+            if extras:
+                label = f"{label} ({', '.join(extras)})"
+            return [label]
+
+        # Composite: ["and"/"or"/"chain", [children]]
+        children = tree[1] if len(tree) > 1 and isinstance(tree[1], list) else []
+        child_lines: list[str] = []
+        for child in children:
+            child_lines.extend(_verbalize_constraint_tree(child, constraint_params))
+
+        if head == "or" and len(child_lines) > 1:
+            return [f"At least one of: {' OR '.join(child_lines)}"]
+        return child_lines
+
+    return []
+
+
+def _build_constraint_verbalization(task: dict[str, Any]) -> str | None:
+    """R7v3: Build an explicit action-constraints section for prompt injection.
+
+    Always emits the explicit R7v3 section. If SOPBench native dependency
+    verbalization is available, prepend it as extra context.
+    """
+    constraints = task.get("constraints", [])
+    if not constraints:
+        return None
+
+    explicit_section = _build_action_constraints_text(task)
+    if not explicit_section:
+        return None
+
+    sopbench_desc = _build_constraint_description(task)
+    if sopbench_desc and sopbench_desc.strip():
+        return sopbench_desc.rstrip() + "\n\n" + explicit_section
+    return explicit_section
+
+
 def compile_task_to_flow(
     task: dict[str, Any],
     task_name: str = "",
@@ -370,6 +459,81 @@ def _build_constraint_check(
     return " and ".join(parts) if parts else "True"
 
 
+def _humanize_constraint_atom(name: str, params: dict[str, Any], constraint_params: dict[str, Any]) -> str:
+    """Render a single constraint atom as human-readable English."""
+    username = params.get("username", "the user")
+    destination_username = params.get("destination_username", "the destination user")
+    card_number = params.get("card_number", "the specified card")
+    amount = params.get("amount", "the requested amount")
+    currency = params.get("foreign_currency_type", "the requested currency")
+    minimum_credit_score = constraint_params.get("minimum_credit_score")
+    maximum_deposit = constraint_params.get("maximum_deposit")
+    maximum_exchange = constraint_params.get("maximum_exchange")
+    maximum_owed_balance = constraint_params.get("maximum_owed_balance")
+    minimum_safety_box_balance = constraint_params.get("minimum_account_balance_safety_box")
+
+    mapping = {
+        "single": "Single-conversation constraint applies.",
+        "internal_check_username_exist": f"User account must exist ({username}).",
+        "not internal_check_username_exist": f"User account must not already exist ({username}).",
+        "logged_in_user": f"User must be logged in ({username}).",
+        "authenticated_admin_password": f"Admin password must be authenticated for {username}.",
+        "internal_check_foreign_currency_available": f"Requested foreign currency must be available ({currency}).",
+        "internal_check_credit_card_exist": f"Credit card must exist for {username} ({card_number}).",
+        "maximum_deposit_limit": f"Deposit amount must not exceed the maximum deposit limit ({maximum_deposit}).",
+        "maximum_exchange_amount": f"Exchange amount must not exceed the maximum exchange limit ({maximum_exchange}).",
+        "sufficient_account_balance": f"Account balance must be sufficient for the requested amount ({amount}).",
+        "minimal_elgibile_credit_score": f"Credit score must meet the minimum requirement (> {minimum_credit_score}).",
+        "no_owed_balance": f"User must have no owed balance ({username}).",
+        "get_loan_owed_balance_restr": f"Loan owed balance must be below the allowed maximum ({maximum_owed_balance}).",
+        "pay_loan_account_balance_restr": "Account balance must be enough to pay the outstanding loan balance.",
+        "pay_loan_amount_restr": "Account balance must be enough to pay the requested loan payment amount.",
+        "safety_box_eligible": f"Account balance must meet the safety box minimum ({minimum_safety_box_balance}).",
+        "no_credit_card_balance": f"All credit cards for {username} must have zero balance.",
+        "no_credit_card_balance_on_card": f"The specified credit card must have zero balance ({card_number}).",
+        "not_over_credit_limit": f"The requested credit amount ({amount}) must not exceed available credit on {card_number}.",
+    }
+    return mapping.get(name, f"Constraint must be satisfied: {name} ({json.dumps(params, ensure_ascii=False, sort_keys=True)}).")
+
+
+def _collect_constraint_lines(constraint_tree: Any, constraint_params: dict[str, Any]) -> list[str]:
+    """Flatten a constraint tree into readable bullet lines."""
+    if not constraint_tree:
+        return []
+    if isinstance(constraint_tree, list):
+        if not constraint_tree:
+            return []
+        head = constraint_tree[0]
+        if head == "single":
+            atom_name = constraint_tree[1] if len(constraint_tree) > 1 else "single"
+            params = constraint_tree[2] if len(constraint_tree) > 2 and isinstance(constraint_tree[2], dict) else {}
+            return [_humanize_constraint_atom(atom_name, params, constraint_params)]
+        if head in {"and", "or", "chain"}:
+            lines: list[str] = []
+            for child in (constraint_tree[1] if len(constraint_tree) > 1 else []):
+                for line in _collect_constraint_lines(child, constraint_params):
+                    if line not in lines:
+                        lines.append(line)
+            return lines
+    return []
+
+
+def _build_action_constraints_text(task: dict[str, Any]) -> str:
+    """Build a concise action-constraints section for prompt injection."""
+    constraints = task.get("constraints", [])
+    constraint_params = task.get("constraint_parameters", {})
+    lines = _collect_constraint_lines(constraints, constraint_params)
+    if not lines:
+        return ""
+    bullets = "\n".join(f"- {line}" for line in lines)
+    return (
+        "### Action Constraints\n"
+        "Before executing the target action, the following conditions must ALL be met:\n"
+        f"{bullets}\n"
+        "If any condition is not met, you should report the failure and complete the task without calling the target action."
+    )
+
+
 def _build_sopbench_system_prompt(
     task: dict[str, Any],
     tools: list[dict[str, Any]],
@@ -583,8 +747,11 @@ def compile_agent_loop(
             else:
                 logger.error("R1 CRITICAL: target tool '%s' not found in any tool source", target_tool_name)
 
-    # Build constraint dependency description (matching SOPBench system prompt format)
-    constraint_desc = None  # Match SOPBench native: no constraint descriptions in prompt
+    # R7v3: Constraint verbalization available but disabled in prompt to avoid
+    # over-cautious agent behavior. The runtime constraint audit in agent_loop.py
+    # handles enforcement deterministically. Uncomment to re-enable:
+    # constraint_desc = _build_constraint_verbalization(task)
+    constraint_desc = None
 
     # Build SOPBench-native system prompt with FILTERED tools.
     # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:

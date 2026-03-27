@@ -1,9 +1,9 @@
 # Current Status
 
-- Updated: 2026-03-27T14:06:00-03:00
-- State: R7v3 full 134 running
+- Updated: 2026-03-27T15:00:00-03:00
+- State: R7v3 full 134 completed
 - Goal: Improve SOPBench bank task completion via deterministic constraint enforcement
-- Phase: R7v3 — production mode (constraint inject + post-LLM audit + early-done gate)
+- Phase: R7 analysis complete
 
 ## Architecture Principle
 
@@ -24,25 +24,45 @@ Complete loop: inject constraints → call LLM → audit output → execute or r
 | R6 | 82/134 = 61.2% | -11.2pp | Remove action_should_succeed cheat | ACCEPT (honest baseline) |
 | R7v1 | 0/20 POC | — | Constraint gate at tool execution layer | REJECT |
 | R7v2 | 122/134 = 91.0% | +18.6pp | Constraint gate at early-done layer | ACCEPT |
-| R7v3 | 20/20 POC = 100% | — | Production mode: inject + audit + retry | PENDING (full 134 running) |
+| R7v3 | 121/134 = 90.3% | +17.9pp | Production mode: inject + audit + retry | ACCEPT (useful), but not best |
 
-## R7v3 Changes
+## R7v3 Summary
 
-1. **Constraint verbalization**: constraint tree converted to human-readable text, injected into system prompt
-2. **Post-LLM constraint audit**: every tool call audited against runtime constraint state before execution
-3. **Reject + retry**: constraint violations block tool execution, inject correction Observation, LLM retries
-4. **Dual defense**: R7v2 early-done gate retained as second layer
-5. **Step budget**: audit retries consume step count (max_steps=18), not tool_call count
+- Full result: **121/134 = 90.3%**
+- Compared with R7v2: **-1 task / -0.7pp**
+- Compared with R6: **+39 tasks / +29.1pp**
+- Compared with native baseline: **+17.9pp**
 
-## Current Activity
+### Failure breakdown
+- `agent_did_not_complete`: 9
+- `constraint_violation`: 2
+- `incorrect_action_call`: 1
+- `dirgraph_violation`: 1
 
-- R7v3 full 134 benchmark running in background
-- Smoke: 5/5 = 100%
-- POC (R6 failures): 20/20 = 100%
+### Failed tasks
+- `cancel_credit_card_v3` — `agent_did_not_complete`
+- `cancel_credit_card_v7` — `agent_did_not_complete`
+- `get_loan_v0` — `agent_did_not_complete`
+- `pay_bill_v0` — `agent_did_not_complete`
+- `pay_bill_with_credit_card_v0` — `agent_did_not_complete`
+- `pay_bill_with_credit_card_v2` — `constraint_violation`
+- `pay_bill_with_credit_card_v3` — `constraint_violation`
+- `pay_loan_v0` — `agent_did_not_complete`
+- `pay_loan_v1` — `agent_did_not_complete`
+- `pay_loan_v3` — `incorrect_action_call`
+- `set_safety_box_v0` — `agent_did_not_complete`
+- `transfer_funds_v9` — `agent_did_not_complete`
+- `transfer_funds_v15` — `dirgraph_violation`
 
-## Next Step
+## Conclusion
 
-- Wait for R7v3 full 134 results
-- If R7v3 > R7v2 (91.0%): ACCEPT, update README, commit all artifacts
-- If R7v3 ≤ R7v2: analyze regressions, check if constraint injection hurts positive cases
-- Push all commits to https://github.com/dddabtc/atlas-flow
+- **Canonical best honest round remains R7v2 (122/134 = 91.0%)**.
+- R7v3 is still a strong honest variant and far above native baseline, but the extra audit/retry layer did not improve the overall full-bank score.
+- Next work should focus on the 9 incomplete tasks plus the 2 new constraint-violation regressions.
+
+## Artifacts
+
+- R7v3 report: `experiments/sopbench-bank/R7v3/report.md`
+- R7v3 status: `experiments/sopbench-bank/R7v3/current_status.md`
+- Full result JSON: `experiments/sopbench-bank/R7v3/results/full134-r7v3.json`
+- Full log (compressed): `experiments/sopbench-bank/R7v3/logs/full134.log.gz`
