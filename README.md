@@ -12,7 +12,7 @@
 | R5 (with cheat) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
 | R6 (no cheat) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
 | R7v2 (constraint gate) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
-| R7v3 (production mode) | 20/20 POC | 100% | Inject constraints + post-LLM audit + retry | PENDING (full 134 running) |
+| R7v3 (production mode) | — | — | Inject constraints + post-LLM audit + retry | PENDING (full 134 running) |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
@@ -218,107 +218,39 @@ Key flags:
 
 Autoresearch automatically resumes from `ledger.jsonl`. Just re-run the same command without `--fresh`.
 
-## Repository Structure
+## Project Structure
 
-```
+```text
 atlas-flow/
-├── engine/                          # Core engine
-│   ├── runner.py                    # FlowRunner — executes compiled flows
-│   ├── schema.py                    # Flow schema validation
-│   ├── state.py                     # Execution state management
-│   ├── persistence.py               # State persistence
-│   ├── llm_ollama.py               # Ollama LLM adapter
-│   ├── llm_mock.py                 # Mock LLM for testing
-│   ├── budget.py                   # Token budget tracking
-│   ├── errors.py                   # Error types
-│   │
-│   ├── steps/                      # 11 step types
-│   │   ├── agent_loop.py           # ★ LLM-driven tool selection loop
-│   │   ├── llm_call.py             # Single LLM call
-│   │   ├── tool_call.py            # Direct tool execution
-│   │   ├── branch.py               # Conditional branching
-│   │   ├── loop.py                 # Iteration
-│   │   ├── parallel.py             # Parallel execution
-│   │   ├── subflow.py              # Sub-flow invocation
-│   │   ├── checkpoint.py           # State checkpointing
-│   │   ├── human_gate.py           # Human approval gate
-│   │   ├── transform.py            # Data transformation
-│   │   └── noop.py                 # No-op placeholder
-│   │
-│   ├── autoresearch/               # ★ Autoresearch subsystem
-│   │   ├── run_autoresearch.py     # CLI entry point
-│   │   ├── inner_loop.py           # Round orchestration + ledger
-│   │   ├── evaluate_fn.py          # ★ SOPBench ↔ atlas-flow glue
-│   │   ├── hypothesis_selector.py  # LLM-guided hypothesis selection
-│   │   ├── acceptance_gates.py     # ACCEPT/REJECT/EXPLORE logic
-│   │   ├── failure_classifier.py   # Failure categorization
-│   │   └── llm_utils.py            # LLM call helpers + pricing
-│   │
-│   ├── sopbench/                   # SOPBench adapter
-│   │   ├── compiler.py             # ★ Task → atlas-flow YAML compilation
-│   │   ├── loader.py               # Task JSON loading
-│   │   ├── bank_tools.py           # Bank tool definitions
-│   │   └── cli.py                  # Direct SOPBench CLI (debug only)
-│   │
-│   ├── tools/bank/                 # Bank domain tools
-│   │   ├── domain_tools.py         # ★ Tool handlers (stub + Bank_Strict)
-│   │   ├── file_reader.py          # File reading tool
-│   │   ├── file_writer.py          # File writing tool
-│   │   └── shell_exec.py           # Shell execution tool
-│   │
-│   ├── compiler/                   # Flow compiler
-│   │   ├── compiler.py             # YAML → executable flow
-│   │   ├── bank_sop.py             # Bank SOP compilation
-│   │   ├── bank_task_loader.py     # Task loading
-│   │   └── template_matcher.py     # Template matching
-│   │
-│   ├── hooks/                      # Execution hooks
-│   │   ├── doom_loop.py            # Infinite loop detection
-│   │   ├── token_budget_check.py   # Token budget enforcement
-│   │   ├── output_guardrail.py     # Output validation
-│   │   └── validate_schema.py      # Schema validation
-│   │
-│   ├── templates/                  # YAML template rendering
-│   ├── notifications/              # Telegram, webhook, stdout
-│   └── validation/                 # Static analysis, dry-run, smoke test
-│
-├── tests/                          # 311 tests
-│   ├── test_evaluate_fn.py         # evaluate_fn unit tests
-│   ├── test_inner_loop.py          # InnerLoop tests
-│   ├── test_hypothesis_selector.py # Hypothesis selection tests
-│   ├── test_acceptance_gates.py    # Gate logic tests
-│   ├── test_failure_classifier.py  # Classifier tests
-│   ├── test_e2e_single_task.py     # End-to-end single task test
-│   ├── run_baseline_smoke.py       # Baseline runner (no hypothesis)
-│   └── ...                         # 16 more test files
-│
-├── data/
-│   └── bank_tasks.json             # 134 SOPBench bank task variants (~1MB)
-│
-├── experiments/sopbench-bank/       # ★ Experiment results
-│   ├── baseline-run/               # Baseline (0% with real Bank_Strict)
-│   ├── smoke-run-1/                # First smoke (2 timeouts)
-│   ├── smoke-run-2/                # Second smoke (0% pass, 3/5 structural success)
-│   ├── autoresearch-run-1/         # Multi-round optimization (in progress)
-│   ├── DESIGN.md                   # Experiment design
-│   ├── SMOKE_TEST_PLAN.md          # Smoke test plan
-│   └── *.md                        # Various status/results docs
-│
-├── docs/                           # Architecture docs
-│   ├── DESIGN.md                   # Current design
-│   ├── DESIGN-v0.0.1.md           # v0.0.1 design
-│   ├── DESIGN-v0.0.2.md           # v0.0.2 design
-│   └── ORIGINAL-REQUIREMENTS.md    # Original requirements
-│
-├── examples/practical-autoresearch/ # YAML design references (not executed)
-│   ├── autoresearch-loop.yaml
-│   ├── autoresearch-round-template.yaml
-│   └── autoresearch-telescope.yaml
-│
-├── DESIGN_AUTORESEARCH_SOPBENCH.md  # ★ Autoresearch design doc (source of truth)
-├── .github/workflows/ci.yml        # CI: Python 3.11/3.12/3.13
-├── requirements.txt
-└── run_autoresearch.sh              # Shell wrapper
+├── engine/                         # Core execution engine
+│   ├── steps/                      # Step implementations (agent_loop, llm_call, tool_call, branch, loop, etc.)
+│   ├── sopbench/                   # SOPBench-specific compiler, loader, DAG guidance, evaluator adapters
+│   ├── tools/                      # Tool registries and bank-domain tool handlers
+│   ├── autoresearch/               # Autoresearch loop, evaluation glue, hypothesis selection, acceptance gates
+│   ├── compiler/                   # Flow compiler and task/template compilation helpers
+│   ├── hooks/                      # Pre/post LLM and tool-time guardrails/checks
+│   ├── adapter/                    # LLM / runtime adapters
+│   ├── codegen/                    # Prompt/code generation helpers and templates
+│   ├── notifications/              # Notification backends
+│   ├── templates/                  # Built-in engine templates
+│   └── validation/                 # Static validation and smoke-test helpers
+├── experiments/                    # Experiment rounds and result artifacts
+│   └── sopbench-bank/              # SOPBench bank-domain experiments and reports
+│       ├── R0/ ... R7v3/           # Standard round folders: code/ logs/ results/ scripts/ + design/plan/thoughts/report/current_status.md
+│       ├── CURRENT_STATUS.md       # Overall experiment ledger/status snapshot
+│       └── results/                # Shared evaluation scripts and aggregate result files
+├── data/                           # Task definitions (for example bank_tasks.json)
+├── tests/                          # Unit and integration tests
+├── docs/                           # Design docs and requirements history
+├── examples/                       # Practical examples and reference YAMLs
+├── flows/                          # Example compiled/manual flow definitions
+├── templates/                      # Reusable top-level flow templates
+├── tools/                          # YAML tool definitions used by flows
+├── research/                       # Research notes, eval scripts, and intermediate findings
+├── runs/                           # Runtime output from local/autoresearch runs
+├── thoughts/                       # Project thinking notes / philosophy docs
+├── README.md                       # Project overview and usage guide
+└── README_CN.md                    # Chinese version of the README
 ```
 
 ## Key Files to Read First
