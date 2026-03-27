@@ -35,11 +35,9 @@ atlas-flow/
 │   ├── tools/                      # Tool registries and domain tool handlers
 │   └── validation/                 # Static validation and smoke-test helpers
 ├── examples/                       # Example projects and practical demos
-├── experiments/                    # Experiment rounds and result artifacts
+├── experiments/                    # Experiment rounds, legacy artifacts, and result workspaces
 │   └── sopbench-bank/              # SOPBench bank-domain experiment workspace
-├── flows/                          # Example flow definitions
-├── research/                       # Eval scripts, notes, and intermediate findings
-├── runs/                           # Runtime output from local/autoresearch runs
+├── flows/                          # Example flow definitions and archived research test flows
 ├── src/                            # Source package entrypoints / shared modules
 ├── templates/                      # Reusable top-level flow templates
 ├── tests/                          # Unit and integration tests
@@ -274,11 +272,9 @@ atlas-flow/
 ├── tests/                          # Unit and integration tests
 ├── docs/                           # Design docs and requirements history
 ├── examples/                       # Practical examples and reference YAMLs
-├── flows/                          # Example compiled/manual flow definitions
+├── flows/                          # Example compiled/manual flow definitions and archived research test flows
 ├── templates/                      # Reusable top-level flow templates
 ├── tools/                          # YAML tool definitions used by flows
-├── research/                       # Research notes, eval scripts, and intermediate findings
-├── runs/                           # Runtime output from local/autoresearch runs
 ├── thoughts/                       # Project thinking notes / philosophy docs
 ├── README.md                       # Project overview and usage guide
 └── README_CN.md                    # Chinese version of the README
