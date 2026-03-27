@@ -225,6 +225,50 @@ class TestSOPBenchInteropFixes:
 
         assert outcome["passed"] is True
 
+    def test_evaluate_outcome_preserves_list_result_for_tuple_aware_evaluator(self):
+        task = {
+            "user_goal": "internal_check_username_exist",
+            "action_should_succeed": True,
+            "constraints": {},
+            "constraints_original": {},
+            "constraint_parameters": {},
+            "directed_action_graph": {"nodes": [], "links": []},
+            "initial_database": {},
+        }
+        agent_result = {"task_complete": True, "final_database": {}}
+        tool_calls = [
+            {
+                "tool": "internal_check_username_exist",
+                "args": {"username": "john_doe"},
+                "result": {"content": [True, True], "result": [True, True], "success": True},
+            }
+        ]
+
+        def fake_evaluator(*, func_calls, **kwargs):
+            assert func_calls[0]["tool_name"] == "internal_check_username_exist"
+            assert func_calls[0]["arguments"] == {"username": "john_doe"}
+            # JSON-serialized tuple results should remain list-shaped here; SOPBench
+            # handles tuple/list normalization internally via dfsconvert_tuple_to_list.
+            assert func_calls[0]["content"] == [True, True]
+            assert isinstance(func_calls[0]["content"], list)
+            return {
+                "success": True,
+                "no_tool_call_error": True,
+                "constraint_not_violated": True,
+                "database_match": True,
+                "action_called_correctly": True,
+                "dirgraph_satisfied": True,
+                "action_successfully_called": True,
+            }
+
+        with patch("engine.autoresearch.evaluate_fn._SOPBENCH_AVAILABLE", True), patch(
+            "engine.autoresearch.evaluate_fn.evaluator_function_directed_graph",
+            side_effect=fake_evaluator,
+        ):
+            outcome = _evaluate_outcome(task, agent_result, tool_calls)
+
+        assert outcome["passed"] is True
+
 
 class TestMakeEvaluateFn:
     """Test the factory function."""
