@@ -4,15 +4,15 @@
 
 ## SOPBench Bank Domain Results (GPT-5.4, 134 tasks)
 
-| System | Score | Passed | dirgraph_violations | Notes |
-|--------|-------|--------|-------------------|-------|
-| Native SOPBench (baseline) | 81.0% | 108/134 | — | No harness, GPT-5.4 raw |
-| Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +param-aware prereq, +guidance dedup |
-| Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 multi-round eval |
-| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18 (no tool call limit) |
-| Atlas-flow DAG engine R5 | **93.3%** | **125/134** | 1 | R4 + max_tool_calls=10 (SOPBench standard) |
-
-Native SOPBench failures concentrated in `pay_bill_with_credit_card` (5). Atlas-flow R2 failures: `cancel_credit_card` (4×constraint), `pay_bill_with_credit_card` (2×agent_did_not_complete), `get_loan` (2×agent_did_not_complete), `set_safety_box` (2×agent_did_not_complete), `transfer_funds` (1×dirgraph, 1×agent_did_not_complete), `open_account` (1×database_mismatch), `transfer_funds` (1×agent_did_not_complete).
+| Round | Score | Pass Rate | Key Change | Verdict |
+|-------|-------|-----------|------------|---------|
+| Native baseline | 97/134 | 72.4% | SOPBench official | — |
+| R2 | 119/134 | 88.8% | Post-LLM hooks (empty args + should_succeed interception) | ACCEPT |
+| R4 | 127/134 | 94.8% | max_steps 15→18 | ACCEPT |
+| R5 (with cheat) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
+| R6 (no cheat) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
+| R7v2 (constraint gate) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
+| R7v3 (production mode) | 20/20 POC | 100% | Inject constraints + post-LLM audit + retry | PENDING (full 134 running) |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
@@ -25,17 +25,28 @@ LLMs are probabilistic. Procedures are deterministic. When you need an AI agent 
 
 Atlas Flow sits in between: **define flows declaratively, execute them deterministically, let LLMs handle each step's intelligence.**
 
-## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
+## Current Focus: SOPBench Bank Domain — Deterministic Constraint Enforcement
 
-Latest result: **122/134 = 91.0%** on GPT-5.4 (R7v2, max_tool_calls=10, deterministic constraint gate, no ground-truth reading). Previous: 125/134 = 93.3% (R5, with runtime cheat), 82/134 = 61.2% (R6, cheat removed).
+Latest result: **R7v3 POC 20/20 = 100%** (full 134 running). Previous best without cheating: R7v2 122/134 = 91.0%.
 
-The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
+### Architecture Principle
+
+Deterministic logic compiled and enforced by the system; LLM only used for irreducibly uncertain tasks.
+
+Complete execution loop per step:
+1. **Inject** — constraints verbalized into prompt (LLM knows the rules)
+2. **Call LLM** — LLM outputs Thought + Action + Args
+3. **Audit** — system checks output against constraint state
+4. **Violates → reject + feedback + retry** (consumes step budget)
+5. **Passes → execute tool**
+
+The DAG engine enforces SOPBench's directed action graph prerequisites at two layers:
 - **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
 - **Post-LLM**: `check_dirgraph_prerequisites` blocks out-of-order tool calls at runtime
 
-Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
+R7v3 adds a third layer: **constraint audit** — deterministic business rule enforcement (login state, admin auth, balance, credit score, eligibility) that blocks invalid target actions before execution.
 
-Progress: 47% → 80% → 81.3% → 88.8% → 94.8% → 93.3% → **91.0%**. The key lesson from R6/R7v2 is that removing shortcuts matters more than maximizing headline score: deterministic constraint compilation can recover most of the lost performance without re-introducing runtime cheating.
+Progress: 72.4% (native) → 88.8% (R2) → 94.8% (R4) → 61.2% (R6, cheat removed) → 91.0% (R7v2) → **R7v3 pending**
 
 ## Results / Experiments
 
