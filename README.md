@@ -16,6 +16,37 @@
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
+## Project Structure
+
+```text
+atlas-flow/
+├── data/                           # Task definitions and sample datasets
+├── docs/                           # Design docs and requirements history
+├── engine/                         # Core execution engine
+│   ├── adapter/                    # LLM / runtime adapters
+│   ├── autoresearch/               # Autoresearch loop, evaluation glue, hypothesis selection
+│   ├── codegen/                    # Prompt/code generation helpers
+│   ├── compiler/                   # Flow compiler and compilation helpers
+│   ├── hooks/                      # Pre/post LLM and tool-time guardrails
+│   ├── notifications/              # Notification backends
+│   ├── sopbench/                   # SOPBench-specific compiler/evaluator integration
+│   ├── steps/                      # Step implementations (agent loop, tool calls, branching, etc.)
+│   ├── templates/                  # Built-in engine templates
+│   ├── tools/                      # Tool registries and domain tool handlers
+│   └── validation/                 # Static validation and smoke-test helpers
+├── examples/                       # Example projects and practical demos
+├── experiments/                    # Experiment rounds and result artifacts
+│   └── sopbench-bank/              # SOPBench bank-domain experiment workspace
+├── flows/                          # Example flow definitions
+├── research/                       # Eval scripts, notes, and intermediate findings
+├── runs/                           # Runtime output from local/autoresearch runs
+├── src/                            # Source package entrypoints / shared modules
+├── templates/                      # Reusable top-level flow templates
+├── tests/                          # Unit and integration tests
+├── thoughts/                       # Project notes and design thinking
+└── tools/                          # YAML tool definitions used by flows
+```
+
 ## Problem
 
 LLMs are probabilistic. Procedures are deterministic. When you need an AI agent to follow a fixed sequence of steps (SOP, workflow, pipeline), current approaches either:
