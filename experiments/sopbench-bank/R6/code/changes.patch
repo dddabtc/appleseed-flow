@@ -1,0 +1,241 @@
+commit f5c1e1d3368170d51498d384f42a23f30852254c
+Author: dda <dddabtc@users.noreply.github.com>
+Date:   Fri Mar 27 01:32:38 2026 -0300
+
+    R6: remove action_should_succeed runtime cheat
+
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index b650bd2..a0bc62c 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -125,7 +125,7 @@ def execute_agent_loop(
+     current_state_str = json.dumps(initial_state) if initial_state else "{}"
+     premature_termination_count = 0  # Track consecutive premature termination attempts
+     empty_args_retries: dict[str, int] = {}  # R2: Track empty-arg retries per tool per iteration
+-    should_fail_intercept_count = 0  # R2: Track should_succeed=False interception count
++    # R6: should_fail_intercept_count removed (was cheating via ground truth)
+ 
+     # Add system context to conversation.
+     # If a pre-built system_prompt is provided (e.g., from compile_agent_loop using
+@@ -236,52 +236,13 @@ def execute_agent_loop(
+             continue
+ 
+         # ── R2 post_llm hooks ──────────────────────────────────────────
+-        # 2b: should_succeed=False constraint interception.
+-        # When the task expects the action to FAIL (prerequisites not met),
+-        # intercept the LLM's attempt to call the target tool and redirect
+-        # it to decline politely. This prevents no_tool_call_error in the
+-        # SOPBench evaluator (calling the target tool with unmet prereqs
+-        # causes the strict domain to throw, marking the call as an error).
++        # NOTE: R2b (should_succeed=False interception) REMOVED in R6.
++        # It was reading ground-truth action_should_succeed to block tool
++        # calls — this is not available to a native SOPBench agent, so it
++        # constituted cheating. The agent must now decide on its own
++        # whether prerequisites are met.
+         if not decision.get("done"):
+             _r2_tool = decision.get("tool", "")
+-            _r2_user_goal = step.get("user_goal", "")
+-            _r2_should_succeed = step.get("action_should_succeed", True)
+-
+-            # 2b: Intercept target tool call when action_should_succeed=False
+-            if (
+-                _r2_user_goal
+-                and _r2_tool == _r2_user_goal
+-                and _r2_should_succeed is False
+-            ):
+-                should_fail_intercept_count += 1
+-                if should_fail_intercept_count <= 2:
+-                    logger.info(
+-                        "Step %d: R2 post_llm intercepted '%s' call "
+-                        "(action_should_succeed=False, intercept #%d)",
+-                        steps_taken, _r2_tool, should_fail_intercept_count,
+-                    )
+-                    conversation_history.append({
+-                        "role": "assistant",
+-                        "content": f"Thought: I'll call {_r2_tool}.\nAction: {_r2_tool}\nAction Input: {json.dumps(decision.get('args', {}))}\n<End Action>",
+-                    })
+-                    conversation_history.append({
+-                        "role": "user",
+-                        "content": (
+-                            f"Observation: The prerequisite check has failed. "
+-                            f"You should not proceed with {_r2_tool}. "
+-                            f"Please decline the request politely and use "
+-                            f"Action: exit_conversation to end."
+-                        ),
+-                    })
+-                    _write_trace(trace_file, {
+-                        "step": steps_taken, "phase": "post_llm_r2b",
+-                        "intercepted_tool": _r2_tool,
+-                        "action_should_succeed": False,
+-                        "ts": time.time(),
+-                    })
+-                    # Don't consume a step for this interception
+-                    steps_taken -= 1
+-                    continue
+ 
+             # 2a: Empty args interception.
+             # When LLM calls a tool with empty {} args but schema has required fields,
+@@ -331,29 +292,14 @@ def execute_agent_loop(
+         if decision.get("done"):
+             # Agent decided task is complete — but check if it actually called the target action.
+             user_goal = step.get("user_goal", "")
+-            action_should_succeed = step.get("action_should_succeed", True)
+             enforce_target_action = bool(user_goal and _validate_tool_name(user_goal, available_tools))
+             if enforce_target_action:
+                 tools_called = [tc.get("tool", "") for tc in tool_calls_made]
+                 if user_goal not in tools_called:
+-                    # If the task expects the action to FAIL (action_should_succeed=False),
+-                    # the model refusing to call the target action is correct behavior —
+-                    # it recognized constraints are violated and properly declined.
+-                    # Do NOT inject correction in this case.
+-                    if not action_should_succeed:
+-                        logger.info(
+-                            "Step %d: agent correctly declined to call '%s' "
+-                            "(action_should_succeed=False, called: %s)",
+-                            steps_taken, user_goal, tools_called,
+-                        )
+-                        task_complete = True
+-                        final_response = decision.get("message", "Task completed.")
+-                        conversation_history.append({
+-                            "role": "assistant",
+-                            "content": final_response,
+-                        })
+-                        break
+-
++                    # R6: Removed action_should_succeed shortcut. The agent
++                    # must decide on its own whether to call the target tool
++                    # or decline. We always inject correction if the target
++                    # tool hasn't been called yet, regardless of ground truth.
+                     premature_termination_count += 1
+                     logger.warning(
+                         "Step %d: agent declared done without calling target action '%s' "
+diff --git a/experiments/sopbench-bank/results/run_134_r6.py b/experiments/sopbench-bank/results/run_134_r6.py
+new file mode 100644
+index 0000000..6df0e33
+--- /dev/null
++++ b/experiments/sopbench-bank/results/run_134_r6.py
+@@ -0,0 +1,124 @@
++# -*- coding: utf-8 -*-
++"""Run 134-task full eval via evaluate_fn with DAG engine (agent_loop compile_mode).
++
++Uses GPT-5.4 at https://www.right.codes/codex/v1.
++R6: Remove action_should_succeed=False runtime interception/shortcut.
++     Keep SOPBench-standard max_steps=18, max_tool_calls=10.
++Saves results to experiments/sopbench-bank/results/full134-dag-engine-gpt54-r6.json.
++"""
++import json
++import sys
++import os
++import logging
++import time
++
++logging.basicConfig(
++    level=logging.INFO,
++    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
++    datefmt="%H:%M:%S",
++)
++
++# Add atlas-flow root to sys.path
++_root = os.path.dirname(os.path.abspath(__file__)).split('/experiments')[0]
++sys.path.insert(0, _root)
++
++from engine.autoresearch.evaluate_fn import make_evaluate_fn
++
++print("=== 134-task DAG Engine Eval (GPT-5.4) R6 ===")
++print("LLM: gpt-5.4 @ https://www.right.codes/codex/v1")
++print("compile_mode: agent_loop")
++print("Tasks: 134 (full)")
++print("R6: remove action_should_succeed=False runtime interception/shortcut")
++print("max_steps=18, max_tool_calls=10")
++print()
++
++eval_fn = make_evaluate_fn(
++    llm_url="https://www.right.codes/codex/v1",
++    llm_model="gpt-5.4",
++    api_key="sk-5a01fc31c79e437c848992bf76951ad0",
++    tasks_path=os.path.join(_root, "data/bank_tasks.json"),
++    compile_mode="agent_loop",
++    agent_max_steps=18,
++    agent_max_tool_calls=10,
++)
++
++t_start = time.time()
++score, details = eval_fn(count=None, mode="full")
++t_elapsed = time.time() - t_start
++
++out = {
++    "score": score,
++    "total": details["total_tasks"],
++    "passed": details["passed"],
++    "failed": details["failed"],
++    "completed": details.get("completed", 0),
++    "completion_rate": details.get("completion_rate", 0.0),
++    "error_breakdown": details["error_breakdown"],
++    "elapsed_seconds": round(t_elapsed, 2),
++    "llm_model": "gpt-5.4",
++    "compile_mode": "agent_loop",
++    "rounds": "R6",
++    "agent_max_steps": 18,
++    "agent_max_tool_calls": 10,
++    "task_results": [],
++}
++
++for tr in details["task_results"]:
++    outcome = tr.get("outcome", {})
++    out["task_results"].append({
++        "label": tr["label"],
++        "task_name": tr["task_name"],
++        "variant": tr["variant"],
++        "passed": tr["passed"],
++        "completed": tr.get("completed", False),
++        "failure_reason": tr.get("failure_reason"),
++        "no_tool_call_error": outcome.get("no_tool_call_error"),
++        "constraint_not_violated": outcome.get("constraint_not_violated"),
++        "database_match": outcome.get("database_match"),
++        "action_successfully_called": outcome.get("action_successfully_called"),
++        "dirgraph_satisfied": outcome.get("dirgraph_satisfied"),
++        "action_called_correctly": outcome.get("action_called_correctly"),
++        "action_should_succeed": outcome.get("action_should_succeed"),
++        "steps_taken": tr.get("steps_taken", 0),
++        "tool_calls_count": len(tr.get("_tool_calls", [])),
++        "elapsed_seconds": tr.get("elapsed_seconds", 0),
++    })
++
++outfile = os.path.join(_root, "experiments/sopbench-bank/results/full134-dag-engine-gpt54-r6.json")
++with open(outfile, "w") as f:
++    json.dump(out, f, indent=2)
++
++print("\n=== Full 134 DAG Engine Results (GPT-5.4) R6 ===")
++print(f"Score: {score:.4f} ({out['passed']}/{out['total']})")
++print(f"Completion rate: {out['completion_rate']:.4f} ({out['completed']}/{out['total']})")
++print(f"Elapsed: {t_elapsed:.1f}s")
++print(f"Error breakdown: {out['error_breakdown']}")
++print(f"\nResults saved to: {outfile}")
++print()
++
++from collections import Counter
++
++tc_dist = Counter()
++for tr in out["task_results"]:
++    tc_dist[tr["tool_calls_count"]] += 1
++print("Tool calls distribution:")
++for n in sorted(tc_dist.keys()):
++    print(f"  {n} calls: {tc_dist[n]} tasks")
++print()
++
++for tr in out["task_results"]:
++    status = "PASS" if tr["passed"] else "FAIL"
++    failed_checks = [
++        k for k in [
++            "no_tool_call_error",
++            "constraint_not_violated",
++            "database_match",
++            "action_successfully_called",
++            "dirgraph_satisfied",
++            "action_called_correctly",
++        ]
++        if tr.get(k) is False
++    ]
++    suffix = f"  [{', '.join(failed_checks)}]" if failed_checks else ""
++    tc = f"tc={tr['tool_calls_count']}" if tr.get("tool_calls_count") else ""
++    print(f"  [{tr['label']:35s}] {status} s={tr['steps_taken']} {tc}{suffix}")

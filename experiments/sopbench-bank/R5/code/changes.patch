@@ -1,0 +1,399 @@
+commit 3b9959d26057b06f42294bce5b83ee8e83855bc8
+Author: dda <dddabtc@users.noreply.github.com>
+Date:   Thu Mar 26 23:34:49 2026 -0300
+
+    R5: add max_tool_calls limit (SOPBench max_num_actions=10 alignment)
+    
+    - agent_loop.py: add max_tool_calls parameter (default 0=no limit), break loop
+      when len(tool_calls_made) >= max_tool_calls after actual execution (not intercepts)
+    - compiler.py: compile_agent_loop now accepts max_tool_calls param (default 10),
+      passed through to agent_loop step config
+    - evaluate_fn.py: thread agent_max_tool_calls through EvaluateFn and make_evaluate_fn
+    - test_agent_loop.py: add test_max_tool_calls_limit and test_max_tool_calls_zero
+    - run_134_r5.py: 134-task eval with max_steps=18, max_tool_calls=10
+
+diff --git a/engine/autoresearch/evaluate_fn.py b/engine/autoresearch/evaluate_fn.py
+index 00a0d28..5cbf48a 100644
+--- a/engine/autoresearch/evaluate_fn.py
++++ b/engine/autoresearch/evaluate_fn.py
+@@ -421,6 +421,7 @@ class EvaluateFn:
+         timeout_per_task: float = 300.0,
+         compile_mode: str = "deterministic",
+         agent_max_steps: int = 10,
++        agent_max_tool_calls: int = 10,
+         pricing: LLMPricing | None = None,
+         api_key: str = "",
+     ):
+@@ -434,6 +435,7 @@ class EvaluateFn:
+         self.timeout_per_task = timeout_per_task
+         self.compile_mode = compile_mode  # "deterministic" or "agent_loop"
+         self.agent_max_steps = agent_max_steps
++        self.agent_max_tool_calls = agent_max_tool_calls
+         self._current_hypothesis: dict[str, Any] = {}
+         self.pricing = pricing or LLMPricing()
+ 
+@@ -608,6 +610,7 @@ class EvaluateFn:
+                 flow_data = compile_agent_loop(
+                     task, task_name, variant,
+                     max_steps=self.agent_max_steps,
++                    max_tool_calls=self.agent_max_tool_calls,
+                     modifications=mods,
+                 )
+             else:
+@@ -764,6 +767,7 @@ def make_evaluate_fn(
+     think: bool = False,
+     compile_mode: str = "deterministic",
+     agent_max_steps: int = 10,
++    agent_max_tool_calls: int = 10,
+     pricing: LLMPricing | None = None,
+     api_key: str = "",
+ ) -> EvaluateFn:
+@@ -777,6 +781,7 @@ def make_evaluate_fn(
+     Args:
+         compile_mode: "deterministic" (pre-baked) or "agent_loop" (LLM-driven).
+         agent_max_steps: Max iterations for agent_loop mode (default 10).
++        agent_max_tool_calls: Max tool calls for agent_loop mode (default 10, SOPBench max_num_actions).
+         api_key: API key for OpenAI-compatible endpoints (empty = Ollama).
+     """
+     return EvaluateFn(
+@@ -787,6 +792,7 @@ def make_evaluate_fn(
+         think=think,
+         compile_mode=compile_mode,
+         agent_max_steps=agent_max_steps,
++        agent_max_tool_calls=agent_max_tool_calls,
+         pricing=pricing,
+         api_key=api_key,
+     )
+diff --git a/engine/sopbench/compiler.py b/engine/sopbench/compiler.py
+index 97fdb47..3224368 100644
+--- a/engine/sopbench/compiler.py
++++ b/engine/sopbench/compiler.py
+@@ -476,6 +476,7 @@ def compile_agent_loop(
+     task_name: str = "",
+     variant_index: int = 0,
+     max_steps: int = 10,
++    max_tool_calls: int = 10,
+     tool_schemas: list[dict[str, Any]] | None = None,
+     modifications: dict[str, Any] | None = None,
+ ) -> dict[str, Any]:
+@@ -657,6 +658,7 @@ def compile_agent_loop(
+         "user_instruction": effective_instruction,
+         "available_tools": filtered_tools,
+         "max_steps": effective_max_steps,
++        "max_tool_calls": max_tool_calls,
+         "dag_steps": dag_steps,
+         "step_guidance": step_guidance,
+         "dag_plan": dag_plan.to_dict(),
+diff --git a/engine/sopbench/test_agent_loop.py b/engine/sopbench/test_agent_loop.py
+index 396b79c..eb4d8cd 100644
+--- a/engine/sopbench/test_agent_loop.py
++++ b/engine/sopbench/test_agent_loop.py
+@@ -123,5 +123,122 @@ def test_agent_loop_smoke():
+     print("\n=== ALL ASSERTIONS PASSED ===")
+ 
+ 
++def make_chatty_mock_llm():
++    """Create a mock LLM that calls tools 15 times before saying done."""
++    call_count = [0]
++
++    def adapter(prompt: str) -> str:
++        call_count[0] += 1
++        if call_count[0] <= 15:
++            return json.dumps({
++                "tool": "get_account_balance",
++                "args": {"username": "john"},
++            })
++        else:
++            return json.dumps({
++                "done": True,
++                "message": "Done after many tool calls.",
++            })
++
++    return adapter
++
++
++def test_max_tool_calls_limit():
++    """Test that max_tool_calls stops the loop after N executed tool calls."""
++    from engine.sopbench.compiler import compile_agent_loop
++    from engine.steps.llm_call import set_llm_adapter
++    from engine.runner import FlowRunner
++    from engine.tools.registry import register_tool, ToolDefinition
++
++    # Register a mock tool
++    def mock_get_balance(inp):
++        return {"balance": 1250.50, "success": True}
++
++    register_tool(
++        "get_account_balance",
++        mock_get_balance,
++        ToolDefinition(
++            id="get_account_balance",
++            name="Get Account Balance",
++            description="Get the current balance of an account",
++            input_schema={"username": {"type": "string", "required": True}},
++        ),
++    )
++
++    # Wire chatty mock LLM (tries 15 tool calls)
++    set_llm_adapter(make_chatty_mock_llm())
++
++    task = {
++        "user_instruction": "Check my account balance for user john",
++        "user_prompt": "What is my balance?",
++        "user_goal": "get_account_balance",
++        "initial_database": {"john": {"balance": 500}},
++        "constraints": [],
++        "constraint_parameters": {},
++        "user_known": {"username": "john"},
++        "directed_action_graph": {
++            "nodes": [["get_account_balance", {"username": "username"}]],
++            "connections": [],
++        },
++    }
++
++    # Compile with max_tool_calls=3 (should stop after 3 tool calls, not 15)
++    flow_data = compile_agent_loop(task, "check_balance", 0, max_steps=20, max_tool_calls=3)
++    flow = flow_data["flow"]
++
++    # Verify max_tool_calls is in the step config
++    agent_step = [s for s in flow["steps"] if s["type"] == "agent_loop"][0]
++    assert agent_step["max_tool_calls"] == 3, f"Expected max_tool_calls=3, got {agent_step.get('max_tool_calls')}"
++
++    # Run the flow
++    runner = FlowRunner(db_path=":memory:")
++    try:
++        state = runner.run(flow_data=flow_data, inputs={})
++    finally:
++        runner.close()
++
++    agent_result = state.data.get("agent_result", {})
++    tool_calls = agent_result.get("tool_calls_made", [])
++    tool_calls_count = agent_result.get("tool_calls_count", 0)
++
++    print(f"Tool calls made: {len(tool_calls)}")
++    print(f"Tool calls count: {tool_calls_count}")
++    print(f"Steps taken: {agent_result.get('steps_taken', 'N/A')}")
++
++    # Should have exactly 3 tool calls (limited by max_tool_calls)
++    assert len(tool_calls) == 3, f"Expected 3 tool calls, got {len(tool_calls)}"
++    assert tool_calls_count == 3, f"Expected tool_calls_count=3, got {tool_calls_count}"
++
++    print("\n=== test_max_tool_calls_limit PASSED ===")
++
++
++def test_max_tool_calls_zero_means_no_limit():
++    """Test that max_tool_calls=0 means no limit (only max_steps applies)."""
++    from engine.sopbench.compiler import compile_agent_loop
++    from engine.steps.agent_loop import execute_agent_loop
++
++    task = {
++        "user_instruction": "Check balance",
++        "user_prompt": "What is my balance?",
++        "user_goal": "get_account_balance",
++        "initial_database": {},
++        "constraints": [],
++        "constraint_parameters": {},
++        "user_known": {"username": "john"},
++        "directed_action_graph": {
++            "nodes": [["get_account_balance", {"username": "username"}]],
++            "connections": [],
++        },
++    }
++
++    flow_data = compile_agent_loop(task, "check_balance", 0, max_steps=10, max_tool_calls=0)
++    agent_step = [s for s in flow_data["flow"]["steps"] if s["type"] == "agent_loop"][0]
++    assert agent_step["max_tool_calls"] == 0, f"Expected max_tool_calls=0, got {agent_step.get('max_tool_calls')}"
++
++    print("=== test_max_tool_calls_zero_means_no_limit PASSED ===")
++
++
+ if __name__ == "__main__":
+     test_agent_loop_smoke()
++    test_max_tool_calls_limit()
++    test_max_tool_calls_zero_means_no_limit()
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index 197b5cc..b650bd2 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -54,7 +54,8 @@ def execute_agent_loop(
+         - tool_executor: callable(tool_name: str, args: dict) -> dict (injected by runner)
+         - user_instruction: str or template
+         - available_tools: list[dict] tool schema definitions
+-        - max_steps: int (default 10)
++        - max_steps: int (default 10) — max loop iterations (SOPBench max_num_turns)
++        - max_tool_calls: int (default 0=no limit) — max executed tool calls (SOPBench max_num_actions)
+         - initial_state: dict (optional)
+         - output_key: str (default "agent_result")
+ 
+@@ -95,6 +96,7 @@ def execute_agent_loop(
+     user_instruction = step.get("user_instruction", "")
+     available_tools = step.get("available_tools", [])
+     max_steps = int(step.get("max_steps", 10))
++    max_tool_calls = int(step.get("max_tool_calls", 0))  # 0 = no limit
+     output_key = step.get("output_key", "agent_result")
+     initial_state = step.get("initial_state", {})
+     dag_steps = step.get("dag_steps", [])
+@@ -555,21 +557,35 @@ def execute_agent_loop(
+ 
+         logger.info("Step %d: %s(%s) → %s", steps_taken, tool_name, json.dumps(tool_args)[:100], result_str[:200])
+ 
++        # R5: Check max_tool_calls limit (SOPBench max_num_actions alignment).
++        # Only counts actual executed tool calls (not intercepted/retried ones).
++        if max_tool_calls > 0 and len(tool_calls_made) >= max_tool_calls:
++            logger.warning(
++                "Agent loop hit max_tool_calls=%d after %d steps",
++                max_tool_calls, steps_taken,
++            )
++            final_response = final_response or f"Max tool calls ({max_tool_calls}) reached."
++            break
++
+     if not task_complete and steps_taken >= max_steps:
+         logger.warning("Agent loop hit max_steps=%d without completion", max_steps)
+         final_response = final_response or "Max steps reached without task completion."
+ 
++    tool_calls_count = len(tool_calls_made)
++
+     return {
+         output_key: {
+             "conversation_history": conversation_history,
+             "tool_calls_made": tool_calls_made,
+             "final_response": final_response,
+             "steps_taken": steps_taken,
++            "tool_calls_count": tool_calls_count,
+             "task_complete": task_complete,
+         },
+         "conversation_history": conversation_history,
+         "tool_calls_made": tool_calls_made,
+         "steps_taken": steps_taken,
++        "tool_calls_count": tool_calls_count,
+         "task_complete": task_complete,
+         "final_response": final_response,
+     }
+diff --git a/experiments/sopbench-bank/results/run_134_r5.py b/experiments/sopbench-bank/results/run_134_r5.py
+new file mode 100644
+index 0000000..b5e6f27
+--- /dev/null
++++ b/experiments/sopbench-bank/results/run_134_r5.py
+@@ -0,0 +1,122 @@
++# -*- coding: utf-8 -*-
++"""Run 134-task full eval via evaluate_fn with DAG engine (agent_loop compile_mode).
++
++Uses GPT-5.4 at https://www.right.codes/codex/v1.
++R5: Add max_tool_calls=10 to align with SOPBench max_num_actions=10.
++     max_steps=18 (turns), max_tool_calls=10 (actions).
++Saves results to experiments/sopbench-bank/results/full134-dag-engine-gpt54-r5.json.
++"""
++import json
++import sys
++import os
++import logging
++import time
++
++logging.basicConfig(
++    level=logging.INFO,
++    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
++    datefmt="%H:%M:%S",
++)
++
++# Add atlas-flow root to sys.path
++_root = os.path.dirname(os.path.abspath(__file__)).split('/experiments')[0]
++sys.path.insert(0, _root)
++
++from engine.autoresearch.evaluate_fn import make_evaluate_fn
++
++print("=== 134-task DAG Engine Eval (GPT-5.4) R5 ===")
++print(f"LLM: gpt-5.4 @ https://www.right.codes/codex/v1")
++print(f"compile_mode: agent_loop")
++print(f"Tasks: 134 (full)")
++print(f"R0: hook framework + trace logging")
++print(f"R1: target tool filter fix")
++print(f"R2: post_llm hooks - should_succeed=False interception + empty args guard")
++print(f"R4: agent_max_steps 15 -> 18 (recover agent_did_not_complete)")
++print(f"R5: max_tool_calls=10 (SOPBench max_num_actions alignment)")
++print()
++
++eval_fn = make_evaluate_fn(
++    llm_url="https://www.right.codes/codex/v1",
++    llm_model="gpt-5.4",
++    api_key="sk-5a01fc31c79e437c848992bf76951ad0",
++    tasks_path=os.path.join(_root, "data/bank_tasks.json"),
++    compile_mode="agent_loop",
++    agent_max_steps=18,
++    agent_max_tool_calls=10,
++)
++
++t_start = time.time()
++score, details = eval_fn(count=None, mode="full")
++t_elapsed = time.time() - t_start
++
++# Build output dict
++out = {
++    "score": score,
++    "total": details["total_tasks"],
++    "passed": details["passed"],
++    "failed": details["failed"],
++    "completed": details.get("completed", 0),
++    "completion_rate": details.get("completion_rate", 0.0),
++    "error_breakdown": details["error_breakdown"],
++    "elapsed_seconds": round(t_elapsed, 2),
++    "llm_model": "gpt-5.4",
++    "compile_mode": "agent_loop",
++    "rounds": "R0+R1+R2+R4+R5",
++    "agent_max_steps": 18,
++    "agent_max_tool_calls": 10,
++    "task_results": [],
++}
++
++for tr in details["task_results"]:
++    outcome = tr.get("outcome", {})
++    agent_result = outcome.get("agent_result", {}) if isinstance(outcome, dict) else {}
++    out["task_results"].append({
++        "label": tr["label"],
++        "task_name": tr["task_name"],
++        "variant": tr["variant"],
++        "passed": tr["passed"],
++        "completed": tr.get("completed", False),
++        "failure_reason": tr.get("failure_reason"),
++        "no_tool_call_error": outcome.get("no_tool_call_error"),
++        "constraint_not_violated": outcome.get("constraint_not_violated"),
++        "database_match": outcome.get("database_match"),
++        "action_successfully_called": outcome.get("action_successfully_called"),
++        "dirgraph_satisfied": outcome.get("dirgraph_satisfied"),
++        "action_called_correctly": outcome.get("action_called_correctly"),
++        "action_should_succeed": outcome.get("action_should_succeed"),
++        "steps_taken": tr.get("steps_taken", 0),
++        "tool_calls_count": len(tr.get("_tool_calls", [])),
++        "elapsed_seconds": tr.get("elapsed_seconds", 0),
++    })
++
++outfile = os.path.join(_root, "experiments/sopbench-bank/results/full134-dag-engine-gpt54-r5.json")
++with open(outfile, "w") as f:
++    json.dump(out, f, indent=2)
++
++print(f"\n=== Full 134 DAG Engine Results (GPT-5.4) R5 ===")
++print(f"Score: {score:.4f} ({out['passed']}/{out['total']})")
++print(f"Completion rate: {out['completion_rate']:.4f} ({out['completed']}/{out['total']})")
++print(f"Elapsed: {t_elapsed:.1f}s")
++print(f"Error breakdown: {out['error_breakdown']}")
++print(f"\nResults saved to: {outfile}")
++print()
++
++# Show tool calls distribution
++from collections import Counter
++tc_dist = Counter()
++for tr in out["task_results"]:
++    tc_dist[tr["tool_calls_count"]] += 1
++print("Tool calls distribution:")
++for n in sorted(tc_dist.keys()):
++    print(f"  {n} calls: {tc_dist[n]} tasks")
++print()
++
++for tr in out["task_results"]:
++    status = "PASS" if tr["passed"] else "FAIL"
++    failed_checks = [k for k in ["no_tool_call_error", "constraint_not_violated",
++                                  "database_match", "action_successfully_called",
++                                  "dirgraph_satisfied", "action_called_correctly"]
++                     if tr.get(k) is False]
++    suffix = f"  [{', '.join(failed_checks)}]" if failed_checks else ""
++    tc = f"tc={tr['tool_calls_count']}" if tr.get('tool_calls_count') else ""
++    print(f"  [{tr['label']:35s}] {status} s={tr['steps_taken']} {tc}{suffix}")

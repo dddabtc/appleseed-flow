@@ -1,0 +1,126 @@
+commit 5f65b74dc8830ef3b74b5ff22aa76640534dc4f6
+Author: dda <dddabtc@users.noreply.github.com>
+Date:   Thu Mar 26 19:15:20 2026 -0300
+
+    R0+R1: hook framework with trace logging + target tool filter fix
+    
+    R0: Add 4 hook points (pre_llm, post_llm, pre_tool, post_tool) with trace
+    logging to agent_loop.py. Initially pass-through, logging to trace.jsonl.
+    
+    R1: Ensure target tool (user_goal) is always present in available_tools.
+    Fixes cancel_credit_card variants where tool schema was missing from
+    filtered_tools despite being in ALWAYS_INCLUDE.
+    
+    Also removes cancel_credit_card HACK from compile_task_to_flow and
+    debug logging from compile_agent_loop.
+    
+    poc20 score: 15/20 (75%) — matches baseline, 0 dirgraph violations.
+
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index 37d26c6..85b6dc6 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -18,7 +18,9 @@ from __future__ import annotations
+ 
+ import json
+ import logging
++import os
+ import re
++import time
+ from typing import Any, Callable
+ 
+ from engine.errors import ErrorType, FlowError
+@@ -31,6 +33,16 @@ from engine.templates.renderer import render_template
+ logger = logging.getLogger("atlas_flow.steps.agent_loop")
+ 
+ 
++def _write_trace(trace_file: str, entry: dict[str, Any]) -> None:
++    """Append a trace entry to the trace file (fire-and-forget)."""
++    if trace_file:
++        try:
++            with open(trace_file, 'a') as f:
++                f.write(json.dumps(entry) + '\n')
++        except Exception:
++            pass
++
++
+ def execute_agent_loop(
+     step: dict[str, Any],
+     state_data: dict[str, Any],
+@@ -54,6 +66,14 @@ def execute_agent_loop(
+             - steps_taken: int
+             - task_complete: bool
+     """
++    # R0: Initialize trace logging
++    trace_dir = step.get("trace_dir", "")
++    trace_task_id = step.get("trace_task_id", "")
++    trace_file = ""
++    if trace_dir and trace_task_id:
++        os.makedirs(trace_dir, exist_ok=True)
++        trace_file = os.path.join(trace_dir, f"{trace_task_id}.jsonl")
++
+     # Resolve callable references from step
+     llm_fn = step.get("_llm_fn")
+     tool_executor = step.get("_tool_executor")
+@@ -163,6 +183,17 @@ def execute_agent_loop(
+                 max_history_tools,
+             )
+ 
++        # Hook: pre_llm
++        _write_trace(trace_file, {
++            "step": steps_taken, "phase": "pre_llm",
++            "dag_state": {
++                "steps_taken": steps_taken,
++                "tools_called": [tc.get("tool", "") for tc in tool_calls_made],
++                "task_complete": task_complete,
++            },
++            "ts": time.time(),
++        })
++
+         # Call LLM
+         try:
+             llm_response = llm_fn(llm_input)
+@@ -177,6 +208,13 @@ def execute_agent_loop(
+         # Parse LLM response
+         decision = _parse_llm_response(llm_response)
+ 
++        # Hook: post_llm
++        _write_trace(trace_file, {
++            "step": steps_taken, "phase": "post_llm",
++            "decision": {"tool": decision.get("tool", ""), "done": decision.get("done", False)} if decision else None,
++            "ts": time.time(),
++        })
++
+         if decision is None:
+             # Couldn't parse — record the raw response and ask again
+             conversation_history.append({
+@@ -374,6 +412,14 @@ def execute_agent_loop(
+                 logger.error("Step %d: %s validation failed after 3 retries: %s — executing anyway",
+                              steps_taken, tool_name, validation_error)
+ 
++        # Hook: pre_tool
++        _write_trace(trace_file, {
++            "step": steps_taken, "phase": "pre_tool",
++            "tool": tool_name, "args": tool_args,
++            "prereq_passed": dirgraph_prereq_passed,
++            "ts": time.time(),
++        })
++
+         # Record the agent's decision in ReAct format
+         thought_text = f"Thought: I need to call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>"
+         conversation_history.append({
+@@ -388,6 +434,14 @@ def execute_agent_loop(
+             logger.error("Tool %s failed: %s", tool_name, exc)
+             tool_result = {"success": False, "error": str(exc)}
+ 
++        # Hook: post_tool
++        _write_trace(trace_file, {
++            "step": steps_taken, "phase": "post_tool",
++            "tool": tool_name, "args": tool_args,
++            "result_success": tool_result.get("success") if isinstance(tool_result, dict) else None,
++            "ts": time.time(),
++        })
++
+         # Record the result
+         tool_call_record = {
+             "tool": tool_name,
