@@ -87,9 +87,9 @@ def check_dirgraph_prerequisites(
     When called_tools contains tuples and func_param_mapping is provided,
     prerequisite leaf nodes are matched by both tool name AND parameter values.
 
-    Mirrors SOPBench's dfscheck_called_functions logic (with R3 override):
+    Mirrors SOPBench's dfscheck_called_functions logic:
     - AND node: ALL children must be satisfied
-    - OR  node: ALL children must be satisfied (R3: evaluator replay needs all branches)
+    - OR  node: AT LEAST ONE child must be satisfied
 
     Returns (ok: bool, missing_msg: str).  If dag is None or empty, returns (True, "").
     """
@@ -168,17 +168,15 @@ def check_dirgraph_prerequisites(
                 return (len(missing) == 0), missing
 
             elif node_type == "or":
-                # R3 fix: treat OR as AND for guidance & runtime.
-                # The DAG spec says "at least one" but Bank_Strict evaluator
-                # replays all tool calls. If the agent skips an OR branch,
-                # the target tool response won't match → constraint_violation.
-                # Requiring ALL branches ensures evaluator replay consistency.
-                missing: list[str] = []
-                for child_idx in children.get(node_idx, []):
-                    ok, child_missing = dfs_check(child_idx)
-                    if not ok:
-                        missing.extend(child_missing)
-                return (len(missing) == 0), missing
+                # AT LEAST ONE child must be satisfied
+                child_indices = children.get(node_idx, [])
+                for child_idx in child_indices:
+                    ok, _ = dfs_check(child_idx)
+                    if ok:
+                        return True, []
+                # None satisfied — collect leaf tools from all branches
+                leaf_tools = _collect_leaf_tools(node_idx, nodes, children)
+                return False, leaf_tools
 
             else:
                 # Other logic nodes — skip/transparent
@@ -299,14 +297,12 @@ def format_step_guidance(plan: StepPlan) -> str:
     lines = [f"To complete {plan.target_tool or 'this task'}, follow this order:"]
     for idx, step in enumerate(plan.steps, start=1):
         params = ", ".join(step.params.keys()) if step.params else "no arguments"
-        # R3 fix: OR-branch prerequisites must ALL be called for evaluator
-        # replay consistency. The DAG says "or" but Bank_Strict replays all
-        # tool calls, so if the agent skips one OR branch the response won't
-        # match. Guide the agent to call all prerequisites.
+        # MEDIUM 3 fix: OR-branch steps should indicate "at least one of" semantics
         or_group = step.__dict__.get("or_group", None)
         if or_group:
-            required_label = f"required — call ALL of [{', '.join(or_group)}]"
-            deps_str = f" after {', '.join(step.depends_on)}" if step.depends_on else ""
+            required_label = f"required — call at least one of [{', '.join(or_group)}]"
+            # Only list one representative dep for OR groups (not all OR options)
+            deps_str = ""
         else:
             required_label = "required"
             deps_str = f" after {', '.join(step.depends_on)}" if step.depends_on else ""
