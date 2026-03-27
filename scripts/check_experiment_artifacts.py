@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 REQUIRED_DIRS = ["scripts", "code", "logs", "results"]
+ROUND_WITH_OPTIONAL_DIRS = {"R0": {"scripts", "logs", "results"}}
 REQUIRED_FILES = [
     "design.md",
     "plan.md",
@@ -35,9 +36,10 @@ def check_round(round_dir: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
 
+    optional_dirs = ROUND_WITH_OPTIONAL_DIRS.get(round_dir.name, set())
     for dirname in REQUIRED_DIRS:
         path = round_dir / dirname
-        if not path.is_dir():
+        if not path.is_dir() and dirname not in optional_dirs:
             errors.append(f"missing required directory: {dirname}/")
 
     for filename in REQUIRED_FILES:

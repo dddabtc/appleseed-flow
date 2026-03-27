@@ -22,7 +22,7 @@ def test_loop_exit_condition():
     assert result["loop_results"] == [1]
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_parallel_all_success():
     async def factory(branch, state):
         return {branch['id']: state['x']}
@@ -30,7 +30,7 @@ async def test_parallel_all_success():
     assert len(result["parallel_results"]) == 2
 
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_parallel_n_of_m_failure():
     async def factory(branch, state):
         if branch['id'] == 'a':
