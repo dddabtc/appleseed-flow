@@ -288,13 +288,14 @@ class AutoresearchRuntime:
         score = details.get("score")
         base_delta = (score or 0.0) - self.state.baseline_score
         if phase == "smoke":
+            has_signal = base_delta >= -self.regression_reject_threshold
             fallback = {
-                "has_signal": base_delta > 0,
+                "has_signal": has_signal,
                 "signal_categories": [],
                 "weak_categories": list((details.get("error_breakdown") or {}).keys())[:3],
                 "dead_categories": [],
                 "smoke_delta": base_delta,
-                "recommendation": "poc" if base_delta > 0 else "skip_to_analysis",
+                "recommendation": "poc" if has_signal else "abort",
             }
         else:
             fallback = {
