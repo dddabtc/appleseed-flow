@@ -305,7 +305,7 @@ class TestMakeEvaluateFn:
     def test_custom_compile_mode(self):
         fn = make_evaluate_fn(tasks_path="data/bank_tasks.json", compile_mode="agent_loop")
         assert fn.compile_mode == "agent_loop"
-        assert fn.agent_max_steps == 10
+        assert fn.agent_max_steps == 18
 
     def test_tasks_loaded(self):
         fn = make_evaluate_fn(tasks_path="data/bank_tasks.json")
