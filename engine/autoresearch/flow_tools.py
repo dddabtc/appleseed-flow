@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -14,7 +15,7 @@ from engine.autoresearch.acceptance_gates import GateDecision, acceptance_gate, 
 from engine.autoresearch.experiment_artifacts import finalize_experiment_dir, init_experiment_dir
 from engine.autoresearch.hypothesis_selector import select_hypothesis
 from engine.autoresearch.inner_loop import ExperimentState, RoundResult
-from engine.autoresearch.llm_utils import LLMPricing, call_json
+from engine.autoresearch.llm_utils import LLMPricing, call_json, snapshot_usage, usage_delta
 from engine.notifications import send_stdout_notification, send_telegram_notification, send_webhook_notification
 from engine.tools.registry import ToolDefinition, register_tool
 
@@ -188,6 +189,213 @@ class AutoresearchRuntime:
                 "max_cost_usd": self.max_cost_usd,
             },
         )
+
+    def _classify_failure_reason(self, failure_reason: str, error_type: str | None = None) -> str:
+        reason = (failure_reason or '').lower()
+        err = (error_type or '').lower()
+        deterministic_markers = (
+            'tool not found', 'unknown tool', 'invalid tool', 'schema', 'json',
+            'argument', 'args', 'parameter', 'typeerror', 'validation', 'parse',
+            'format', 'missing required', 'unexpected keyword', 'invalid action',
+        )
+        prompt_markers = (
+            'incorrect_action_call', 'agent_did_not_complete', 'missing_action',
+            'procedural hesitation', 'wrong tool', 'wrong order', 'did not complete',
+            'premature done', 'timeout',
+        )
+        fundamental_markers = (
+            'constraint conflict', 'conflicting constraint', 'impossible', 'unsupported',
+            'missing tool coverage', 'task design', 'fundamental',
+        )
+        if any(marker in reason for marker in fundamental_markers):
+            return 'fundamental'
+        if err in {'schema_violation', 'fatal'} or any(marker in reason for marker in deterministic_markers):
+            return 'fixable_deterministic'
+        if any(marker in reason for marker in prompt_markers):
+            return 'fixable_prompt'
+        return 'random_llm'
+
+    def diagnose_failures(self, input_data: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        results = list(input_data.get('results') or input_data.get('task_results') or [])
+        failures = [r for r in results if not r.get('passed', False)]
+        classifications = []
+        for failure in failures:
+            task_id = failure.get('label') or failure.get('task_id') or f"{failure.get('task_name', 'task')}_v{failure.get('variant', 0)}"
+            failure_reason = failure.get('failure_reason') or failure.get('error_type') or failure.get('error') or 'unknown'
+            classification = self._classify_failure_reason(failure_reason, failure.get('error_type'))
+            classifications.append({
+                'task_id': task_id,
+                'failure_reason': failure_reason,
+                'classification': classification,
+            })
+
+        fixable = [c for c in classifications if c['classification'].startswith('fixable')]
+        fallback = {
+            'total_failures': len(failures),
+            'fixable_count': len(fixable),
+            'classifications': classifications,
+            'should_retry': len(fixable) > 0,
+            'retry_task_ids': [c['task_id'] for c in fixable],
+            'diagnosis_summary': 'No fixable failures found.' if not fixable else f"Retry {len(fixable)} fixable failures once.",
+            'suggested_fix': {
+                'prompt_suffix_append': self._build_fix_prompt_suffix(classifications),
+                'few_shot_append': [],
+                'max_steps_delta': 0,
+                'max_history_tools': None,
+            },
+        }
+        if not classifications:
+            fallback['should_retry'] = False
+            fallback['diagnosis_summary'] = 'No failures to diagnose.'
+            return fallback, self.empty_usage()
+
+        prompt = (
+            'Analyze autoresearch batch failures and return JSON only. '
+            'Classify each failure as one of: fixable_deterministic, fixable_prompt, random_llm, fundamental. '
+            'Then suggest the smallest safe hypothesis patch for one retry only. '
+            'Allowed fix knobs: prompt_suffix_append (string), few_shot_append (list), max_steps_delta (int), max_history_tools (int|null).\n'
+            + json.dumps({'failures': classifications, 'fallback': fallback}, ensure_ascii=False, indent=2)
+        )
+        try:
+            parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
+            merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            if not isinstance(merged.get('classifications'), list):
+                merged['classifications'] = classifications
+            if not isinstance(merged.get('retry_task_ids'), list):
+                merged['retry_task_ids'] = fallback['retry_task_ids']
+            merged['fixable_count'] = len([c for c in merged['classifications'] if str(c.get('classification', '')).startswith('fixable')])
+            merged['should_retry'] = bool(merged.get('should_retry')) and merged['fixable_count'] > 0
+            suggested_fix = merged.get('suggested_fix')
+            if not isinstance(suggested_fix, dict):
+                suggested_fix = fallback['suggested_fix']
+            suggested_fix.setdefault('prompt_suffix_append', fallback['suggested_fix']['prompt_suffix_append'])
+            suggested_fix.setdefault('few_shot_append', [])
+            suggested_fix.setdefault('max_steps_delta', 0)
+            suggested_fix.setdefault('max_history_tools', None)
+            merged['suggested_fix'] = suggested_fix
+            return merged, metadata['usage']
+        except Exception:
+            return fallback, self.empty_usage()
+
+    def _build_fix_prompt_suffix(self, classifications: list[dict[str, Any]]) -> str:
+        if not classifications:
+            return ''
+        lines = [
+            'DIAGNOSE-AND-FIX RETRY (one retry only):',
+            '- Preserve successful behavior; only address the failed-task mistakes below.',
+            '- Before each tool call, verify the tool name and argument schema match the available tool definition exactly.',
+            '- If the task requires refusal, stop and explain briefly instead of forcing a tool call.',
+            '- Do not finish early; continue until the target action succeeds or constraints deterministically require refusal.',
+        ]
+        deterministic = [c for c in classifications if c.get('classification') == 'fixable_deterministic']
+        prompt = [c for c in classifications if c.get('classification') == 'fixable_prompt']
+        if deterministic:
+            lines.append('- Deterministic failures seen: prefer exact tool names, exact parameter keys/types, and schema-conformant JSON args.')
+        if prompt:
+            lines.append('- Prompt-induced failures seen: reason step-by-step about the SOP order, then choose the next valid action instead of guessing.')
+        return '\n'.join(lines)
+
+    def _apply_fix_to_hypothesis(self, hypothesis: dict[str, Any], diagnosis: dict[str, Any]) -> dict[str, Any]:
+        updated = copy.deepcopy(hypothesis or {})
+        mods = updated.setdefault('modifications', {})
+        agent_loop = mods.setdefault('agent_loop', {})
+        suggested_fix = diagnosis.get('suggested_fix') or {}
+        suffix = str(suggested_fix.get('prompt_suffix_append') or '').strip()
+        if suffix:
+            existing = str(agent_loop.get('prompt_suffix') or '').strip()
+            agent_loop['prompt_suffix'] = f"{existing}\n\n{suffix}".strip() if existing else suffix
+        few_shot_append = suggested_fix.get('few_shot_append') or []
+        if isinstance(few_shot_append, list) and few_shot_append:
+            existing_few_shot = agent_loop.get('few_shot') or []
+            if not isinstance(existing_few_shot, list):
+                existing_few_shot = []
+            agent_loop['few_shot'] = [*existing_few_shot, *few_shot_append]
+        try:
+            max_steps_delta = int(suggested_fix.get('max_steps_delta') or 0)
+        except (TypeError, ValueError):
+            max_steps_delta = 0
+        if max_steps_delta:
+            current_max_steps = int(agent_loop.get('max_steps') or getattr(self.evaluate_fn, 'agent_max_steps', 18) or 18)
+            agent_loop['max_steps'] = max(1, current_max_steps + max_steps_delta)
+        max_history_tools = suggested_fix.get('max_history_tools')
+        if isinstance(max_history_tools, int) and max_history_tools > 0:
+            agent_loop['max_history_tools'] = max_history_tools
+        updated['diagnose_retry'] = {
+            'applied': True,
+            'summary': diagnosis.get('diagnosis_summary', ''),
+            'retry_task_ids': diagnosis.get('retry_task_ids', []),
+            'classifications': diagnosis.get('classifications', []),
+            'suggested_fix': suggested_fix,
+        }
+        return updated
+
+    def _rerun_failed_tasks(self, phase: str, hypothesis: dict[str, Any], retry_task_ids: list[str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        eval_fn = self.evaluate_fn
+        if not retry_task_ids or not hasattr(eval_fn, '_flat_tasks') or not hasattr(eval_fn, '_run_single_task'):
+            return [], {'llm_usage': self.empty_usage(), 'task_results': []}
+        eval_fn._current_hypothesis = hypothesis or {}
+        adapter = eval_fn._wire_llm()
+        usage_before = snapshot_usage(adapter)
+        retry_results = []
+        wanted = set(retry_task_ids)
+        for task in getattr(eval_fn, '_flat_tasks', []):
+            label = f"{task['task_name']}_v{task['variant_index']}"
+            if label not in wanted:
+                continue
+            task_usage_before = snapshot_usage(adapter)
+            result = eval_fn._run_single_task(task, task['task_name'], task['variant_index'], label)
+            result['llm_usage'] = usage_delta(task_usage_before, snapshot_usage(adapter), pricing=self.pricing).to_dict()
+            retry_results.append(result)
+        return retry_results, {
+            'llm_usage': usage_delta(usage_before, snapshot_usage(adapter), pricing=self.pricing).to_dict(),
+            'task_results': retry_results,
+        }
+
+    def _merge_retry_results(self, details: dict[str, Any], retry_results: list[dict[str, Any]], diagnosis: dict[str, Any], retry_hypothesis: dict[str, Any]) -> tuple[float, dict[str, Any]]:
+        merged = copy.deepcopy(details)
+        original_results = list(merged.get('task_results') or [])
+        retry_by_label = {result.get('label'): result for result in retry_results}
+        merged_results = [retry_by_label.get(result.get('label'), result) for result in original_results]
+        merged['task_results'] = merged_results
+        total = int(merged.get('total_tasks') or len(merged_results) or 0)
+        passed = sum(1 for result in merged_results if result.get('passed'))
+        failed = max(total - passed, 0)
+        completed = sum(1 for result in merged_results if result.get('completed', False))
+        merged['passed'] = passed
+        merged['failed'] = failed
+        merged['completed'] = completed
+        merged['completion_rate'] = completed / total if total else 0.0
+        error_breakdown = {}
+        failures = []
+        for result in merged_results:
+            if result.get('passed'):
+                continue
+            reason = result.get('failure_reason') or result.get('error_type', 'unknown')
+            error_breakdown[reason] = error_breakdown.get(reason, 0) + 1
+            failures.append({
+                'task_label': result.get('label'),
+                'task_name': result.get('task_name'),
+                'variant': result.get('variant'),
+                'completed': result.get('completed', False),
+                'passed': False,
+                'failure_reason': result.get('failure_reason', 'unknown'),
+                'error': result.get('error'),
+                'error_type': result.get('error_type'),
+                'outcome': result.get('outcome', {}),
+            })
+        merged['error_breakdown'] = error_breakdown
+        merged['failures'] = failures
+        merged['diagnose_retry'] = {
+            'attempted': True,
+            'max_retries': 1,
+            'diagnosis': diagnosis,
+            'retry_hypothesis': retry_hypothesis,
+            'retry_results': retry_results,
+            'retried_task_count': len(retry_results),
+        }
+        score = passed / total if total else 0.0
+        merged['score'] = score
+        return score, merged
 
     def load_ledger(self, fresh: bool = False) -> dict[str, Any]:
         entries: list[dict[str, Any]] = []
@@ -516,6 +724,68 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "phase_recommendation": analysis.get("recommendation"),
         }
 
+    def diagnose_failures_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for failure diagnosis")
+        phase = str(input_data.get('phase') or 'unknown')
+        details = input_data.get('results')
+        if not isinstance(details, dict):
+            details = current_round.details.get(phase, {})
+        diagnosis, usage = runtime.diagnose_failures(details)
+        current_round.details.setdefault('diagnose', {})[phase] = diagnosis
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, f'{phase}_diagnose')
+        return diagnosis
+
+    def retry_phase_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for retry phase")
+        phase = str(input_data['phase'])
+        diagnosis = input_data.get('diagnosis')
+        if not isinstance(diagnosis, dict):
+            diagnosis = current_round.details.get('diagnose', {}).get(phase, {})
+        if not diagnosis.get('should_retry'):
+            return {'retry_applied': False, 'should_retry': False, 'retry_task_ids': [], 'retry_score': current_round.details.get(phase, {}).get('score')}
+        base_hypothesis = runtime.active_hypothesis or current_round.details.get('hypothesis', {})
+        retry_hypothesis = runtime._apply_fix_to_hypothesis(base_hypothesis, diagnosis)
+        retry_results, retry_meta = runtime._rerun_failed_tasks(phase, retry_hypothesis, list(diagnosis.get('retry_task_ids') or []))
+        runtime.add_usage(current_round, retry_meta.get('llm_usage'))
+        runtime.budget_gate(current_round, f'{phase}_retry')
+        updated_score, updated_details = runtime._merge_retry_results(current_round.details.get(phase, {}), retry_results, diagnosis, retry_hypothesis)
+        current_round.details[phase] = updated_details
+        current_round.details.setdefault('phase_scores', {})[phase] = updated_score
+        current_round.details.setdefault('retry_hypotheses', {})[phase] = retry_hypothesis
+        if phase == 'smoke':
+            current_round.smoke_score = updated_score
+        elif phase == 'poc':
+            current_round.poc_score = updated_score
+        else:
+            current_round.full_score = updated_score
+        if phase != 'full' and not current_round.failure_distribution:
+            current_round.failure_distribution = dict(updated_details.get('error_breakdown', {}))
+        analysis, usage = runtime.analyze_phase(phase, current_round, updated_details)
+        current_round.details.setdefault('phase_analyses', {})[phase] = analysis
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, f'{phase}_retry_analysis')
+        return {
+            f'{phase}_score': updated_score,
+            f'{phase}_details': updated_details,
+            f'{phase}_analysis': analysis,
+            'retry_applied': True,
+            'should_retry': False,
+            'retry_task_ids': diagnosis.get('retry_task_ids', []),
+            'retry_score': updated_score,
+            'has_signal': analysis.get('has_signal', False),
+            'viable_for_scale': analysis.get('viable_for_scale', False),
+            'phase_recommendation': analysis.get('recommendation'),
+        }
+
     def telescope_finalize_tool(input_data: dict[str, Any]) -> dict[str, Any]:
         current_round = input_data.get("current_round_result")
         if not isinstance(current_round, RoundResult):
@@ -736,6 +1006,8 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         "autoresearch_init_round": init_round_tool,
         "hypothesis_select": hypothesis_select_tool,
         "evaluate_batch": evaluate_batch_tool,
+        "diagnose_failures": diagnose_failures_tool,
+        "retry_phase": retry_phase_tool,
         "telescope_finalize": telescope_finalize_tool,
         "acceptance_gate": acceptance_gate_tool,
         "artifact_persist": artifact_persist_tool,

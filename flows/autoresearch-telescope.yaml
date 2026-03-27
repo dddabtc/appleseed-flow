@@ -1,7 +1,7 @@
 flow:
   id: autoresearch-telescope
   version: "1.0"
-  description: Telescope evaluation subflow for smoke → poc → full.
+  description: Telescope evaluation subflow for smoke → diagnose → retry? → gate → poc → diagnose → retry? → gate → full.
 
   inputs:
     selected_hypothesis: { type: object, required: true }
@@ -9,6 +9,7 @@ flow:
     poc_size: { type: integer, required: true }
     full_size: { type: integer }
     stop_after_phase: { type: string }
+    max_diagnose_retries: { type: integer, default: 1 }
 
   steps:
     - id: run_smoke
@@ -19,6 +20,31 @@ flow:
         selected_hypothesis: "{{selected_hypothesis}}"
         phase: smoke
         count: "{{smoke_size}}"
+
+    - id: diagnose_smoke
+      name: Diagnose smoke failures
+      type: tool_call
+      tool: diagnose_failures
+      input:
+        phase: smoke
+        results: "{{smoke_details}}"
+
+    - id: smoke_retry_branch
+      name: Decide whether to retry smoke failures
+      type: branch
+      conditions:
+        - if: "should_retry == True and int(max_diagnose_retries) > 0"
+          goto: retry_smoke
+        - else: true
+          goto: smoke_branch
+
+    - id: retry_smoke
+      name: Retry fixable smoke failures once
+      type: tool_call
+      tool: retry_phase
+      input:
+        phase: smoke
+        diagnosis: "{{diagnose_smoke}}"
 
     - id: smoke_branch
       name: Smoke gate
@@ -51,6 +77,31 @@ flow:
         selected_hypothesis: "{{selected_hypothesis}}"
         phase: poc
         count: "{{poc_size}}"
+
+    - id: diagnose_poc
+      name: Diagnose poc failures
+      type: tool_call
+      tool: diagnose_failures
+      input:
+        phase: poc
+        results: "{{poc_details}}"
+
+    - id: poc_retry_branch
+      name: Decide whether to retry poc failures
+      type: branch
+      conditions:
+        - if: "should_retry == True and int(max_diagnose_retries) > 0"
+          goto: retry_poc
+        - else: true
+          goto: poc_branch
+
+    - id: retry_poc
+      name: Retry fixable poc failures once
+      type: tool_call
+      tool: retry_phase
+      input:
+        phase: poc
+        diagnosis: "{{diagnose_poc}}"
 
     - id: poc_branch
       name: POC gate
