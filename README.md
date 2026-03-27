@@ -120,6 +120,54 @@ This project follows a strict harness-first methodology: deterministic workflow 
 - **R7v3 (production mode):** inject + audit + retry → **90.3%**
 - **Key insight:** constraint injection can make the LLM over-cautious on positive cases. Stronger governance is not automatically higher benchmark score; production safety and benchmark optimization can diverge.
 
+### Benchmark Execution Flow
+
+The autoresearch loop is orchestrated via YAML flow (`flows/autoresearch-loop.yaml`) executed by FlowRunner.
+
+#### 1. Entry
+`run_autoresearch.py` loads the YAML flow → passes to FlowRunner with CLI args (baseline, model, max-rounds, threshold).
+
+#### 2. Setup Step
+Reads `ledger.jsonl` to resume from prior rounds. Initializes baseline score, round counter, cost tracker.
+
+#### 3. Round Loop (per round)
+
+**3a. Hypothesis Select** (LLM step)
+Feeds historical verdicts, failure analysis, and current score to LLM. Selects from seed hypotheses and generates concrete modifications (prompt suffix, few-shot examples, etc.).
+
+**3b. Telescope Evaluation** (sub-flow `autoresearch-telescope.yaml`)
+
+Three-phase progressive evaluation:
+- **Smoke** (5 tasks) — fast filter, all must pass to continue
+- **POC** (20 tasks) — medium-scale validation, must meet baseline to continue
+- **Full** (134 tasks) — complete evaluation
+
+Each task executes through a compiled per-task flow:
+
+```text
+task_setup (transform)      → load task params, database, constraints
+validate_constraints (gate) → deterministic constraint check
+agent_loop (agent_loop)     → the core LLM interaction loop:
+  1. inject context into prompt (constraints + tools + env)
+  2. call LLM → outputs Thought + Action + Args
+  3. constraint gate audits target action
+  4. passes → execute tool → return result → loop
+  5. violates → block + feedback + retry (consumes step budget)
+  6. loop until complete or max_steps=18
+done (noop)                 → mark task complete
+```
+
+**3c. Acceptance Gate** (deterministic logic)
+- `score > baseline + threshold` → ACCEPT, update baseline
+- `score ≈ baseline` → REJECT (noise)
+- 2 consecutive REJECTs → plateau stop
+
+**3d. Artifact Persist**
+Generates experiment directory (R0/R1/...) with report.md, thoughts.md, current_status.md.
+
+#### 4. Report Step
+Generates `autoresearch_summary.json` and `autoresearch_report.md`.
+
 ## Results / Experiments
 
 | Round | Score | Notes |
