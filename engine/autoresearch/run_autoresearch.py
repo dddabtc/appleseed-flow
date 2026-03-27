@@ -190,6 +190,7 @@ def main() -> None:
         max_cost_usd=args.max_cost_usd,
         pricing=pricing,
         regression_reject_threshold=args.regression_threshold,
+        benchmark_name=Path(args.tasks_path).stem.removesuffix("_tasks"),
     )
 
     # ── Resume from ledger ────────────────────────────────────────────

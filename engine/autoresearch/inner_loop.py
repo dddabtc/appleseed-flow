@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from engine.autoresearch.acceptance_gates import GateDecision, acceptance_gate, check_stop_condition
+from engine.autoresearch.experiment_artifacts import finalize_experiment_dir, init_experiment_dir
 from engine.autoresearch.failure_classifier import classify_batch
 from engine.autoresearch.llm_utils import LLMPricing, call_json
 
@@ -74,6 +75,7 @@ class InnerLoop:
         max_cost_usd: float | None = None,
         pricing: LLMPricing | None = None,
         regression_reject_threshold: float = 0.05,
+        benchmark_name: str | None = None,
     ):
         self.state = ExperimentState(
             baseline_score=baseline_score,
@@ -89,6 +91,7 @@ class InnerLoop:
         self.max_cost_usd = max_cost_usd
         self.pricing = pricing or LLMPricing()
         self.regression_reject_threshold = regression_reject_threshold
+        self.benchmark_name = benchmark_name or self.project_dir.name or "benchmark"
 
     def run_round(
         self,
@@ -102,6 +105,26 @@ class InnerLoop:
         result.details["hypothesis"] = hypothesis or {}
         result.details["phase_scores"] = {}
         result.details["phase_analyses"] = {}
+
+        artifact_config = {
+            "project_dir": str(self.project_dir),
+            "benchmark": self.benchmark_name,
+            "round_id": round_num,
+            "baseline_score": self.state.baseline_score,
+            "target_threshold": self.target_threshold,
+            "llm_url": self.llm_url,
+            "llm_model": self.llm_model,
+            "think": self.think,
+            "max_rounds": self.max_rounds,
+        }
+        experiment_dir = init_experiment_dir(
+            benchmark=self.benchmark_name,
+            round_id=round_num,
+            hypothesis=hypothesis or {},
+            config=artifact_config,
+        )
+        result.details["experiment_dir"] = str(experiment_dir)
+        result.details["artifact_config"] = artifact_config
 
         selection_usage = ((hypothesis or {}).get("selection_metadata") or {}).get("usage", {})
         self._add_usage(result, selection_usage)
@@ -244,6 +267,45 @@ class InnerLoop:
             self.state.explore_count += 1
 
         result.elapsed_seconds = time.time() - start
+
+        artifact_results = {
+            "round_num": result.round_num,
+            "hypothesis": result.details.get("hypothesis", {}),
+            "config": result.details.get("artifact_config", {}),
+            "phase_scores": result.details.get("phase_scores", {}),
+            "phase_analyses": result.details.get("phase_analyses", {}),
+            "telescope_summary": result.details.get("telescope_summary", {}),
+            "deep_analysis": result.details.get("deep_analysis", {}),
+            "sota_scan": result.details.get("sota_scan", {}),
+            "failure_distribution": result.failure_distribution,
+            "smoke_score": result.smoke_score,
+            "poc_score": result.poc_score,
+            "full_score": result.full_score,
+            "elapsed_seconds": result.elapsed_seconds,
+            "cost_usd": result.cost_usd,
+            "llm_usage": result.llm_usage,
+            "budget_exceeded": result.details.get("budget_exceeded", False),
+            "gate_decision": {
+                "verdict": result.gate_decision.verdict if result.gate_decision else None,
+                "confidence": result.gate_decision.confidence if result.gate_decision else None,
+                "reason": result.gate_decision.reason if result.gate_decision else None,
+                "details": result.gate_decision.details if result.gate_decision else {},
+            },
+        }
+        artifact_analysis = {
+            "phase_analyses": result.details.get("phase_analyses", {}),
+            "telescope_summary": result.details.get("telescope_summary", {}),
+            "deep_analysis": result.details.get("deep_analysis", {}),
+            "sota_scan": result.details.get("sota_scan", {}),
+        }
+        finalize_experiment_dir(
+            result.details.get("experiment_dir", self.project_dir),
+            artifact_results,
+            artifact_analysis,
+            result.details.get("log_path"),
+            result.details.get("script_path"),
+        )
+
         self._record_round(result)
         return result
 
