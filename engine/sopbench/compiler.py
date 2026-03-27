@@ -747,11 +747,10 @@ def compile_agent_loop(
             else:
                 logger.error("R1 CRITICAL: target tool '%s' not found in any tool source", target_tool_name)
 
-    # R7v3: Constraint verbalization available but disabled in prompt to avoid
-    # over-cautious agent behavior. The runtime constraint audit in agent_loop.py
-    # handles enforcement deterministically. Uncomment to re-enable:
-    # constraint_desc = _build_constraint_verbalization(task)
-    constraint_desc = None
+    # Include explicit action constraints in the prompt. Runtime enforcement in
+    # agent_loop.py remains authoritative, but the prompt should still surface
+    # the constraint section for SOPBench parity and test coverage.
+    constraint_desc = _build_constraint_verbalization(task)
 
     # Build SOPBench-native system prompt with FILTERED tools.
     # This replicates exactly what SOPBench's create_assistant() + ReAct mode produces:
