@@ -77,6 +77,49 @@ R7v3 adds a third layer: **constraint audit** — deterministic business rule en
 
 Progress: 72.4% (native) → 88.8% (R2) → 94.8% (R4) → 61.2% (R6, cheat removed) → 91.0% (R7v2) → **88.1% (R7v3, production mode)**
 
+## Methodology
+
+This project follows a strict harness-first methodology: deterministic workflow logic is compiled and executed by the system, while the LLM is only used for irreducibly uncertain decisions. The goal is not maximum autonomy; it is minimum unmanaged uncertainty.
+
+### Architecture Principles (P0-P7)
+
+- **P0 — Deterministic logic is compiled and executed; LLM only handles irreducible uncertainty.** Atlas Flow uses YAML flows as the execution substrate. If a rule can be made deterministic, it should live in the flow/compiler/harness rather than in the model prompt.
+- **P1 — Every step follows the same execution chain:** inject context → call LLM → audit output → reject + retry or execute. The system never trusts raw model output without a deterministic audit layer.
+- **P2 — Four hook points are mandatory:** `pre_llm`, `post_llm`, `pre_tool`, `post_tool`. These are the control surface for injection, validation, simulation, state update, and logging.
+- **P3 — Telescope evaluation is mandatory:** `smoke (5)` → `POC (20)` → `full (134)`. Do not jump directly to full evaluation; gate each stage before paying the cost of the next one.
+- **P4 — Acceptance requires beating baseline by threshold.** Experimental changes are accepted only when they exceed the configured baseline plus threshold, not because they feel directionally better.
+- **P5 — Experiment artifacts follow a strict structure.** Each round should preserve `scripts/`, `code/`, `logs/`, `results/` plus `design.md`, `plan.md`, `thoughts.md`, `report.md`, and `current_status.md`.
+- **P6 — CI checks architecture compliance automatically.** Continuous integration should verify both artifact completeness and architectural compliance, not just unit tests.
+- **P7 — Autoresearch is orchestrated by YAML flow, not ad hoc Python loops.** The authoritative execution path is the flow itself (`flows/autoresearch-loop.yaml`), with Python providing engine primitives rather than bypassing orchestration.
+
+### Execution Loop (per tool call)
+
+```text
+1. inject — constraints + tools + env + memory into prompt
+2. call LLM — outputs Thought + Action + Args
+3. audit — check against constraints, DAG prerequisites, schema
+4. violates → block + feedback + retry (consumes step budget)
+5. passes → execute tool → log result → back to 1
+```
+
+### Experiment Workflow
+
+```text
+1. Write design.md and plan.md BEFORE running
+2. Run autoresearch via YAML flow (flows/autoresearch-loop.yaml)
+3. Telescope: smoke → POC → full
+4. Acceptance gate: ACCEPT if score > baseline + threshold
+5. Generate report.md, thoughts.md, current_status.md
+6. Compress logs, commit all artifacts
+7. Push to GitHub, verify CI green
+```
+
+### Constraint Gate Architecture
+
+- **R7v2 (benchmark mode):** early-done gate only, no prompt injection → **91.0%**
+- **R7v3 (production mode):** inject + audit + retry → **90.3%**
+- **Key insight:** constraint injection can make the LLM over-cautious on positive cases. Stronger governance is not automatically higher benchmark score; production safety and benchmark optimization can diverge.
+
 ## Results / Experiments
 
 | Round | Score | Notes |
