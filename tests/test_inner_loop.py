@@ -97,10 +97,14 @@ class TestInnerLoopInstantiation:
             max_rounds=10,
             max_cost_usd=5.0,
             regression_reject_threshold=0.03,
+            phase_sizes={"smoke": 3, "poc": 7, "full": 9},
+            stop_after_phase="smoke",
         )
         assert loop.max_rounds == 10
         assert loop.max_cost_usd == 5.0
         assert loop.regression_reject_threshold == 0.03
+        assert loop.phase_sizes == {"smoke": 3, "poc": 7, "full": 9}
+        assert loop.stop_after_phase == "smoke"
 
     def test_phase_sizes(self):
         assert InnerLoop.PHASE_SIZES["smoke"] == 5

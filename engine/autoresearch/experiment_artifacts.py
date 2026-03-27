@@ -195,6 +195,14 @@ def _render_report(results: dict[str, Any], analysis: dict[str, Any]) -> str:
     config = results.get("config", {})
     phase_scores = results.get("phase_scores", {})
     phase_analyses = results.get("phase_analyses", {})
+    deep_analysis = results.get("deep_analysis", {})
+    next_step = (
+        results.get("next_step")
+        or analysis.get("next_step")
+        or deep_analysis.get("question_5_next_action")
+        or deep_analysis.get("recommended_next_move")
+        or "Review the phase analyses and decide whether to iterate, accept, or stop."
+    )
     baseline = {
         "baseline_score": config.get("baseline_score"),
         "target_threshold": config.get("target_threshold"),
@@ -249,7 +257,7 @@ def _render_report(results: dict[str, Any], analysis: dict[str, Any]) -> str:
         f"- Reason: {gate.get('reason', analysis.get('reason', ''))}",
         "",
         "## Next step",
-        f"- Next step: {results.get('next_step', analysis.get('next_step', ''))}",
+        f"- Next step: {next_step}",
         "",
         "## Score comparison with previous rounds",
         "```json",
@@ -298,6 +306,14 @@ def _render_status(
 ) -> str:
     results = results or {}
     analysis = analysis or {}
+    deep_analysis = results.get("deep_analysis", {})
+    next_step = (
+        results.get("next_step")
+        or analysis.get("next_step")
+        or deep_analysis.get("question_5_next_action")
+        or deep_analysis.get("recommended_next_move")
+        or ""
+    )
     return "\n".join([
         "# Current Status",
         "",
@@ -317,7 +333,7 @@ def _render_status(
         "## Notes",
         f"- expected_direction: {hypothesis.get('expected_direction', '')}",
         f"- evidence_summary: {(results.get('deep_analysis') or {}).get('evidence_summary', analysis.get('evidence_summary', ''))}",
-        f"- next_step: {results.get('next_step', analysis.get('next_step', ''))}",
+        f"- next_step: {next_step}",
         "",
     ])
 

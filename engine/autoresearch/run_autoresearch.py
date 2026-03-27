@@ -133,9 +133,17 @@ def main() -> None:
     parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="LLM API base URL")
     parser.add_argument("--api-key", default="", help="API key for OpenAI-compatible endpoints")
     parser.add_argument("--tasks-path", default="data/bank_tasks.json", help="Bank tasks JSON path")
+    parser.add_argument("--benchmark-name", default=None,
+                        help="Benchmark name for artifacts (default: sopbench-<tasks stem>)")
     parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
     parser.add_argument("--threshold", type=float, default=0.05, help="Target improvement threshold")
     parser.add_argument("--max-steps", type=int, default=10, help="Max agent loop steps")
+    parser.add_argument("--smoke-size", type=int, default=5, help="Tasks to run in smoke phase")
+    parser.add_argument("--poc-size", type=int, default=20, help="Tasks to run in poc phase")
+    parser.add_argument("--full-size", type=int, default=None,
+                        help="Tasks to run in full phase (default: all tasks)")
+    parser.add_argument("--stop-after-phase", default=None, choices=["smoke", "poc"],
+                        help="Stop a round after the given phase instead of continuing to later phases")
     parser.add_argument("--regression-threshold", type=float, default=0.05,
                         help="Reject if regression exceeds this absolute delta")
     parser.add_argument("--max-cost-usd", type=float, default=50.0,
@@ -158,6 +166,11 @@ def main() -> None:
 
     project_dir = Path(args.project_dir).resolve()
     ledger_path = Path(args.ledger) if args.ledger else project_dir / "ledger.jsonl"
+
+    benchmark_name = args.benchmark_name
+    if not benchmark_name:
+        tasks_stem = Path(args.tasks_path).stem.removesuffix("_tasks")
+        benchmark_name = f"sopbench-{tasks_stem}"
 
     # Shared LLM config
     llm_url = args.api_base
@@ -190,7 +203,13 @@ def main() -> None:
         max_cost_usd=args.max_cost_usd,
         pricing=pricing,
         regression_reject_threshold=args.regression_threshold,
-        benchmark_name=Path(args.tasks_path).stem.removesuffix("_tasks"),
+        benchmark_name=benchmark_name,
+        phase_sizes={
+            "smoke": args.smoke_size,
+            "poc": args.poc_size,
+            "full": args.full_size,
+        },
+        stop_after_phase=args.stop_after_phase,
     )
 
     # ── Resume from ledger ────────────────────────────────────────────
@@ -227,6 +246,8 @@ def main() -> None:
     # ── Autoresearch loop ─────────────────────────────────────────────
     print(f"\n🔬 Autoresearch: mode={args.mode} model={args.model} baseline={args.baseline:.4f} "
           f"max_rounds={args.max_rounds} threshold={args.threshold} max_steps={args.max_steps}")
+    print(f"   Phase sizes: smoke={args.smoke_size} poc={args.poc_size} full={args.full_size if args.full_size is not None else 'all'}"
+          f"  stop_after_phase={args.stop_after_phase or 'none'}")
     print(f"   Budget: ${args.max_cost_usd:.2f}  Ledger: {ledger_path}\n")
 
     for round_num in range(start_round, args.max_rounds):

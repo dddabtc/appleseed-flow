@@ -76,6 +76,8 @@ class InnerLoop:
         pricing: LLMPricing | None = None,
         regression_reject_threshold: float = 0.05,
         benchmark_name: str | None = None,
+        phase_sizes: dict[str, int | None] | None = None,
+        stop_after_phase: str | None = None,
     ):
         self.state = ExperimentState(
             baseline_score=baseline_score,
@@ -92,6 +94,10 @@ class InnerLoop:
         self.pricing = pricing or LLMPricing()
         self.regression_reject_threshold = regression_reject_threshold
         self.benchmark_name = benchmark_name or self.project_dir.name or "benchmark"
+        self.phase_sizes = dict(self.PHASE_SIZES)
+        if phase_sizes:
+            self.phase_sizes.update(phase_sizes)
+        self.stop_after_phase = stop_after_phase
 
     def run_round(
         self,
@@ -133,7 +139,7 @@ class InnerLoop:
         self._budget_gate(result, phase="hypothesis_selection")
 
         smoke_score, smoke_details = evaluate_fn(
-            count=self.PHASE_SIZES["smoke"],
+            count=self.phase_sizes["smoke"],
             mode="smoke",
             hypothesis=hypothesis,
         )
@@ -165,9 +171,13 @@ class InnerLoop:
             stop_after_phase = True
             stopped_at = "smoke"
 
+        if self.stop_after_phase == "smoke":
+            stop_after_phase = True
+            stopped_at = "smoke"
+
         if not stop_after_phase:
             poc_score, poc_details = evaluate_fn(
-                count=self.PHASE_SIZES["poc"],
+                count=self.phase_sizes["poc"],
                 mode="poc",
                 hypothesis=hypothesis,
             )
@@ -195,9 +205,13 @@ class InnerLoop:
                 stop_after_phase = True
                 stopped_at = "poc"
 
+        if self.stop_after_phase == "poc" and not stop_after_phase:
+            stop_after_phase = True
+            stopped_at = "poc"
+
         if not stop_after_phase:
             full_score, full_details = evaluate_fn(
-                count=self.PHASE_SIZES["full"],
+                count=self.phase_sizes["full"],
                 mode="full",
                 hypothesis=hypothesis,
             )
