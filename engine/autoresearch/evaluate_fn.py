@@ -64,6 +64,7 @@ try:
     _SOPBENCH_AVAILABLE = True
     logger.info("SOPBench modules loaded successfully")
 except ImportError as exc:
+    evaluator_function_directed_graph = None
     _SOPBENCH_AVAILABLE = False
     logger.warning("SOPBench modules not available: %s — falling back to stub evaluation", exc)
 
