@@ -1,0 +1,585 @@
+"""Runtime tool handlers for YAML-driven autoresearch flows."""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from engine.autoresearch.acceptance_gates import GateDecision, acceptance_gate, check_stop_condition
+from engine.autoresearch.experiment_artifacts import finalize_experiment_dir, init_experiment_dir
+from engine.autoresearch.hypothesis_selector import select_hypothesis
+from engine.autoresearch.inner_loop import ExperimentState, RoundResult
+from engine.autoresearch.llm_utils import LLMPricing, call_json
+from engine.tools.registry import ToolDefinition, register_tool
+
+
+@dataclass
+class AutoresearchRuntime:
+    baseline_score: float
+    target_threshold: float
+    max_rounds: int
+    project_dir: Path
+    ledger_path: Path
+    llm_url: str | None
+    llm_model: str | None
+    think: bool
+    max_cost_usd: float | None
+    pricing: LLMPricing
+    regression_reject_threshold: float
+    benchmark_name: str
+    phase_sizes: dict[str, int | None]
+    stop_after_phase: str | None
+    evaluate_fn: Any
+    state: ExperimentState = field(init=False)
+    active_round_result: RoundResult | None = field(default=None, init=False)
+    active_hypothesis: dict[str, Any] | None = field(default=None, init=False)
+
+    def __post_init__(self) -> None:
+        self.state = ExperimentState(
+            baseline_score=self.baseline_score,
+            current_score=self.baseline_score,
+        )
+
+    def empty_usage(self) -> dict[str, Any]:
+        return {
+            "calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+        }
+
+    def add_usage(self, round_result: RoundResult, usage: dict[str, Any] | None) -> None:
+        if not usage:
+            return
+        for key in ("calls", "prompt_tokens", "completion_tokens", "total_tokens"):
+            round_result.llm_usage[key] = round_result.llm_usage.get(key, 0) + int(usage.get(key, 0))
+        round_result.llm_usage["cost_usd"] = round_result.llm_usage.get("cost_usd", 0.0) + float(usage.get("cost_usd", 0.0))
+        round_result.cost_usd += float(usage.get("cost_usd", 0.0))
+
+    def budget_gate(self, round_result: RoundResult, phase: str) -> None:
+        if self.max_cost_usd is None:
+            return
+        if self.state.total_cost_usd + round_result.cost_usd > self.max_cost_usd:
+            round_result.details["budget_exceeded"] = True
+            round_result.details["budget_phase"] = phase
+
+    def budget_reject(self, round_result: RoundResult) -> GateDecision:
+        return GateDecision(
+            verdict="REJECT",
+            confidence="high",
+            reason=(
+                f"Budget exceeded at {round_result.details.get('budget_phase', 'unknown phase')}: "
+                f"${self.state.total_cost_usd + round_result.cost_usd:.4f} > ${self.max_cost_usd:.4f}"
+            ),
+            details={
+                "budget_exceeded": True,
+                "budget_phase": round_result.details.get("budget_phase"),
+                "cost_usd": round_result.cost_usd,
+                "max_cost_usd": self.max_cost_usd,
+            },
+        )
+
+    def load_ledger(self, fresh: bool = False) -> dict[str, Any]:
+        entries: list[dict[str, Any]] = []
+        if self.ledger_path.exists() and not fresh:
+            with self.ledger_path.open() as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        try:
+                            entries.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            continue
+        for entry in entries:
+            rr = RoundResult(
+                round_num=entry["round"],
+                smoke_score=entry.get("smoke_score", entry.get("coarse_score")),
+                poc_score=entry.get("poc_score", entry.get("fine_score")),
+                full_score=entry.get("full_score"),
+                elapsed_seconds=entry.get("elapsed_seconds", 0.0),
+                failure_distribution=entry.get("failure_distribution", {}),
+                cost_usd=entry.get("cost_usd", 0.0),
+                llm_usage=entry.get("llm_usage", {}),
+                details={
+                    "hypothesis": entry.get("hypothesis", {}),
+                    "phase_scores": entry.get("phase_scores", {}),
+                    "phase_analyses": entry.get("phase_analyses", {}),
+                    "telescope_summary": entry.get("telescope_summary", {}),
+                    "deep_analysis": entry.get("deep_analysis", {}),
+                    "sota_scan": entry.get("sota_scan", {}),
+                    "budget_exceeded": entry.get("budget_exceeded", False),
+                },
+            )
+            if entry.get("verdict") and entry["verdict"] != "N/A":
+                rr.gate_decision = GateDecision(
+                    verdict=entry["verdict"],
+                    confidence=entry.get("confidence", "medium"),
+                    reason=entry.get("reason", ""),
+                    details={},
+                )
+            self.state.rounds.append(rr)
+            self.state.total_cost_usd += rr.cost_usd
+            verdict = entry.get("verdict")
+            if verdict == "ACCEPT":
+                self.state.accept_count += 1
+                accepted_score = entry.get("full_score")
+                if accepted_score is None:
+                    accepted_score = entry.get("poc_score", entry.get("fine_score"))
+                if accepted_score is None:
+                    accepted_score = entry.get("smoke_score", entry.get("coarse_score"))
+                if accepted_score is not None:
+                    self.state.current_score = accepted_score
+            elif verdict == "REJECT":
+                self.state.reject_count += 1
+            elif verdict == "EXPLORE":
+                self.state.explore_count += 1
+        next_round = (max((e["round"] for e in entries), default=-1) + 1) if entries else 0
+        self.state.baseline_score = self.baseline_score
+        remaining_rounds = max(self.max_rounds - next_round, 0)
+        return {
+            "ledger_entries": entries,
+            "ledger_rounds": len(entries),
+            "start_round": next_round,
+            "remaining_rounds": remaining_rounds,
+            "current_score": self.state.current_score,
+            "baseline_score": self.state.baseline_score,
+            "total_cost_usd": self.state.total_cost_usd,
+            "accept_count": self.state.accept_count,
+            "reject_count": self.state.reject_count,
+            "explore_count": self.state.explore_count,
+        }
+
+    def setup_round(self, round_num: int) -> dict[str, Any]:
+        result = RoundResult(round_num=round_num, llm_usage=self.empty_usage())
+        self.active_round_result = result
+        self.active_hypothesis = None
+        artifact_config = {
+            "project_dir": str(self.project_dir),
+            "benchmark": self.benchmark_name,
+            "round_id": round_num,
+            "baseline_score": self.state.baseline_score,
+            "target_threshold": self.target_threshold,
+            "llm_url": self.llm_url,
+            "llm_model": self.llm_model,
+            "think": self.think,
+            "max_rounds": self.max_rounds,
+            "experiment_id": f"R{round_num}",
+        }
+        exp_dir = init_experiment_dir(self.benchmark_name, round_num, {}, artifact_config)
+        result.details.update({
+            "experiment_dir": str(exp_dir),
+            "artifact_config": artifact_config,
+            "phase_scores": {},
+            "phase_analyses": {},
+        })
+        return {"round_result": result, "experiment_dir": str(exp_dir)}
+
+    def analyze_phase(self, phase: str, round_result: RoundResult, details: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        score = details.get("score")
+        base_delta = (score or 0.0) - self.state.baseline_score
+        if phase == "smoke":
+            fallback = {
+                "has_signal": base_delta > 0,
+                "signal_categories": [],
+                "weak_categories": list((details.get("error_breakdown") or {}).keys())[:3],
+                "dead_categories": [],
+                "smoke_delta": base_delta,
+                "recommendation": "poc" if base_delta > 0 else "skip_to_analysis",
+            }
+        else:
+            fallback = {
+                "weak_spots_resolved": base_delta >= 0,
+                "new_regressions": [],
+                "viable_for_scale": base_delta >= -self.regression_reject_threshold,
+                "poc_delta": base_delta,
+                "recommendation": "scale" if base_delta >= 0 else "iterate_poc",
+            }
+        prompt = f"Analyze the {phase} autoresearch phase. Return JSON only.\nSummary:\n{json.dumps(details, indent=2)}\nFallback:\n{json.dumps(fallback, indent=2)}"
+        try:
+            parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
+            merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            return merged, metadata["usage"]
+        except Exception:
+            return fallback, self.empty_usage()
+
+    def summarize_telescope(self, round_result: RoundResult, stopped_at: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
+        final_score = round_result.full_score
+        if final_score is None:
+            final_score = round_result.poc_score if round_result.poc_score is not None else round_result.smoke_score
+        completed_phases = [p for p in ("smoke", "poc", "full") if round_result.details.get("phase_scores", {}).get(p) is not None]
+        fallback = {
+            "final_score": final_score,
+            "phases_completed": completed_phases,
+            "stopped_at": stopped_at,
+            "primary_delta": (final_score or 0.0) - self.state.baseline_score,
+            "metric_improved": (final_score or 0.0) > self.state.baseline_score,
+            "signal_strength": "strong" if (final_score or 0.0) - self.state.baseline_score >= self.target_threshold else ("moderate" if (final_score or 0.0) > self.state.baseline_score else "noise"),
+            "per_category": round_result.failure_distribution,
+            "sample_sizes": {"smoke": self.phase_sizes.get("smoke") or 5, "poc": self.phase_sizes.get("poc") or 20, "full": self.phase_sizes.get("full") or len(round_result.failure_distribution)},
+        }
+        prompt = f"Summarize the telescope evaluation. Return JSON only.\n{json.dumps({'phase_scores': round_result.details.get('phase_scores', {}), 'phase_analyses': round_result.details.get('phase_analyses', {}), 'failure_distribution': round_result.failure_distribution, 'fallback': fallback}, indent=2)}"
+        try:
+            parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
+            merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            return merged, metadata["usage"]
+        except Exception:
+            return fallback, self.empty_usage()
+
+    def deep_analysis(self, round_result: RoundResult) -> tuple[dict[str, Any], dict[str, Any]]:
+        telescope_summary = round_result.details.get("telescope_summary", {})
+        fallback = {
+            "question_1_metric_movement": f"Primary delta was {telescope_summary.get('primary_delta', 0.0):+.4f}.",
+            "question_2_failure_modes": f"Top failures: {round_result.failure_distribution}.",
+            "question_3_hypothesis_support": "Partial support." if (telescope_summary.get('final_score') or 0.0) >= self.state.baseline_score else "Weak support.",
+            "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+            "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+            "signal_strength": telescope_summary.get("signal_strength", "noise"),
+            "recommended_next_move": "accept" if (telescope_summary.get('primary_delta') or 0.0) >= self.target_threshold else "explore",
+            "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+        }
+        prompt = f"Perform the mandatory 5-question deep analysis. Return JSON only.\n{json.dumps({'phase_scores': round_result.details.get('phase_scores', {}), 'failure_distribution': round_result.failure_distribution, 'telescope_summary': telescope_summary, 'fallback': fallback}, indent=2)}"
+        try:
+            parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
+            merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            return merged, metadata["usage"]
+        except Exception:
+            return fallback, self.empty_usage()
+
+    def sota_scan(self, round_result: RoundResult) -> tuple[dict[str, Any], dict[str, Any]]:
+        fallback = {
+            "competitive_now": False,
+            "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+            "promising_external_adaptations": [],
+            "adapt_now": False,
+            "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+        }
+        prompt = f"SOTA scan for SOPBench competitiveness. Return JSON only.\n{json.dumps({'round_result': round_result.details.get('phase_scores', {}), 'gate_decision': round_result.gate_decision.verdict if round_result.gate_decision else None, 'failure_distribution': round_result.failure_distribution, 'fallback': fallback}, indent=2)}"
+        try:
+            parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
+            merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            if not isinstance(merged.get("promising_external_adaptations"), list):
+                merged["promising_external_adaptations"] = []
+            return merged, metadata["usage"]
+        except Exception:
+            return fallback, self.empty_usage()
+
+    def record_round(self, round_result: RoundResult) -> None:
+        self.state.rounds.append(round_result)
+        self.state.total_cost_usd += round_result.cost_usd
+        verdict = round_result.gate_decision.verdict if round_result.gate_decision else "N/A"
+        if verdict == "ACCEPT":
+            self.state.accept_count += 1
+            accepted_score = round_result.full_score
+            if accepted_score is None:
+                accepted_score = round_result.poc_score if round_result.poc_score is not None else round_result.smoke_score
+            if accepted_score is not None:
+                self.state.current_score = accepted_score
+        elif verdict == "REJECT":
+            self.state.reject_count += 1
+        elif verdict == "EXPLORE":
+            self.state.explore_count += 1
+        entry = {
+            "round": round_result.round_num,
+            "timestamp": time.time(),
+            "smoke_score": round_result.smoke_score,
+            "poc_score": round_result.poc_score,
+            "full_score": round_result.full_score,
+            "coarse_score": round_result.smoke_score,
+            "fine_score": round_result.poc_score,
+            "verdict": verdict,
+            "confidence": round_result.gate_decision.confidence if round_result.gate_decision else "N/A",
+            "reason": round_result.gate_decision.reason if round_result.gate_decision else "",
+            "elapsed_seconds": round_result.elapsed_seconds,
+            "failure_distribution": round_result.failure_distribution,
+            "cost_usd": round_result.cost_usd,
+            "llm_usage": round_result.llm_usage,
+            "hypothesis": round_result.details.get("hypothesis", {}),
+            "phase_scores": round_result.details.get("phase_scores", {}),
+            "phase_analyses": round_result.details.get("phase_analyses", {}),
+            "telescope_summary": round_result.details.get("telescope_summary", {}),
+            "deep_analysis": round_result.details.get("deep_analysis", {}),
+            "sota_scan": round_result.details.get("sota_scan", {}),
+            "budget_exceeded": round_result.details.get("budget_exceeded", False),
+        }
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.ledger_path.open("a") as handle:
+            handle.write(json.dumps(entry) + "\n")
+
+    def summary(self) -> dict[str, Any]:
+        return {
+            "baseline_score": self.state.baseline_score,
+            "current_score": self.state.current_score,
+            "improvement": self.state.current_score - self.state.baseline_score,
+            "total_rounds": len(self.state.rounds),
+            "accepts": self.state.accept_count,
+            "rejects": self.state.reject_count,
+            "explores": self.state.explore_count,
+            "elapsed_total": time.time() - self.state.start_time,
+            "total_cost_usd": self.state.total_cost_usd,
+        }
+
+
+def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
+    def setup_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        return runtime.load_ledger(bool(input_data.get("fresh", False)))
+
+    def init_round_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        round_num = int(input_data.get("round_num", 0)) + int(input_data.get("start_round", 0))
+        current_round = runtime.setup_round(round_num)["round_result"]
+        return {"experiment_dir": current_round.details["experiment_dir"], "active_round_num": current_round.round_num}
+
+    def hypothesis_select_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        round_num = int(input_data.get("round_num", 0)) + int(input_data.get("start_round", 0))
+        hypothesis = select_hypothesis(round_num, runtime.state, llm_url=runtime.llm_url, llm_model=runtime.llm_model, think=runtime.think, pricing=runtime.pricing)
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for hypothesis selection")
+        runtime.active_hypothesis = hypothesis
+        current_round.details["hypothesis"] = hypothesis
+        selection_usage = (hypothesis.get("selection_metadata") or {}).get("usage", {})
+        runtime.add_usage(current_round, selection_usage)
+        runtime.budget_gate(current_round, "hypothesis_selection")
+        return {
+            "selected_hypothesis": hypothesis,
+            "hypothesis_name": hypothesis.get("name"),
+            "hypothesis_description": hypothesis.get("description"),
+        }
+
+    def evaluate_batch_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        phase = input_data["phase"]
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for batch evaluation")
+        hypothesis = input_data.get("selected_hypothesis")
+        if not isinstance(hypothesis, dict):
+            hypothesis = runtime.active_hypothesis or current_round.details.get("hypothesis", {})
+        count = input_data.get("count")
+        score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
+        details = dict(details)
+        details["score"] = score
+        current_round.details[phase] = details
+        current_round.details.setdefault("phase_scores", {})[phase] = score
+        if phase == "smoke":
+            current_round.smoke_score = score
+        elif phase == "poc":
+            current_round.poc_score = score
+        else:
+            current_round.full_score = score
+        if phase == "full":
+            current_round.failure_distribution = (details.get("failure_classification") or {}).get("category_counts", {}) or dict(details.get("error_breakdown", {}))
+        runtime.add_usage(current_round, details.get("llm_usage"))
+        runtime.budget_gate(current_round, phase)
+        analysis, usage = runtime.analyze_phase(phase, current_round, details)
+        current_round.details.setdefault("phase_analyses", {})[phase] = analysis
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, f"{phase}_analysis")
+        if phase != "full" and not current_round.failure_distribution:
+            current_round.failure_distribution = (details.get("failure_classification") or {}).get("category_counts", {}) or dict(details.get("error_breakdown", {}))
+        return {
+            f"{phase}_score": score,
+            f"{phase}_details": details,
+            f"{phase}_analysis": analysis,
+            "has_signal": analysis.get("has_signal", False),
+            "viable_for_scale": analysis.get("viable_for_scale", False),
+            "phase_recommendation": analysis.get("recommendation"),
+        }
+
+    def telescope_finalize_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for telescope finalize")
+        stopped_at = input_data.get("stopped_at") or None
+        summary, usage = runtime.summarize_telescope(current_round, stopped_at)
+        current_round.details["telescope_summary"] = summary
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, "telescope_summary")
+        return {
+            "telescope_summary": summary,
+            "current_score": summary.get("final_score"),
+            "primary_delta": summary.get("primary_delta"),
+            "metric_improved": summary.get("metric_improved"),
+            "signal_strength": summary.get("signal_strength"),
+        }
+
+    def deep_analysis_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for deep analysis")
+        analysis, usage = runtime.deep_analysis(current_round)
+        current_round.details["deep_analysis"] = analysis
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, "deep_analysis")
+        return {
+            "deep_analysis": analysis,
+            "recommended_next_move": analysis.get("recommended_next_move"),
+            "signal_strength": analysis.get("signal_strength", input_data.get("signal_strength")),
+            "evidence_summary": analysis.get("evidence_summary"),
+        }
+
+    def acceptance_gate_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for acceptance gate")
+        summary = current_round.details.get("telescope_summary", {})
+        current_score = summary.get("final_score")
+        if current_score is None:
+            current_score = current_round.full_score if current_round.full_score is not None else current_round.poc_score if current_round.poc_score is not None else current_round.smoke_score or 0.0
+        consecutive_rejects = sum(1 for previous in reversed(runtime.state.rounds) if previous.gate_decision and previous.gate_decision.verdict == "REJECT")
+        consecutive_accepts = sum(1 for previous in reversed(runtime.state.rounds) if previous.gate_decision and previous.gate_decision.verdict == "ACCEPT")
+        decision = acceptance_gate(
+            current_score=current_score,
+            baseline_score=runtime.state.baseline_score,
+            target_threshold=runtime.target_threshold,
+            pass_rate=current_score,
+            failure_distribution=current_round.failure_distribution,
+            signal_strength=input_data.get("signal_strength") or summary.get("signal_strength", "noise"),
+            recommended_next_move=input_data.get("recommended_next_move"),
+            consecutive_rejects=consecutive_rejects,
+            consecutive_accepts=consecutive_accepts,
+            regression_reject_threshold=runtime.regression_reject_threshold,
+        )
+        if current_round.details.get("budget_exceeded"):
+            decision = runtime.budget_reject(current_round)
+        current_round.gate_decision = decision
+        return {
+            "gate_verdict": decision.verdict,
+            "gate_reason": decision.reason,
+            "gate_confidence": decision.confidence,
+        }
+
+    def artifact_persist_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        current_round = input_data.get("current_round_result")
+        if not isinstance(current_round, RoundResult):
+            current_round = runtime.active_round_result
+        if current_round is None:
+            raise ValueError("No active round result for artifact persistence")
+        current_round.elapsed_seconds = float(input_data.get("elapsed_seconds", 0.0)) or current_round.elapsed_seconds
+        sota, usage = runtime.sota_scan(current_round)
+        current_round.details["sota_scan"] = sota
+        runtime.add_usage(current_round, usage)
+        runtime.budget_gate(current_round, "sota_scan")
+        if current_round.details.get("budget_exceeded"):
+            current_round.gate_decision = runtime.budget_reject(current_round)
+        artifact_results = {
+            "round_num": current_round.round_num,
+            "hypothesis": current_round.details.get("hypothesis", {}),
+            "config": current_round.details.get("artifact_config", {}),
+            "phase_scores": current_round.details.get("phase_scores", {}),
+            "phase_analyses": current_round.details.get("phase_analyses", {}),
+            "telescope_summary": current_round.details.get("telescope_summary", {}),
+            "deep_analysis": current_round.details.get("deep_analysis", {}),
+            "sota_scan": current_round.details.get("sota_scan", {}),
+            "failure_distribution": current_round.failure_distribution,
+            "smoke_score": current_round.smoke_score,
+            "poc_score": current_round.poc_score,
+            "full_score": current_round.full_score,
+            "elapsed_seconds": current_round.elapsed_seconds,
+            "cost_usd": current_round.cost_usd,
+            "llm_usage": current_round.llm_usage,
+            "budget_exceeded": current_round.details.get("budget_exceeded", False),
+            "gate_decision": {
+                "verdict": current_round.gate_decision.verdict if current_round.gate_decision else None,
+                "confidence": current_round.gate_decision.confidence if current_round.gate_decision else None,
+                "reason": current_round.gate_decision.reason if current_round.gate_decision else None,
+                "details": current_round.gate_decision.details if current_round.gate_decision else {},
+            },
+        }
+        finalize_experiment_dir(current_round.details.get("experiment_dir", runtime.project_dir), artifact_results, {
+            "phase_analyses": current_round.details.get("phase_analyses", {}),
+            "telescope_summary": current_round.details.get("telescope_summary", {}),
+            "deep_analysis": current_round.details.get("deep_analysis", {}),
+            "sota_scan": current_round.details.get("sota_scan", {}),
+        }, None, None)
+        runtime.record_round(current_round)
+        should_stop, stop_reason = check_stop_condition(
+            current_round=len(runtime.state.rounds),
+            max_rounds=runtime.max_rounds,
+            gate_decisions=runtime.state.gate_decisions(),
+            current_score=runtime.state.current_score,
+            target_threshold=runtime.target_threshold,
+            baseline_score=runtime.state.baseline_score,
+        )
+        return {
+            "sota_scan": sota,
+            "sota_summary": sota.get("scan_summary"),
+            "should_stop": should_stop,
+            "stop_reason": stop_reason,
+            "current_score": runtime.state.current_score,
+            "total_cost_usd": runtime.state.total_cost_usd,
+        }
+
+    def final_report_tool(input_data: dict[str, Any]) -> dict[str, Any]:
+        summary = runtime.summary()
+        project_dir = runtime.project_dir
+        summary_path = project_dir / "autoresearch_summary.json"
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        report_lines = [
+            "# Autoresearch Final Report\n",
+            f"**Baseline:** {summary['baseline_score']:.4f}  ",
+            f"**Current:** {summary['current_score']:.4f}  ",
+            f"**Delta:** {summary['improvement']:+.4f}  ",
+            f"**Rounds:** {summary['total_rounds']}  ",
+            f"**Cost:** ${summary['total_cost_usd']:.4f}  ",
+            f"**Elapsed:** {summary['elapsed_total']:.1f}s\n",
+            "## Round-by-Round Progression\n",
+            "| Round | Hypothesis | Smoke | POC | Full | Verdict |",
+            "|-------|-----------|-------|-----|------|---------|",
+        ]
+        best_score = summary["baseline_score"]
+        best_hypothesis = "baseline"
+        for rr in runtime.state.rounds:
+            verdict = rr.gate_decision.verdict if rr.gate_decision else "?"
+            hypothesis = (rr.details.get("hypothesis") or {}).get("name", "")
+            candidate_best = rr.full_score if rr.full_score is not None else rr.poc_score if rr.poc_score is not None else rr.smoke_score
+            if candidate_best is not None and candidate_best > best_score:
+                best_score = candidate_best
+                best_hypothesis = hypothesis or f"round_{rr.round_num}"
+            report_lines.append(f"| {rr.round_num} | {hypothesis} | {rr.smoke_score if rr.smoke_score is not None else '-'} | {rr.poc_score if rr.poc_score is not None else '-'} | {rr.full_score if rr.full_score is not None else '-'} | {verdict} |")
+        report_lines.extend([
+            "\n## Best Result\n",
+            f"- **Score:** {best_score:.4f}",
+            f"- **Source:** {best_hypothesis}\n",
+            "## Recommendation\n",
+        ])
+        if summary["improvement"] > runtime.target_threshold:
+            report_lines.append("✅ **ACCEPT** — Significant improvement found. Recommend adopting the best hypothesis.")
+        elif summary["improvement"] > 0:
+            report_lines.append("🔍 **EXPLORE** — Marginal improvement. Consider more rounds or refined hypotheses.")
+        else:
+            report_lines.append("❌ **NO IMPROVEMENT** — No hypothesis beat the baseline. Review failure distributions.")
+        report_lines.append("")
+        report_path = project_dir / "autoresearch_report.md"
+        report_path.write_text("\n".join(report_lines), encoding="utf-8")
+        return {
+            "summary": summary,
+            "summary_path": str(summary_path),
+            "report_path": str(report_path),
+        }
+
+    specs = {
+        "autoresearch_setup": setup_tool,
+        "autoresearch_init_round": init_round_tool,
+        "hypothesis_select": hypothesis_select_tool,
+        "evaluate_batch": evaluate_batch_tool,
+        "telescope_finalize": telescope_finalize_tool,
+        "acceptance_gate": acceptance_gate_tool,
+        "artifact_persist": artifact_persist_tool,
+        "final_report": final_report_tool,
+        "deep_analysis_tool": deep_analysis_tool,
+    }
+    for name, func in specs.items():
+        register_tool(name, func, ToolDefinition(id=name, name=name, description=name, input_schema={}, output_schema={}))

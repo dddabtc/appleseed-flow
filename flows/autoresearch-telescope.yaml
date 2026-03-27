@@ -1,0 +1,91 @@
+flow:
+  id: autoresearch-telescope
+  version: "1.0"
+  description: Telescope evaluation subflow for smoke → poc → full.
+
+  inputs:
+    selected_hypothesis: { type: object, required: true }
+    smoke_size: { type: integer, required: true }
+    poc_size: { type: integer, required: true }
+    full_size: { type: integer }
+    stop_after_phase: { type: string }
+
+  steps:
+    - id: run_smoke
+      name: Run smoke batch
+      type: tool_call
+      tool: evaluate_batch
+      input:
+        selected_hypothesis: "{{selected_hypothesis}}"
+        phase: smoke
+        count: "{{smoke_size}}"
+
+    - id: smoke_branch
+      name: Smoke gate
+      type: branch
+      conditions:
+        - if: "stop_after_phase == 'smoke'"
+          goto: finalize_smoke
+        - if: "smoke_score == None or smoke_score == 0.0"
+          goto: finalize_smoke
+        - if: "has_signal == False"
+          goto: finalize_smoke
+        - if: "phase_recommendation == 'abort'"
+          goto: finalize_smoke
+        - else: true
+          goto: run_poc
+
+    - id: finalize_smoke
+      name: Finalize smoke-only telescope
+      type: tool_call
+      tool: telescope_finalize
+      input:
+        stopped_at: smoke
+      terminal: true
+
+    - id: run_poc
+      name: Run poc batch
+      type: tool_call
+      tool: evaluate_batch
+      input:
+        selected_hypothesis: "{{selected_hypothesis}}"
+        phase: poc
+        count: "{{poc_size}}"
+
+    - id: poc_branch
+      name: POC gate
+      type: branch
+      conditions:
+        - if: "stop_after_phase == 'poc'"
+          goto: finalize_poc
+        - if: "phase_recommendation == 'abort'"
+          goto: finalize_poc
+        - if: "viable_for_scale == False"
+          goto: finalize_poc
+        - else: true
+          goto: run_full
+
+    - id: finalize_poc
+      name: Finalize poc telescope
+      type: tool_call
+      tool: telescope_finalize
+      input:
+        stopped_at: poc
+      terminal: true
+
+    - id: run_full
+      name: Run full batch
+      type: tool_call
+      tool: evaluate_batch
+      input:
+        selected_hypothesis: "{{selected_hypothesis}}"
+        phase: full
+        count: "{{full_size}}"
+
+    - id: finalize_full
+      name: Finalize full telescope
+      type: tool_call
+      tool: telescope_finalize
+      input:
+        stopped_at: ""
+      terminal: true

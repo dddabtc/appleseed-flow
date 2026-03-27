@@ -1,0 +1,111 @@
+flow:
+  id: autoresearch-loop
+  version: "1.0"
+  description: YAML-orchestrated SOPBench autoresearch loop.
+
+  inputs:
+    baseline: { type: number, required: true }
+    max_rounds: { type: integer, default: 20 }
+    smoke_size: { type: integer, default: 5 }
+    poc_size: { type: integer, default: 20 }
+    full_size: { type: integer }
+    stop_after_phase: { type: string }
+    fresh: { type: boolean, default: false }
+
+  steps:
+    - id: setup
+      name: Load ledger and resume state
+      type: tool_call
+      tool: autoresearch_setup
+      input:
+        fresh: "{{fresh}}"
+
+    - id: round_loop
+      name: Main autoresearch loop
+      type: loop
+      items: "{{remaining_rounds}}"
+      iterator: current_round
+      body:
+        steps:
+          - init_round
+          - select_hypothesis
+          - run_telescope
+          - merge_telescope
+          - deep_analysis
+          - gate
+          - persist_round
+          - stop_branch
+
+    - id: init_round
+      name: Initialize round artifacts
+      type: tool_call
+      tool: autoresearch_init_round
+      input:
+        round_num: "{{current_round}}"
+        start_round: "{{start_round}}"
+
+    - id: select_hypothesis
+      name: Select hypothesis
+      type: tool_call
+      tool: hypothesis_select
+      input:
+        round_num: "{{current_round}}"
+        start_round: "{{start_round}}"
+
+    - id: run_telescope
+      name: Run telescope subflow
+      type: subflow
+      flow_path: autoresearch-telescope.yaml
+      output_key: telescope_run
+      input_mapping:
+        selected_hypothesis: selected_hypothesis
+        smoke_size: smoke_size
+        poc_size: poc_size
+        full_size: full_size
+        stop_after_phase: stop_after_phase
+      error_propagation: full
+
+    - id: merge_telescope
+      name: Merge telescope outputs
+      type: transform
+      input:
+        telescope_summary: "{{telescope_run.telescope_summary}}"
+        current_score_candidate: "{{telescope_run.current_score}}"
+        primary_delta: "{{telescope_run.primary_delta}}"
+        metric_improved: "{{telescope_run.metric_improved}}"
+        signal_strength: "{{telescope_run.signal_strength}}"
+
+    - id: deep_analysis
+      name: Deep analysis
+      type: tool_call
+      tool: deep_analysis_tool
+      input:
+        signal_strength: "{{signal_strength}}"
+
+    - id: gate
+      name: Acceptance gate
+      type: tool_call
+      tool: acceptance_gate
+      input:
+        signal_strength: "{{signal_strength}}"
+        recommended_next_move: "{{recommended_next_move}}"
+
+    - id: persist_round
+      name: Persist artifacts and ledger
+      type: tool_call
+      tool: artifact_persist
+
+    - id: stop_branch
+      name: Break loop if stop condition met
+      type: branch
+      conditions:
+        - if: "should_stop == True"
+          goto: final_report_step
+        - else: true
+          goto: round_loop
+
+    - id: final_report_step
+      name: Final report
+      type: tool_call
+      tool: final_report
+      terminal: true
