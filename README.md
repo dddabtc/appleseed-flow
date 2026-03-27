@@ -27,7 +27,7 @@ Atlas Flow sits in between: **define flows declaratively, execute them determini
 
 ## Current Focus: SOPBench Bank Domain — DAG Engine + Harness Engineering
 
-Latest result: **125/134 = 93.3%** on GPT-5.4 (R5, max_tool_calls=10, SOPBench standard). Previous: 127/134 = 94.8% (R4, no tool call limit).
+Latest result: **122/134 = 91.0%** on GPT-5.4 (R7v2, max_tool_calls=10, deterministic constraint gate, no ground-truth reading). Previous: 125/134 = 93.3% (R5, with runtime cheat), 82/134 = 61.2% (R6, cheat removed).
 
 The DAG engine correctly enforces SOPBench's directed action graph prerequisites at two layers:
 - **Pre-LLM**: `format_step_guidance` injects correct ordering constraints into the prompt
@@ -35,7 +35,18 @@ The DAG engine correctly enforces SOPBench's directed action graph prerequisites
 
 Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
 
-Progress: 47% → 80% → 81.3% → 88.8% → 94.8% → **93.3%** (R5 with SOPBench-standard max_tool_calls=10). Remaining ~7% failures: pay_bill/pay_loan tasks needing >10 tool calls, cancel_credit_card (evaluator constraint matching).
+Progress: 47% → 80% → 81.3% → 88.8% → 94.8% → 93.3% → **91.0%**. The key lesson from R6/R7v2 is that removing shortcuts matters more than maximizing headline score: deterministic constraint compilation can recover most of the lost performance without re-introducing runtime cheating.
+
+## Results / Experiments
+
+| Round | Score | Notes |
+|-------|-------|-------|
+| Native baseline | 97/134 = 72.4% | SOPBench official |
+| R5 (with cheat) | 125/134 = 93.3% | action_should_succeed interception |
+| R6 (no cheat) | 82/134 = 61.2% | Removed runtime cheat |
+| R7v2 (constraint gate) | 122/134 = 91.0% | Deterministic constraint evaluation, no ground-truth |
+
+Architecture principle: compile and execute all deterministic logic in the harness, and reserve the LLM only for irreducibly uncertain decisions (language understanding, argument selection under ambiguity, and recovery when the workflow itself does not fully determine the next move).
 
 ### Harness Engineering Principles
 
