@@ -113,6 +113,7 @@ def main() -> None:
         stop_after_phase=args.stop_after_phase,
         evaluate_fn=eval_fn,
     )
+    eval_fn.progress_callback = runtime.report_progress
 
     register_builtins()
     register_autoresearch_tools(runtime)
