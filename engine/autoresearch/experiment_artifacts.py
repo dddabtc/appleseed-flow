@@ -31,6 +31,8 @@ def init_experiment_dir(
 
     _write_if_missing(exp_dir / "plan.md", _render_plan(benchmark, round_id, hypothesis or {}, config))
     _write_if_missing(exp_dir / "design.md", _render_design(hypothesis or {}))
+    _write_if_missing(exp_dir / "thoughts.md", _render_thoughts({}, {}))
+    _write_if_missing(exp_dir / "report.md", _render_report({}, {}))
     _write_if_missing(exp_dir / "current_status.md", _render_status("running", hypothesis or {}, config))
     return exp_dir
 
@@ -56,8 +58,8 @@ def finalize_experiment_dir(
     _materialize_logs(exp_dir, log_path, results, analysis)
     _materialize_patch(exp_dir, results)
 
-    _write_if_missing(exp_dir / "report.md", _render_report(results, analysis))
-    _write_if_missing(exp_dir / "thoughts.md", _render_thoughts(results, analysis))
+    _write_text(exp_dir / "report.md", _render_report(results, analysis))
+    _write_text(exp_dir / "thoughts.md", _render_thoughts(results, analysis))
 
     verdict = str((results.get("gate_decision") or {}).get("verdict") or "completed").lower()
     _write_status(
@@ -189,36 +191,78 @@ def _render_design(hypothesis: dict[str, Any]) -> str:
 
 def _render_report(results: dict[str, Any], analysis: dict[str, Any]) -> str:
     gate = results.get("gate_decision", {})
+    hypothesis = results.get("hypothesis", {})
+    config = results.get("config", {})
     phase_scores = results.get("phase_scores", {})
     phase_analyses = results.get("phase_analyses", {})
+    baseline = {
+        "baseline_score": config.get("baseline_score"),
+        "target_threshold": config.get("target_threshold"),
+        "benchmark": config.get("benchmark"),
+    }
+    result_summary = {
+        "metrics": results.get("metrics", {}),
+        "phase_scores": phase_scores,
+        "per_category_breakdown": results.get("per_category_breakdown", results.get("failure_distribution", {})),
+        "sample_size": results.get("sample_size", analysis.get("sample_size", "")),
+        "phase_analyses": phase_analyses,
+        "telescope_summary": results.get("telescope_summary", {}),
+        "deep_analysis": results.get("deep_analysis", {}),
+        "analysis": analysis,
+    }
     return "\n".join([
         "# Report",
         "",
-        f"- Verdict: {gate.get('verdict', 'completed')}",
-        f"- Confidence: {gate.get('confidence', '')}",
-        f"- Reason: {gate.get('reason', '')}",
+        "## Experiment ID and timestamp",
+        f"- Experiment ID: {config.get('experiment_id') or config.get('round_id') or results.get('experiment_id', '')}",
+        f"- Timestamp (UTC): {datetime.now(timezone.utc).isoformat()}",
+        f"- Benchmark: {config.get('benchmark', '')}",
         f"- Elapsed seconds: {results.get('elapsed_seconds', 0.0)}",
         f"- Cost USD: {results.get('cost_usd', 0.0)}",
         "",
-        "## Phase Scores",
+        "## Hypothesis",
+        f"- Name: {hypothesis.get('name', '')}",
+        f"- Description: {hypothesis.get('description', '')}",
+        f"- Rationale: {hypothesis.get('rationale', '')}",
+        f"- Expected direction: {hypothesis.get('expected_direction', '')}",
+        "",
+        "## Change summary",
         "```json",
-        json.dumps(phase_scores, ensure_ascii=False, indent=2),
+        json.dumps(hypothesis.get("modifications", results.get("change_summary", {})), ensure_ascii=False, indent=2),
         "```",
         "",
-        "## Phase Analysis",
+        "## Baseline comparison",
         "```json",
-        json.dumps(phase_analyses, ensure_ascii=False, indent=2),
+        json.dumps(baseline, ensure_ascii=False, indent=2),
         "```",
         "",
-        "## Evaluation Summary",
+        "## Results (metrics, per-category breakdown, sample size)",
         "```json",
-        json.dumps({
-            "telescope_summary": results.get("telescope_summary", {}),
-            "deep_analysis": results.get("deep_analysis", {}),
-            "failure_distribution": results.get("failure_distribution", {}),
-            "analysis": analysis,
-        }, ensure_ascii=False, indent=2),
+        json.dumps(result_summary, ensure_ascii=False, indent=2),
         "```",
+        "",
+        "## Verdict",
+        f"- Verdict: {gate.get('verdict', 'PENDING_REVIEW')}",
+        f"- Confidence: {gate.get('confidence', '')}",
+        "",
+        "## Reason",
+        f"- Reason: {gate.get('reason', analysis.get('reason', ''))}",
+        "",
+        "## Next step",
+        f"- Next step: {results.get('next_step', analysis.get('next_step', ''))}",
+        "",
+        "## Score comparison with previous rounds",
+        "```json",
+        json.dumps(results.get("score_comparison", {}), ensure_ascii=False, indent=2),
+        "```",
+        "",
+        "## Failure breakdown",
+        "```json",
+        json.dumps(results.get("failure_distribution", {}), ensure_ascii=False, indent=2),
+        "```",
+        "",
+        "## Conclusions",
+        f"- Summary: {analysis.get('summary', '')}",
         "",
     ])
 
@@ -259,15 +303,21 @@ def _render_status(
         "",
         f"status: {state}",
         f"updated_at: {datetime.now(timezone.utc).isoformat()}",
+        f"experiment_id: {config.get('experiment_id') or config.get('round_id', '')}",
         f"hypothesis: {hypothesis.get('name', '')}",
         f"benchmark: {config.get('benchmark', '')}",
         f"round: {config.get('round_id', '')}",
+        f"progress: {results.get('progress', analysis.get('progress', ''))}",
         f"verdict: {(results.get('gate_decision') or {}).get('verdict', '')}",
         f"reason: {(results.get('gate_decision') or {}).get('reason', '')}",
+        "",
+        "## Blockers",
+        f"- {analysis.get('blockers', results.get('blockers', ''))}",
         "",
         "## Notes",
         f"- expected_direction: {hypothesis.get('expected_direction', '')}",
         f"- evidence_summary: {(results.get('deep_analysis') or {}).get('evidence_summary', analysis.get('evidence_summary', ''))}",
+        f"- next_step: {results.get('next_step', analysis.get('next_step', ''))}",
         "",
     ])
 
@@ -281,6 +331,10 @@ def _slug(value: str) -> str:
 def _write_if_missing(path: Path, content: str) -> None:
     if not path.exists():
         path.write_text(content, encoding="utf-8")
+
+
+def _write_text(path: Path, content: str) -> None:
+    path.write_text(content, encoding="utf-8")
 
 
 def _write_status(path: Path, content: str) -> None:
