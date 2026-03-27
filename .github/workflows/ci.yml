@@ -37,3 +37,5 @@ jobs:
       - run: pytest -m functional tests/test_integration.py
       - name: Check experiment artifacts
         run: python3 scripts/check_experiment_artifacts.py
+      - name: Check architecture compliance
+        run: python3 scripts/check_architecture_compliance.py
