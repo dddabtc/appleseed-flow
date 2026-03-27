@@ -33,7 +33,22 @@ The DAG engine correctly enforces SOPBench's directed action graph prerequisites
 
 Both layers mirror SOPBench's `dfscheck_called_functions` logic (AND = all children, OR = at least one).
 
-Progress: 47% → 80% → 81.3%. Remaining 19% failures: cancel_credit_card (missing tool schema), set_safety_box, get_loan, transfer_funds (agent behavior — tool parameter errors, incorrect action calls).
+Progress: 47% → 80% → 81.3% → **88.8%**. Remaining 11% failures: cancel_credit_card (evaluator constraint matching), agent_did_not_complete (step-budget edge cases).
+
+### Harness Engineering Principles
+
+The purpose of this architecture is not to maximize agent autonomy, but to **minimize unmanaged uncertainty**. Deterministic logic should be compiled and enforced by the system, while LLMs should only be used as bounded operators for irreducibly uncertain tasks.
+
+| Principle | Description |
+|-----------|-------------|
+| P0. Separate deterministic from uncertain | Use LLM and human cooperation to separate deterministic workflow logic from uncertain logic. Compiled YAML guarantees deterministic execution; LLM outputs are guided and constrained. If the uncertain portion is effectively zero, pure compiled execution is the optimal model |
+| P1. Split big task to small task | Decompose failed tasks into sub-hypotheses. Each autoresearch round changes ONE variable. Telescope: smoke(5) → poc(20) → full(134) |
+| P2. Hook enabled at every step | Four hook points in agent loop: pre_llm (inject), post_llm (audit), pre_tool (sandbox), post_tool (update state) |
+| P3. Log detail almost everything | Every step writes to trace: LLM input/output, tool call/result, guidance injection, hook decisions, DAG state transitions |
+| P4. One LLM work, the other review | In autoresearch loop: deep_analysis (LLM analyzes failures) + acceptance_review (LLM reviews code diff) |
+| P5. Inject context before calling LLM | pre_llm_hook injects at every step: DAG-filtered tools, task guidance, current DAG state, completed prereqs, constraint reminders |
+| P6. Check and audit right after calling LLM | post_llm_hook audits immediately: tool name validation, args schema validation, should_succeed=False enforcement, premature-done detection |
+| P7. Sandbox simulation before executing | pre_tool_hook runs sandbox checks: schema validation, prereq satisfaction, constraint check. Only after sandbox passes → actual execution |
 
 ### What SOPBench Tests
 

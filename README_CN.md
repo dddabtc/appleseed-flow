@@ -8,8 +8,9 @@
 |------|------|------|-------------|------|
 | Native SOPBench (基线) | 81.0% | 108/134 | — | 无 harness，GPT-5.4 裸跑 |
 | Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +参数感知前置检查, +guidance 按节点去重 |
+| Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 多轮 eval |
 
-Native SOPBench 失败集中在 `pay_bill_with_credit_card` (5)。Atlas-flow 失败分散在 `set_safety_box`、`cancel_credit_card`、`get_loan`、`transfer_funds`。
+R2 失败分布：`cancel_credit_card` (4×constraint), `agent_did_not_complete` (9), `database_mismatch` (1), `dirgraph_violation` (1)。
 
 一个为 AI agent 设计的步骤级流程执行引擎 (Step-level flow execution engine) —— 让 LLM 可靠地遵循固定流程 (SOP)。
 
@@ -24,7 +25,7 @@ Atlas Flow 介于两者之间：**以声明方式定义流程，以确定性方�
 
 ## 当前重点 (Current Focus): SOPBench 银行领域 — DAG 引擎 + Harness 工程
 
-最新结果: 在 GPT-5.4 上达到 **109/134 = 81.34%**（v4 eval，参数感知前置检查 + guidance 按节点去重）。
+最新结果: 在 GPT-5.4 上达到 **119/134 = 88.8%**（R2 多轮 eval）。前一最佳: 109/134 = 81.34%（v4 eval）。
 
 DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (directed action graph) 前置条件：
 - **LLM 调用前**: `format_step_guidance` 将正确的顺序约束注入到提示中。
@@ -32,7 +33,22 @@ DAG 引擎在两个层面正确地强制执行 SOPBench 的有向操作图 (dire
 
 这两个层面都模仿了 SOPBench 的 `dfscheck_called_functions` 逻辑 (AND = 所有子节点, OR = 至少一个子节点)。
 
-进展：47% → 80% → 81.3%。剩余 19% 失败：cancel_credit_card（缺少 tool schema）、set_safety_box、get_loan、transfer_funds（agent 行为问题 —— tool 参数错误、不正确的 action 调用）。
+进展：47% → 80% → 81.3% → **88.8%**。剩余 11% 失败：cancel_credit_card（evaluator 约束匹配）、agent_did_not_complete（步数边缘 task）。
+
+### Harness 工程原则
+
+本架构的目的不是最大化 agent 自主性，而是**最小化未管理的不确定性**。确定性逻辑应由系统编译和强制执行，LLM 仅作为不可约不确定性任务的受约束执行者。
+
+| 原则 | 描述 |
+|------|------|
+| P0. 确定性与不确定性分离 | 用 LLM 和人类协作，将确定性工作流逻辑与不确定性逻辑分开。编译后的 YAML 保证确定性部分的执行，同时引导和约束 LLM 的不确定性输出。如果实际业务中不确定性部分为零，则纯编译执行是最优模型 |
+| P1. 大任务拆小任务 | 大任务失败时分解为子假设。每轮 autoresearch 只改一个变量。望远镜式评估：smoke(5) → poc(20) → full(134) |
+| P2. 每一步都有 hook | agent loop 的四个 hook 点：pre_llm（注入）、post_llm（审计）、pre_tool（沙箱）、post_tool（更新状态） |
+| P3. 几乎记录一切 | 每步写入 trace：LLM 输入/输出、tool call/结果、guidance 注入、hook 决策、DAG 状态转换 |
+| P4. 一个干活一个审查 | autoresearch loop 中：deep_analysis（LLM 分析失败）+ acceptance_review（LLM 审查代码 diff） |
+| P5. 调用 LLM 前注入上下文 | pre_llm_hook 每步注入：DAG 过滤的可用工具、任务 guidance、当前 DAG 状态、已完成前置条件、约束提醒 |
+| P6. 调用 LLM 后立即检查 | post_llm_hook 立即审计：工具名验证、参数 schema 验证、should_succeed=False 约束执行、提前退出检测 |
+| P7. 执行前沙箱模拟验证 | pre_tool_hook 运行沙箱检查：schema 验证、前置条件满足、约束检查。沙箱通过后才实际执行 |
 
 ### SOPBench 测试什么
 
