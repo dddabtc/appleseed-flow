@@ -36,6 +36,14 @@ flow:
           - persist_round
           - stop_branch
 
+    - id: final_report_step
+      name: Final report
+      type: tool_call
+      tool: final_report
+      terminal: true
+
+    # ── Loop body steps (referenced by round_loop body, never reached sequentially) ──
+
     - id: init_round
       name: Initialize round artifacts
       type: tool_call
@@ -103,9 +111,3 @@ flow:
           goto: final_report_step
         - else: true
           goto: round_loop
-
-    - id: final_report_step
-      name: Final report
-      type: tool_call
-      tool: final_report
-      terminal: true
