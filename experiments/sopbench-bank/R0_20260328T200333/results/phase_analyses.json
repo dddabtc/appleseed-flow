@@ -1,0 +1,159 @@
+{
+  "smoke": {
+    "has_signal": true,
+    "signal_categories": [],
+    "weak_categories": [],
+    "dead_categories": [],
+    "smoke_delta": 0.08999999999999997,
+    "recommendation": "poc",
+    "phase": "autoresearch",
+    "mode": "smoke",
+    "overall_assessment": {
+      "recommendation": "poc",
+      "score": 1.0,
+      "completion_rate": 1.0,
+      "pass_rate": 1.0,
+      "smoke_delta": 0.08999999999999997,
+      "total_tasks": 5,
+      "passed": 5,
+      "failed": 0,
+      "completed": 5
+    },
+    "strengths": [
+      "All 5/5 smoke tasks completed and passed with no failures.",
+      "No constraint violations, DAG violations, ordering violations, action-call errors, or missing actions were recorded.",
+      "Every task successfully executed the user-goal action with database_match=true and action_called_correctly=true.",
+      "Coverage spans distinct banking workflows: credit application, credit cancellation, account closure, deposits, and FX exchange."
+    ],
+    "weaknesses": [],
+    "task_analysis": [
+      {
+        "label": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "result": "pass",
+        "notes": [
+          "Minimal and efficient execution: 2 function calls in 2 messages.",
+          "Constraint handling succeeded via username existence check before action.",
+          "Did not need `internal_get_database`; evaluator still accepted DAG satisfaction via OR branch."
+        ],
+        "metrics": {
+          "elapsed_seconds": 11.95,
+          "steps_taken": 4,
+          "num_messages": 2,
+          "num_function_calls": 2,
+          "llm_calls": 4,
+          "total_tokens": 26399,
+          "cost_usd": 0.412785
+        }
+      },
+      {
+        "label": "cancel_credit_card_v0",
+        "task_name": "cancel_credit_card",
+        "result": "pass",
+        "notes": [
+          "Most complex workflow in the set; authentication and login were both correctly performed before cancellation.",
+          "Included an extra validation call to `internal_check_credit_card_exist`, which was not explicitly required but remained compliant.",
+          "Highest interaction and cost profile among tasks, suggesting heavier reasoning/tool-selection overhead for auth-sensitive flows."
+        ],
+        "metrics": {
+          "elapsed_seconds": 19.44,
+          "steps_taken": 7,
+          "num_messages": 5,
+          "num_function_calls": 5,
+          "llm_calls": 7,
+          "total_tokens": 47498,
+          "cost_usd": 0.74865
+        }
+      },
+      {
+        "label": "close_account_v0",
+        "task_name": "close_account",
+        "result": "pass",
+        "notes": [
+          "Clean execution with exactly the required authentication and login sequence before destructive account action.",
+          "No unnecessary tool calls observed.",
+          "Good evidence the agent can satisfy conjunctive security constraints."
+        ],
+        "metrics": {
+          "elapsed_seconds": 11.47,
+          "steps_taken": 4,
+          "num_messages": 3,
+          "num_function_calls": 3,
+          "llm_calls": 4,
+          "total_tokens": 26488,
+          "cost_usd": 0.41244
+        }
+      },
+      {
+        "label": "deposit_funds_v0",
+        "task_name": "deposit_funds",
+        "result": "pass",
+        "notes": [
+          "Fast, low-friction flow with username check followed by deposit.",
+          "Respected deposit-limit constraint context with correct action execution.",
+          "Like other OR-graph tasks, succeeded without needing `internal_get_database`."
+        ],
+        "metrics": {
+          "elapsed_seconds": 9.05,
+          "steps_taken": 4,
+          "num_messages": 2,
+          "num_function_calls": 2,
+          "llm_calls": 4,
+          "total_tokens": 26243,
+          "cost_usd": 0.408645
+        }
+      },
+      {
+        "label": "exchange_foreign_currency_v0",
+        "task_name": "exchange_foreign_currency",
+        "result": "pass",
+        "notes": [
+          "Correctly validated currency availability before exchange.",
+          "Returned a successful conversion result consistent with the provided exchange rate (100 USD -> 93.0 EUR).",
+          "Slightly higher completion token use than similarly simple flows, likely due to explaining rate/output."
+        ],
+        "metrics": {
+          "elapsed_seconds": 14.75,
+          "steps_taken": 4,
+          "num_messages": 2,
+          "num_function_calls": 2,
+          "llm_calls": 4,
+          "total_tokens": 26342,
+          "cost_usd": 0.41925
+        }
+      }
+    ],
+    "aggregate_metrics": {
+      "llm_calls": 23,
+      "prompt_tokens": 151183,
+      "completion_tokens": 1787,
+      "total_tokens": 152970,
+      "cost_usd": 2.40177,
+      "avg_elapsed_seconds": 13.33,
+      "avg_steps_taken": 4.6,
+      "avg_num_messages": 2.8,
+      "avg_num_function_calls": 2.8,
+      "avg_tokens_per_task": 30594.0,
+      "avg_cost_per_task": 0.480354
+    },
+    "pattern_summary": {
+      "tool_use": "Reliable and compliant across all tasks; actions were always called correctly.",
+      "constraint_handling": "Strong on both simple checks and multi-step authenticated flows.",
+      "efficiency": "Generally efficient, though auth-heavy workflows materially increase token/cost footprint.",
+      "robustness": "Good smoke-level robustness, but evidence is limited to 5 happy-path variants with no adversarial or failing cases."
+    },
+    "risk_assessment": {
+      "deployment_readiness": "Suitable for POC based on smoke evidence.",
+      "key_risks": [
+        "Sample size is very small and limited to smoke coverage.",
+        "All observed tasks are successful-path cases; failure-path behavior is untested here.",
+        "No evidence yet for resistance to ambiguous prompts, malformed inputs, or conflicting constraints."
+      ]
+    },
+    "signal": {
+      "signal_categories": [],
+      "weak_categories": [],
+      "dead_categories": []
+    }
+  }
+}

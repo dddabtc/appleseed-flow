@@ -1,0 +1,81 @@
+{
+  "final_score": 0.75,
+  "phases_completed": [
+    "smoke",
+    "poc"
+  ],
+  "stopped_at": "poc",
+  "primary_delta": -0.16000000000000003,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "success": 5,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 0,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall_assessment": "Mixed results: smoke is fully healthy, but POC is not scale-ready due to systematic cancel-credit-card constraint failures.",
+  "phase_summary": {
+    "smoke": {
+      "score": 1.0,
+      "status": "healthy",
+      "result": "5/5 passed",
+      "recommendation": "Advance to POC",
+      "key_points": [
+        "All smoke tasks passed with no failures or violations.",
+        "Execution quality was strong with correct action calls and expected database effects.",
+        "Coverage is limited to 5 success-path tasks, so robustness was not yet proven."
+      ]
+    },
+    "poc": {
+      "score": 0.75,
+      "result": "15/20 passed, 5 failed, 19/20 completed",
+      "recommendation": "iterate_poc",
+      "key_points": [
+        "Apply-credit-card was strong: 9/9 passed.",
+        "Cancel-credit-card is the blocker: 6/11 passed, with all 5 failures due to constraint violations.",
+        "The main issue is bypassing explicit balance-check constraints via tool substitution or inferred state.",
+        "One apply-credit-card case passed evaluation despite agent non-completion, suggesting orchestration instability."
+      ]
+    }
+  },
+  "primary_blocker": {
+    "task_family": "cancel_credit_card",
+    "issue": "Systematic constraint-check failure around no-balance prerequisites",
+    "affected_tasks": [
+      "cancel_credit_card_v3",
+      "cancel_credit_card_v4",
+      "cancel_credit_card_v7",
+      "cancel_credit_card_v9",
+      "cancel_credit_card_v10"
+    ]
+  },
+  "readiness": {
+    "ready_for_scale": false,
+    "why": [
+      "Repeated patterned failures in one task family rather than isolated noise.",
+      "Constraint compliance is not reliably enforced as a hard gate before cancellation.",
+      "A pass-without-completion outlier indicates termination/responsiveness instability."
+    ]
+  },
+  "recommended_next_actions": [
+    "Make expanded constraints hard blockers before executing cancel actions, especially no-balance checks.",
+    "Use evaluator-recognized prerequisite validation paths instead of substituting raw database inspection.",
+    "Add regression coverage for the five failing cancel variants and nearby edge cases.",
+    "Investigate the non-completing but passing apply_credit_card_v3 run for timeout/termination issues."
+  ],
+  "efficiency_notes": {
+    "smoke_cost_usd": 2.615715,
+    "poc_cost_usd": 12.86994,
+    "notable_outlier": "apply_credit_card_v3 used 18 LLM calls and 125793 tokens despite passing."
+  },
+  "confidence": "high"
+}

@@ -1,0 +1,62 @@
+{
+  "final_score": 1.0,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": 0.08999999999999997,
+  "metric_improved": true,
+  "signal_strength": "strong",
+  "per_category": {
+    "success": 5,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 0,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "recommendation": "poc",
+  "phase": "smoke",
+  "summary": "Smoke evaluation is uniformly positive and supports POC readiness. The agent passed all 5/5 smoke tasks with no failures or violations, correctly executed required actions across banking workflows, and showed strong constraint handling and reliable tool use. Performance was generally efficient, though authentication-heavy flows increased cost and interaction count. Main limitations are small sample size, smoke-only coverage, and no evidence yet on failure-path, adversarial, or ambiguous-input behavior.",
+  "highlights": {
+    "passed": 5,
+    "total": 5,
+    "pass_rate": 1.0,
+    "completion_rate": 1.0,
+    "smoke_delta": 0.08999999999999997,
+    "violations": {
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 0
+    }
+  },
+  "aggregate_metrics": {
+    "avg_elapsed_seconds": 13.33,
+    "avg_steps_taken": 4.6,
+    "avg_num_messages": 2.8,
+    "avg_num_function_calls": 2.8,
+    "avg_tokens_per_task": 30594.0,
+    "avg_cost_per_task": 0.480354,
+    "total_cost_usd": 2.40177,
+    "total_tokens": 152970
+  },
+  "strengths": [
+    "All smoke tasks completed and passed with no failures.",
+    "No constraint, DAG, ordering, action-call, or missing-action violations were recorded.",
+    "Action execution was consistently correct with database_match=true and action_called_correctly=true.",
+    "Coverage included multiple banking workflows: credit application, cancellation, account closure, deposits, and FX exchange."
+  ],
+  "risks": [
+    "Evidence is limited to 5 smoke tasks.",
+    "Observed cases are all happy-path; failure behavior is untested.",
+    "No evidence yet for handling ambiguous prompts, malformed inputs, or conflicting constraints."
+  ]
+}

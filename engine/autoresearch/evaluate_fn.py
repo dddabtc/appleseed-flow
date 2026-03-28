@@ -263,10 +263,13 @@ def _evaluate_outcome(
             raw_content = result.get("content", result)
         else:
             raw_content = result
-        # Fix credit_cards format: our Bank stores credit_cards as dict {card_number: {...}},
-        # but SOPBench evaluator expects list [{card_number: ..., ...}].
-        # This mismatch causes constraint_not_violated=False for internal_get_database calls.
-        raw_content = _fix_credit_cards_in_content(raw_content)
+        # NOTE: Do NOT apply _fix_credit_cards_in_content here.
+        # Both the agent's Bank_Strict and the evaluator's Bank_Strict use dict-keyed
+        # credit_cards (because we convert initial_database list→dict via _fix_credit_cards_format).
+        # Converting agent content dict→list here would create a format mismatch with the
+        # evaluator's Bank_Strict responses, causing constraint_not_violated=False.
+        # See R7v9 root-cause analysis: all 5 cancel_credit_card failures in R7v8 were
+        # caused by this dict/list mismatch on internal_get_database responses.
         func_calls.append({
             "tool_name": tool_name,
             "arguments": arguments,
