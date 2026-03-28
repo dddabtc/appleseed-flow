@@ -1,0 +1,103 @@
+{
+  "final_score": 0.917910447761194,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": null,
+  "primary_delta": 0.007910447761193984,
+  "metric_improved": true,
+  "signal_strength": "moderate",
+  "per_category": {
+    "success": 123,
+    "constraint_violation": 4,
+    "dag_violation": 3,
+    "ordering_violation": 0,
+    "action_call_error": 2,
+    "missing_action": 2,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall": {
+    "final_score": 0.917910447761194,
+    "recommendation": "scale",
+    "signal_strength": "moderate",
+    "phases_completed": [
+      "smoke",
+      "poc",
+      "full"
+    ]
+  },
+  "phase_summary": {
+    "smoke": {
+      "score": 1.0,
+      "status": "strong",
+      "passed": 5,
+      "failed": 0,
+      "key_takeaway": "Healthy smoke phase with perfect success, but only success-path coverage and small sample size."
+    },
+    "poc": {
+      "score": 1.0,
+      "status": "strong",
+      "passed": 20,
+      "failed": 0,
+      "key_takeaway": "Perfect PoC performance with correct proceed-vs-block behavior; main concern is efficiency, not correctness."
+    },
+    "full": {
+      "score": 0.917910447761194,
+      "status": "strong_but_imperfect",
+      "passed": 123,
+      "failed": 11,
+      "not_completed": 5,
+      "key_takeaway": "High overall quality and completion, with failures concentrated in a few identifiable mechanisms."
+    }
+  },
+  "strengths": [
+    "Perfect performance in smoke and PoC phases.",
+    "Broad robustness across many task families, including apply/cancel credit card, deposit funds, exchange foreign currency, pay bill, and set account information.",
+    "Authentication and fail-closed behavior are generally reliable.",
+    "Most failures are localized rather than systemic, supporting readiness to scale."
+  ],
+  "weaknesses": [
+    "`pay_bill_with_credit_card` is the main blocker due to missing or miswired tool availability.",
+    "Some graph-rich tasks show planner abandonment after completing prerequisites.",
+    "There are occasional directed-action-graph ordering violations despite correct end outcomes.",
+    "Credential parsing and schema coercion are brittle in a few cases.",
+    "Token and latency costs are relatively high."
+  ],
+  "failure_summary": {
+    "total_failures": 11,
+    "distribution": {
+      "constraint_violation": 4,
+      "dag_violation": 3,
+      "action_call_error": 2,
+      "missing_action": 2
+    },
+    "primary_root_causes": [
+      "Unavailable or miswired action tool for `pay_bill_with_credit_card`.",
+      "Planner fails to transition from prerequisite gathering to final action in some multi-branch tasks.",
+      "Graph compliance is weaker than outcome correctness in a few workflows.",
+      "Ambiguous credential parsing or over-coercion of identification strings."
+    ]
+  },
+  "priority_actions": [
+    "Repair `pay_bill_with_credit_card` tool registration/invocation and rerun that family.",
+    "Enforce directed-action-graph adherence in planner/tool selection.",
+    "Add a final-action watchdog after prerequisites are satisfied.",
+    "Harden identification and admin-password parsing/schema coercion."
+  ],
+  "efficiency": {
+    "smoke_cost_usd": 2.610855,
+    "poc_cost_usd": 11.424825,
+    "full_cost_usd": 85.465395,
+    "full_avg_cost_per_task_usd": 0.6378000000000001,
+    "full_avg_tokens_per_task": 40864.216417910444,
+    "full_avg_llm_calls_per_task": 6.044776119402985
+  },
+  "bottom_line": "The telescope evaluation is positive overall: the system is ready to scale, with strong correctness and safety characteristics, but it should prioritize fixing the `pay_bill_with_credit_card` integration and tightening planner/graph compliance to reduce the concentrated full-phase failures."
+}

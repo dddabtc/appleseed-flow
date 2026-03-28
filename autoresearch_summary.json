@@ -4,8 +4,8 @@
   "improvement": 0.0,
   "total_rounds": 1,
   "accepts": 0,
-  "rejects": 1,
-  "explores": 0,
-  "elapsed_total": 545.776575088501,
-  "total_cost_usd": 16.995134999999998
+  "rejects": 0,
+  "explores": 1,
+  "elapsed_total": 2860.723465681076,
+  "total_cost_usd": 105.72546
 }

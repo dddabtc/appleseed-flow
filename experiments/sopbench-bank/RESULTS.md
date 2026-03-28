@@ -53,5 +53,20 @@ NOT JSON formatting. Main opportunities:
 2. constraint satisfaction
 3. dirgraph / procedure-order compliance
 
+## R7v7-R7v9 Series (Autoresearch)
+
+| Round | Score | vs Baseline | Key Change | Verdict |
+|-------|-------|-------------|------------|---------|
+| R7v7 | 117/134 = 87.3% | baseline | Autoresearch baseline | BASELINE |
+| R7v8 | 15/20 POC = 75% | -12.3pp | Auto-execute zero-arg tools | REJECT |
+| R7v9 | 123/134 = 91.8% | +4.5pp | Fix credit_cards dict/list format mismatch | ACCEPT |
+
+### R7v9 Details
+- **Root cause**: `_fix_credit_cards_in_content` converted agent's `internal_get_database` response dict→list, but evaluator's `Bank_Strict` returns dict format → `constraint_not_violated=False`
+- **Fix**: Removed `_fix_credit_cards_in_content` from func_calls building
+- **Impact**: cancel_credit_card 12/17 → 17/17 (100%)
+- **Remaining failures**: 11/134 (pay_bill_with_credit_card: 4, get_loan: 3, transfer_funds: 1, open_account: 1, pay_loan: 1, set_safety_box: 1)
+- **New baseline**: 91.8% (123/134)
+
 ## Artifact Paths
 - SOPBench outputs: ~/.tmp/SOPBench/output_136_bank/

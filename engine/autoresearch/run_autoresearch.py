@@ -5,8 +5,21 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
+import sys
 from pathlib import Path
 from typing import Optional
+
+
+# ── MCP Guard: block direct CLI invocation ─────────────────────
+# The experiment-mcp server sets EXPERIMENT_MCP_SESSION automatically.
+# Direct CLI calls are blocked to enforce the experiment lifecycle.
+# Human override: EXPERIMENT_MCP_SESSION=manual python3 -m engine.autoresearch.run_autoresearch ...
+if not os.environ.get("EXPERIMENT_MCP_SESSION"):
+    print("ERROR: Direct CLI invocation blocked.", file=sys.stderr)
+    print("Use the experiment MCP server: setup_experiment → run_experiment → finalize_experiment", file=sys.stderr)
+    print("To bypass (human override only): set EXPERIMENT_MCP_SESSION=manual", file=sys.stderr)
+    sys.exit(1)
 
 from engine.autoresearch.evaluate_fn import make_evaluate_fn
 from engine.autoresearch.flow_tools import AutoresearchRuntime, register_autoresearch_tools
