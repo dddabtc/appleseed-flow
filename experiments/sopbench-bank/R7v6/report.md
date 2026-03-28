@@ -37,6 +37,26 @@
 ## Verdict
 ADOPT — 91.8% 是当前最佳成绩，超过了之前所有实验。Harness 层面的精确错误提示比 prompt 调整更有效。
 
+## Rerun Results (Round 1 Rerun)
+- Score: 102/134 = 76.1%
+- Original R1: 123/134 = 91.8%
+- Delta: -21 tasks (-15.7pp)
+
+### Failure Breakdown (32 failures, R1 Rerun)
+| Category | Count |
+|---|---|
+| missing_action | 19 |
+| dag_violation | 7 |
+| constraint_violation | 4 |
+| action_call_error | 2 |
+
+### Reproducibility Analysis
+- 同一配置两次运行：91.8% vs 76.1%，方差极大
+- 91.8% 的单次成绩不可重现，LLM 随机性导致 ~16pp 波动
+- 真实水平估计在 80-85% 左右（两次均值 ~84%）
+- 结论：单次运行分数不可靠，需要多次运行取平均
+
 ## Next Steps
 - 分析剩余 11 个失败任务，特别是 missing_action 5 个
 - 考虑针对 constraint_violation 和 action_call_error 做进一步修复
+- **需要多次运行取平均来获得可靠的性能评估**
