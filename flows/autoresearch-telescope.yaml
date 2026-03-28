@@ -44,7 +44,6 @@ flow:
       tool: retry_phase
       input:
         phase: smoke
-        diagnosis: "{{diagnose_smoke}}"
 
     - id: smoke_branch
       name: Smoke gate
@@ -101,7 +100,6 @@ flow:
       tool: retry_phase
       input:
         phase: poc
-        diagnosis: "{{diagnose_poc}}"
 
     - id: poc_branch
       name: POC gate
