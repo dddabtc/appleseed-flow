@@ -1,0 +1,110 @@
+diff --git a/engine/sopbench/dag_engine.py b/engine/sopbench/dag_engine.py
+index a5e28c4..c9e5556 100644
+--- a/engine/sopbench/dag_engine.py
++++ b/engine/sopbench/dag_engine.py
+@@ -242,13 +242,30 @@ def check_dirgraph_prerequisites(
+     if ok:
+         return True, ""
+ 
+-    # Deduplicate while preserving order
++    # Build set of already-called tool names for filtering
++    called_tool_names = set()
++    for entry in called_tools:
++        if isinstance(entry, tuple) and len(entry) == 2:
++            called_tool_names.add(entry[0])
++        elif isinstance(entry, str):
++            called_tool_names.add(entry)
++
++    # Deduplicate while preserving order, and filter out already-called tools
++    # so the message only shows truly missing prerequisites
+     seen: set[str] = set()
+     unique_missing = []
+     for t in missing:
+         if t not in seen:
+             seen.add(t)
+-            unique_missing.append(t)
++            # Extract tool name from formatted requirement like "login_user(username=username, ...)"
++            tool_base_name = t.split("(")[0].strip()
++            if tool_base_name not in called_tool_names:
++                unique_missing.append(t)
++
++    if not unique_missing:
++        # All listed tools were already called but subtrees aren't satisfied —
++        # fall back to showing the full missing list
++        unique_missing = list(dict.fromkeys(missing))
+ 
+     msg = f"需要先调用: {', '.join(unique_missing)}"
+     return False, msg
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index 6d03505..b7abbfe 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -900,16 +900,58 @@ def execute_agent_loop(
+                 raw_dag, tool_name, called_so_far, func_param_mapping or None
+             )
+             if not prereq_ok:
+-                conversation_history.append({
+-                    "role": "assistant",
+-                    "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+-                })
+-                conversation_history.append({
+-                    "role": "user",
+-                    "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg)}",
+-                })
+-                logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
+-                continue
++                # Auto-execute zero-argument internal tools that block progress.
++                # Tools like internal_get_database have no parameters and always
++                # succeed — the agent can't meaningfully interact with them.
++                # Silently execute them and retry the prereq check.
++                prereq_remaining_path = _shortest_remaining_tool_path(
++                    raw_dag, tool_name, called_so_far, func_param_mapping
++                )
++                auto_executed = False
++                while prereq_remaining_path and not prereq_ok:
++                    next_tool = prereq_remaining_path[0]
++                    # Check if next_tool is a zero-arg internal tool
++                    next_tool_schema = None
++                    for t in available_tools:
++                        if t.get("name") == next_tool:
++                            next_tool_schema = t
++                            break
++                    if (next_tool.startswith("internal_") and next_tool_schema
++                            and not next_tool_schema.get("parameters", {}).get("properties")):
++                        # Auto-execute this zero-arg tool
++                        result = tool_executor(next_tool, {})
++                        tool_calls_made.append({"tool": next_tool, "args": {}, "result": result})
++                        called_so_far.append((next_tool, {}))
++                        logger.info("Step %d: auto-executed zero-arg prereq %s → %s", steps_taken, next_tool, result)
++                        auto_executed = True
++                        # Retry prereq check
++                        prereq_ok, prereq_msg = check_dirgraph_prerequisites(
++                            raw_dag, tool_name, called_so_far, func_param_mapping or None
++                        )
++                        if not prereq_ok:
++                            prereq_remaining_path = _shortest_remaining_tool_path(
++                                raw_dag, tool_name, called_so_far, func_param_mapping
++                            )
++                        else:
++                            break
++                    else:
++                        break
++
++                if not prereq_ok:
++                    # Compute remaining path to give the agent actionable guidance
++                    prereq_remaining_path = _shortest_remaining_tool_path(
++                        raw_dag, tool_name, called_so_far, func_param_mapping
++                    )
++                    conversation_history.append({
++                        "role": "assistant",
++                        "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
++                    })
++                    conversation_history.append({
++                        "role": "user",
++                        "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg)}",
++                    })
++                    logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
++                    continue
+             else:
+                 dirgraph_prereq_passed = True
+ 

@@ -1,0 +1,38 @@
+{
+  "experiment": "R7v8",
+  "score": 0.75,
+  "passed": 15,
+  "failed": 5,
+  "total": 20,
+  "completion_rate": 0.95,
+  "smoke": {
+    "score": 1.0,
+    "tasks": 5
+  },
+  "poc": {
+    "score": 0.75,
+    "tasks": 20
+  },
+  "full": null,
+  "cost_usd": 16.99,
+  "elapsed_seconds": 546,
+  "failure_distribution": {
+    "constraint_violation": 5,
+    "missing_action": 0,
+    "dag_violation": 0,
+    "action_call_error": 0,
+    "ordering_violation": 0,
+    "unknown": 0
+  },
+  "gate_verdict": "REJECT",
+  "signal_strength": "noise",
+  "primary_delta": -0.16,
+  "stopped_at": "poc",
+  "failed_tasks": [
+    "cancel_credit_card_v3",
+    "cancel_credit_card_v4",
+    "cancel_credit_card_v7",
+    "cancel_credit_card_v9",
+    "cancel_credit_card_v10"
+  ]
+}

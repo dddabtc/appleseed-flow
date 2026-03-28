@@ -1,0 +1,33 @@
+{
+  "experiment": "R7v7",
+  "score": 0.8731343283582089,
+  "passed": 117,
+  "failed": 17,
+  "total": 134,
+  "completion_rate": 0.8283582089552238,
+  "smoke": {
+    "score": 1.0,
+    "tasks": 5
+  },
+  "poc": {
+    "score": 0.95,
+    "tasks": 20
+  },
+  "full": {
+    "score": 0.8731343283582089,
+    "tasks": 134
+  },
+  "cost_usd": 141.227,
+  "elapsed_seconds": 3784.0,
+  "failure_distribution": {
+    "missing_action": 11,
+    "constraint_violation": 2,
+    "dag_violation": 2,
+    "action_call_error": 2,
+    "ordering_violation": 0,
+    "unknown": 0
+  },
+  "gate_verdict": "REJECT",
+  "signal_strength": "noise",
+  "primary_delta": -0.0369
+}
