@@ -1,9 +1,9 @@
 # Current Status
 
-- Updated: 2026-03-27T15:02:00-03:00
-- State: R7v3 full 134 completed
+- Updated: 2026-03-28T14:45:00-03:00
+- State: R7v7 completed — parameter-aware path computation fix
 - Goal: Improve SOPBench bank task completion via deterministic constraint enforcement
-- Phase: R7 analysis complete
+- Phase: R7v7 complete, analyzing remaining failures
 
 ## Architecture Principle
 
@@ -25,6 +25,11 @@ Complete loop: inject constraints → call LLM → audit output → execute or r
 | R7v1 | 0/20 POC | — | Constraint gate at tool execution layer | REJECT |
 | R7v2 | 122/134 = 91.0% | +18.6pp | Constraint gate at early-done layer | ACCEPT |
 | R7v3 | 118/134 = 88.1% | +15.7pp | Production mode: inject + audit + retry | ACCEPT (production mode validated), but not best |
+| R7v4 | — | — | See R7v4/report.md | — |
+| R7v5 | 119/134 = 88.8% | +16.4pp | Baseline for R7v6 | ACCEPT |
+| R7v6 (R1) | 123/134 = 91.8% | +19.4pp | Harness fixes: DAG prereq + commit-to-finish | ADOPT (best single run) |
+| R7v6 (Rerun) | 102/134 = 76.1% | +3.7pp | Same config, reproducibility test | High variance |
+| R7v7 | 117/134 = 87.3% | +14.9pp | Parameter-aware path computation fix | ACCEPT (+2.2pp vs R7v6 mean) |
 
 ## R7v3 Summary
 
@@ -59,13 +64,21 @@ Complete loop: inject constraints → call LLM → audit output → execute or r
 
 ## Conclusion
 
-- **Canonical best honest round remains R7v2 (122/134 = 91.0%)**.
-- R7v3 validates the production-mode architecture, but the extra audit/retry layer did not improve the overall full-bank score.
-- Next work should investigate R7v3 regressions vs R7v2 and test a hybrid approach that keeps safety while recovering positive-case completions.
+- **R7v6 multi-run mean: 85.1% (342/402 across 3 runs)**
+- **R7v7: 87.3% (117/134) — +2.2pp vs R7v6 mean**
+- Single-run best: 91.8% (R7v6 R1), but not reproducible
+- Range: 76.1% — 91.8% (15.7pp spread) — R7v7 needs multi-run to verify variance reduction
+- Root cause of path/prereq contradiction fixed in R7v7 (parameter-aware matching)
+- Remaining failures: agent behavior problem — model doesn't follow stated prerequisite path on transfer_funds tasks
+- Next: multi-run R7v7 to verify variance reduction; investigate prompt engineering for path-following
 
 ## Artifacts
 
 - R7v3 report: `experiments/sopbench-bank/R7v3/report.md`
 - R7v3 status: `experiments/sopbench-bank/R7v3/current_status.md`
-- Full result JSON: `experiments/sopbench-bank/R7v3/results/full134-r7v3.json`
-- Full log (compressed): `experiments/sopbench-bank/R7v3/logs/full134.log.gz`
+- R7v7 report: `experiments/sopbench-bank/R7v7/report.md`
+- R7v7 code diff: `experiments/sopbench-bank/R7v7/code/605b8a3.diff`
+- R7v7 full run log: `experiments/sopbench-bank/R7v7/logs/full-run.log`
+- R7v6 report: `experiments/sopbench-bank/R7v6/report.md`
+- R7v6 autoresearch log: `experiments/sopbench-bank/autoresearch-r7v6-repro4.log`
+- R7v6 autoresearch experiment dir: `experiments/sopbench-bank/R0_20260328T141929/`

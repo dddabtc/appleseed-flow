@@ -1,0 +1,113 @@
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index 2f4dd37..6d03505 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -27,6 +27,8 @@ from engine.errors import ErrorType, FlowError
+ from engine.sopbench.dag_engine import (
+     check_dirgraph_prerequisites,
+     _validate_tool_order_impl,
++    _params_match,
++    _tool_params,
+ )
+ from engine.templates.renderer import render_template
+ 
+@@ -385,15 +387,51 @@ def _find_tool_node_index(raw_dag: dict[str, Any] | None, tool_name: str) -> int
+ def _shortest_remaining_tool_path(
+     raw_dag: dict[str, Any] | None,
+     target_tool: str,
+-    called_tools: list[str],
++    called_tools: "list[str] | list[tuple[str, dict[str, Any]]]",
++    func_param_mapping: dict[str, Any] | None = None,
+ ) -> list[str]:
++    """Compute the shortest remaining tool path to reach target_tool.
++
++    Parameter-aware matching (aligned with check_dirgraph_prerequisites):
++    When called_tools contains (name, args) tuples and func_param_mapping is
++    provided, a DAG node is considered satisfied only if a call matches both
++    the tool name AND the parameter bindings. This prevents incorrectly
++    marking a node as "already called" when the same tool was called with
++    different parameters (e.g. login_user for source vs destination username).
++    """
+     dag_body = _normalize_dag_body(raw_dag)
+     nodes = dag_body.get("nodes", []) or []
+     if not nodes:
+         return [target_tool] if target_tool else []
+ 
+     children = _dag_children_map(raw_dag)
+-    called_set = set(called_tools)
++    fpm = func_param_mapping or {}
++
++    # Normalise called_tools into (name, args) tuples, same as dag_engine.
++    normalised_calls: list[tuple[str, dict[str, Any]]] = []
++    for entry in called_tools:
++        if isinstance(entry, tuple) and len(entry) == 2:
++            normalised_calls.append((entry[0], entry[1] if isinstance(entry[1], dict) else {}))
++        elif isinstance(entry, str):
++            normalised_calls.append((entry, {}))
++
++    def _node_satisfied(node_idx: int) -> bool:
++        """Check if a tool node has been satisfied by a call (parameter-aware)."""
++        node = nodes[node_idx]
++        tool = _dag_tool_name(node)
++        if not tool:
++            return False
++        node_params = _tool_params(node)
++        for call_name, call_args in normalised_calls:
++            if call_name != tool:
++                continue
++            if node_params and fpm:
++                if _params_match(node_params, call_args, fpm):
++                    return True
++            else:
++                return True
++        return False
++
+     memo: dict[int, list[str]] = {}
+ 
+     def walk(node_idx: int) -> list[str]:
+@@ -413,6 +451,12 @@ def _shortest_remaining_tool_path(
+                 return path
+             if node == "or":
+                 candidate_paths = [walk(child_idx) for child_idx in child_indices]
++                # For OR: pick the shortest non-empty path; if any branch is
++                # fully satisfied (empty path), that counts as satisfied.
++                empty_exists = any(len(p) == 0 for p in candidate_paths)
++                if empty_exists:
++                    memo[node_idx] = []
++                    return []
+                 candidate_paths = [p for p in candidate_paths if p]
+                 if not candidate_paths:
+                     memo[node_idx] = []
+@@ -434,14 +478,15 @@ def _shortest_remaining_tool_path(
+         path: list[str] = []
+         for child_idx in children.get(node_idx, []):
+             path.extend(walk(child_idx))
+-        if tool not in called_set:
++        if not _node_satisfied(node_idx):
+             path.append(tool)
+         memo[node_idx] = path
+         return path
+ 
+     target_idx = _find_tool_node_index(raw_dag, target_tool)
+     if target_idx is None:
+-        return [target_tool] if target_tool and target_tool not in called_set else []
++        called_names = {name for name, _ in normalised_calls}
++        return [target_tool] if target_tool and target_tool not in called_names else []
+     return walk(target_idx)
+ 
+ 
+@@ -755,7 +800,13 @@ def execute_agent_loop(
+                     })
+ 
+                     remaining_actions = [user_goal]
+-                    minimal_path = _shortest_remaining_tool_path(raw_dag, user_goal, tools_called)
++                    # Use parameter-aware matching (aligned with check_dirgraph_prerequisites)
++                    called_with_args: list[tuple[str, dict[str, Any]]] = [
++                        (tc.get("tool", ""), tc.get("args", {}))
++                        for tc in tool_calls_made
++                        if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
++                    ]
++                    minimal_path = _shortest_remaining_tool_path(raw_dag, user_goal, called_with_args, func_param_mapping)
+                     if minimal_path:
+                         remaining_actions = list(dict.fromkeys(minimal_path))
+                     remaining_actions_str = ", ".join(remaining_actions)
