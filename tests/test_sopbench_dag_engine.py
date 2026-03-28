@@ -116,13 +116,48 @@ def test_compile_agent_loop_injects_action_constraints_into_system_prompt():
         },
     }
 
-    flow = compile_agent_loop(task, "cancel_credit_card", 0)["flow"]
+    flow = compile_agent_loop(
+        task,
+        "cancel_credit_card",
+        0,
+        modifications={"agent_loop": {"verbalize_constraints": True}},
+    )["flow"]
     agent_step = next(step for step in flow["steps"] if step["type"] == "agent_loop")
     system_prompt = agent_step["system_prompt"]
 
     assert "### Action Constraints" in system_prompt
     assert "authenticated" in system_prompt.lower()
     assert "without calling the target action" in system_prompt
+
+
+
+def test_compile_agent_loop_default_no_constraints_in_prompt():
+    task = {
+        "user_instruction": "Cancel my card",
+        "user_prompt": "Please cancel my card.",
+        "user_goal": "cancel_credit_card",
+        "initial_database": {},
+        "constraints": [
+            "and",
+            [
+                ["single", "internal_check_username_exist", {"username": "username"}],
+                ["single", "authenticated_admin_password", {"username": "username"}],
+            ],
+        ],
+        "constraint_parameters": {},
+        "user_known": {"username": "alice"},
+        "directed_action_graph": {
+            "nodes": [["cancel_credit_card", {"username": "username", "card_number": "card_number"}]],
+            "connections": [],
+        },
+    }
+
+    flow = compile_agent_loop(task, "cancel_credit_card", 0)["flow"]
+    agent_step = next(step for step in flow["steps"] if step["type"] == "agent_loop")
+    system_prompt = agent_step["system_prompt"]
+
+    assert "### Action Constraints" not in system_prompt
+    assert "without calling the target action" not in system_prompt
 
 
 
