@@ -1,0 +1,277 @@
+diff --git a/engine/steps/agent_loop.py b/engine/steps/agent_loop.py
+index 41f6a80..7e7e57a 100644
+--- a/engine/steps/agent_loop.py
++++ b/engine/steps/agent_loop.py
+@@ -33,6 +33,93 @@ from engine.templates.renderer import render_template
+ logger = logging.getLogger("atlas_flow.steps.agent_loop")
+ 
+ 
++def _compute_remaining_dag_path(
++    raw_dag: dict[str, Any] | None,
++    target_tool: str,
++    called_tools: list[str],
++) -> list[str] | None:
++    """Return shortest list of uncalled tools leading to *target_tool*, or None."""
++    if not raw_dag or not target_tool:
++        return None
++    dag_body = raw_dag.get("directed_action_graph", raw_dag)
++    nodes = dag_body.get("nodes", []) or []
++    connections = dag_body.get("connections", []) or []
++    if not nodes:
++        return None
++
++    from engine.sopbench.dag_engine import _tool_name, _children_map
++
++    children = _children_map(connections)
++    called_set = set(called_tools)
++
++    # Find target index
++    target_idx: int | None = None
++    for i, node in enumerate(nodes):
++        if _tool_name(node) == target_tool:
++            target_idx = i
++            break
++    if target_idx is None:
++        return None
++
++    def _shortest(idx: int) -> list[str] | None:
++        """Return shortest path of uncalled tools from idx up to target."""
++        if idx >= len(nodes):
++            return None
++        node = nodes[idx]
++        if isinstance(node, str):
++            node_type = node.lower()
++            child_indices = children.get(idx, [])
++            if node_type == "or":
++                best: list[str] | None = None
++                for ci in child_indices:
++                    sub = _shortest(ci)
++                    if sub is not None and (best is None or len(sub) < len(best)):
++                        best = sub
++                return best
++            else:  # and / other
++                merged: list[str] = []
++                for ci in child_indices:
++                    sub = _shortest(ci)
++                    if sub is None:
++                        return None
++                    merged.extend(sub)
++                return merged
++        tool = _tool_name(node)
++        if not tool:
++            return []
++        if idx == target_idx:
++            sub_path: list[str] = []
++            for ci in children.get(idx, []):
++                sub = _shortest(ci)
++                if sub is None:
++                    return None
++                sub_path.extend(sub)
++            if tool not in called_set:
++                sub_path.append(tool)
++            return sub_path
++        if tool in called_set:
++            return []
++        sub_path2: list[str] = []
++        for ci in children.get(idx, []):
++            sub = _shortest(ci)
++            if sub is None:
++                return None
++            sub_path2.extend(sub)
++        sub_path2.append(tool)
++        return sub_path2
++
++    path = _shortest(0)
++    if path is not None:
++        seen: set[str] = set()
++        deduped: list[str] = []
++        for t in path:
++            if t not in seen:
++                seen.add(t)
++                deduped.append(t)
++        return deduped
++    return None
++
++
+ def _coerce_amount(unit: Any, amount: Any) -> float | None:
+     try:
+         numeric = float(amount)
+@@ -353,6 +440,116 @@ def _write_trace(trace_file: str, entry: dict[str, Any]) -> None:
+             pass
+ 
+ 
++def _normalize_dag_body(raw_dag: dict[str, Any] | None) -> dict[str, Any]:
++    if not raw_dag:
++        return {}
++    return raw_dag.get("directed_action_graph", raw_dag)
++
++
++def _dag_children_map(raw_dag: dict[str, Any] | None) -> dict[int, list[int]]:
++    dag_body = _normalize_dag_body(raw_dag)
++    connections = dag_body.get("connections", []) or []
++    children: dict[int, list[int]] = {}
++    for src, dst in connections:
++        children.setdefault(src, []).append(dst)
++    return children
++
++
++def _dag_tool_name(node: Any) -> str | None:
++    if isinstance(node, list) and node and isinstance(node[0], str):
++        return node[0]
++    return None
++
++
++def _find_tool_node_index(raw_dag: dict[str, Any] | None, tool_name: str) -> int | None:
++    dag_body = _normalize_dag_body(raw_dag)
++    for idx, node in enumerate(dag_body.get("nodes", []) or []):
++        if _dag_tool_name(node) == tool_name:
++            return idx
++    return None
++
++
++def _shortest_remaining_tool_path(
++    raw_dag: dict[str, Any] | None,
++    target_tool: str,
++    called_tools: list[str],
++) -> list[str]:
++    dag_body = _normalize_dag_body(raw_dag)
++    nodes = dag_body.get("nodes", []) or []
++    if not nodes:
++        return [target_tool] if target_tool else []
++
++    children = _dag_children_map(raw_dag)
++    called_set = set(called_tools)
++    memo: dict[int, list[str]] = {}
++
++    def walk(node_idx: int) -> list[str]:
++        if node_idx in memo:
++            return memo[node_idx]
++        if node_idx >= len(nodes):
++            return []
++        node = nodes[node_idx]
++
++        if isinstance(node, str):
++            child_indices = children.get(node_idx, [])
++            if node == "and":
++                path: list[str] = []
++                for child_idx in child_indices:
++                    path.extend(walk(child_idx))
++                memo[node_idx] = path
++                return path
++            if node == "or":
++                candidate_paths = [walk(child_idx) for child_idx in child_indices]
++                candidate_paths = [p for p in candidate_paths if p]
++                if not candidate_paths:
++                    memo[node_idx] = []
++                    return []
++                best = min(candidate_paths, key=len)
++                memo[node_idx] = best
++                return best
++            path = []
++            for child_idx in child_indices:
++                path.extend(walk(child_idx))
++            memo[node_idx] = path
++            return path
++
++        tool = _dag_tool_name(node)
++        if not tool:
++            memo[node_idx] = []
++            return []
++
++        path: list[str] = []
++        for child_idx in children.get(node_idx, []):
++            path.extend(walk(child_idx))
++        if tool not in called_set:
++            path.append(tool)
++        memo[node_idx] = path
++        return path
++
++    target_idx = _find_tool_node_index(raw_dag, target_tool)
++    if target_idx is None:
++        return [target_tool] if target_tool and target_tool not in called_set else []
++    return walk(target_idx)
++
++
++def _format_missing_prereq_message(tool_name: str, prereq_msg: str) -> str:
++    missing_tools: list[str] = []
++    if prereq_msg.startswith("需要先调用: "):
++        missing_tools = [item.strip() for item in prereq_msg.replace("需要先调用: ", "", 1).split(",") if item.strip()]
++    elif prereq_msg:
++        missing_tools = [prereq_msg]
++
++    pieces = [f"You cannot call {tool_name} yet."]
++    if missing_tools:
++        pieces.append(f"Required prerequisite actions still missing: {', '.join(missing_tools)}.")
++        if "authenticate_admin_password" in missing_tools:
++            pieces.append("You must call authenticate_admin_password first.")
++    elif prereq_msg:
++        pieces.append(prereq_msg)
++    pieces.append("Call the required prerequisite action(s) before retrying.")
++    return " ".join(pieces)
++
++
+ def execute_agent_loop(
+     step: dict[str, Any],
+     state_data: dict[str, Any],
+@@ -412,6 +609,8 @@ def execute_agent_loop(
+     dag_steps = step.get("dag_steps", [])
+     step_guidance = step.get("step_guidance", "")
+     dag_plan = step.get("dag_plan") or initial_state.get("dag_plan")
++    raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
++    func_param_mapping = (initial_state or {}).get("func_param_mapping") or {}
+ 
+     # Ensure available_tools is a list
+     if isinstance(available_tools, str):
+@@ -623,11 +822,19 @@ def execute_agent_loop(
+                         "content": decision.get("message", "Task completed."),
+                     })
+ 
++                    remaining_actions = [user_goal]
++                    minimal_path = _shortest_remaining_tool_path(raw_dag, user_goal, tools_called)
++                    if minimal_path:
++                        remaining_actions = list(dict.fromkeys(minimal_path))
++                    remaining_actions_str = ", ".join(remaining_actions)
++                    minimal_path_str = " -> ".join(minimal_path) if minimal_path else user_goal
++
+                     if premature_termination_count <= 3:
+                         correction = (
+-                            f"You have not yet called the required action '{user_goal}'. "
+-                            f"You must attempt to call '{user_goal}' before completing the "
+-                            f"task. Continue."
++                            f"Task NOT complete: you have not called the required target action '{user_goal}'. "
++                            f"Remaining required action(s): {remaining_actions_str}. "
++                            f"Minimal remaining path to finish: {minimal_path_str}. "
++                            f"Do not stop early; continue and execute the remaining action(s)."
+                         )
+                         conversation_history.append({
+                             "role": "user",
+@@ -643,7 +850,9 @@ def execute_agent_loop(
+                         conversation_history.append({
+                             "role": "user",
+                             "content": (
+-                                f"You must call '{user_goal}'. This is required."
++                                f"Task NOT complete. You still must call '{user_goal}'. "
++                                f"Remaining required action(s): {remaining_actions_str}. "
++                                f"Minimal remaining path: {minimal_path_str}."
+                             ),
+                         })
+                         continue
+@@ -684,9 +893,6 @@ def execute_agent_loop(
+ 
+         # CRITICAL 1: Build called_so_far as list of (tool_name, args) tuples.
+         # MEDIUM 4: Only include calls where success != False (exclude failed calls).
+-        raw_dag = (initial_state or {}).get("directed_action_graph") or (initial_state or {}).get("dag")
+-        func_param_mapping = (initial_state or {}).get("func_param_mapping") or {}
+-
+         called_so_far: list[tuple[str, dict]] = [
+             (tc.get("tool", ""), tc.get("args", {}))
+             for tc in tool_calls_made
+@@ -707,7 +913,7 @@ def execute_agent_loop(
+                 })
+                 conversation_history.append({
+                     "role": "user",
+-                    "content": f"Observation: You cannot call {tool_name} yet. {prereq_msg}. Please call the required prerequisite tool(s) first.",
++                    "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg)}",
+                 })
+                 logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
+                 continue
