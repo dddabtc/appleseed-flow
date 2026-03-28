@@ -116,12 +116,15 @@ Before pushing:
 3. 在 25%/50%/75%/100% milestone 和 round 完成时发通知
 4. 进程结束后发最终结果并 disable cron
 5. 不要等用户来问进度——这是 §16 的硬要求
-6. 每轮 round 的 report 必须包含：
-   - hypothesis 名称和 modifications（prompt_suffix、few_shot、max_steps 等）
+6. 每轮 round 的 report 必须包含（详细，不能省略）：
+   - hypothesis 名称
+   - hypothesis 完整描述（为什么选这个、解决什么问题）
+   - modifications 详情（完整 prompt_suffix 文本、few_shot 内容、max_steps、max_history_tools 等所有参数）
    - smoke/POC/full 的 score
-   - verdict（ACCEPT/REJECT）
+   - verdict（ACCEPT/REJECT）和原因
    - 失败 task 列表和分类
    - 与 baseline 的对比
+   - 下一步建议
 
 ## Anti-patterns (things that went wrong before)
 
