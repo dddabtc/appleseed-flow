@@ -912,9 +912,19 @@ def execute_agent_loop(
                 dag_nodes = raw_dag.get("nodes", [])
                 zero_arg_dag_tools: set[str] = set()
                 for dag_node in dag_nodes:
-                    node_name = dag_node.get("tool_name") or dag_node.get("name") or ""
-                    node_params = dag_node.get("parameters") or dag_node.get("params") or {}
-                    if node_name.startswith("internal_") and not node_params:
+                    # DAG nodes can be: list [name, params], dict, or str
+                    if isinstance(dag_node, list) and len(dag_node) >= 2:
+                        node_name = dag_node[0]
+                        node_params = dag_node[1] if len(dag_node) > 1 else {}
+                    elif isinstance(dag_node, dict):
+                        node_name = dag_node.get("tool_name") or dag_node.get("name") or ""
+                        node_params = dag_node.get("parameters") or dag_node.get("params") or {}
+                    elif isinstance(dag_node, str):
+                        node_name = dag_node
+                        node_params = {}
+                    else:
+                        continue
+                    if isinstance(node_name, str) and node_name.startswith("internal_") and not node_params:
                         zero_arg_dag_tools.add(node_name)
 
                 while prereq_remaining_path and not prereq_ok:
