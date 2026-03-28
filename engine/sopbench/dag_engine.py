@@ -72,6 +72,26 @@ def _params_match(
     return True
 
 
+def _format_tool_requirement(
+    node: Any,
+    func_param_mapping: dict[str, Any],
+) -> str:
+    tool = _tool_name(node)
+    if not tool:
+        return ""
+    params = _tool_params(node)
+    if not params:
+        return tool
+
+    rendered: list[str] = []
+    for param_name, placeholder in params.items():
+        value = placeholder
+        if isinstance(placeholder, str) and placeholder in func_param_mapping:
+            value = func_param_mapping[placeholder]
+        rendered.append(f"{param_name}={value}")
+    return f"{tool}({', '.join(rendered)})"
+
+
 def check_dirgraph_prerequisites(
     dag: dict[str, Any] | None,
     tool_name: str,
@@ -150,7 +170,7 @@ def check_dirgraph_prerequisites(
         return False
 
     def dfs_check(node_idx: int) -> tuple[bool, list[str]]:
-        """Returns (satisfied, list_of_missing_tools)."""
+        """Returns (satisfied, list_of_missing_requirements)."""
         if node_idx not in inv_nodes or node_idx >= len(nodes):
             return True, []
 
@@ -174,8 +194,12 @@ def check_dirgraph_prerequisites(
                     ok, _ = dfs_check(child_idx)
                     if ok:
                         return True, []
-                # None satisfied — collect leaf tools from all branches
-                leaf_tools = _collect_leaf_tools(node_idx, nodes, children)
+                # None satisfied — collect leaf tools from all branches.
+                # Preserve parameter-specific labels so sibling branches that use
+                # the same tool (for example source vs destination username
+                # checks in transfer_funds) stay distinguishable in the
+                # correction message.
+                leaf_tools = _collect_leaf_tools(node_idx, nodes, children, fpm)
                 return False, leaf_tools
 
             else:
@@ -212,7 +236,7 @@ def check_dirgraph_prerequisites(
                     sub_missing.extend(child_missing)
             return (len(sub_missing) == 0), sub_missing
         else:
-            return False, [tool]
+            return False, [_format_tool_requirement(node, fpm)]
 
     ok, missing = dfs_check(target_idx)
     if ok:
@@ -234,10 +258,12 @@ def _collect_leaf_tools(
     node_idx: int,
     nodes: list[Any],
     children: dict[int, list[int]],
+    func_param_mapping: dict[str, Any] | None = None,
 ) -> list[str]:
-    """Recursively collect all leaf tool names reachable from node_idx."""
+    """Recursively collect all leaf tool requirements reachable from node_idx."""
     result: list[str] = []
     visited: set[int] = set()
+    fpm = func_param_mapping or {}
 
     def walk(idx: int) -> None:
         if idx in visited:
@@ -252,7 +278,7 @@ def _collect_leaf_tools(
         else:
             tool = _tool_name(node)
             if tool:
-                result.append(tool)
+                result.append(_format_tool_requirement(node, fpm))
             for child_idx in children.get(idx, []):
                 walk(child_idx)
 

@@ -445,6 +445,25 @@ def _shortest_remaining_tool_path(
     return walk(target_idx)
 
 
+def _target_prerequisites_satisfied(
+    raw_dag: dict[str, Any] | None,
+    target_tool: str,
+    tool_calls_made: list[dict[str, Any]],
+    func_param_mapping: dict[str, Any] | None,
+) -> bool:
+    if not raw_dag or not target_tool:
+        return False
+    called_so_far: list[tuple[str, dict[str, Any]]] = [
+        (tc.get("tool", ""), tc.get("args", {}))
+        for tc in tool_calls_made
+        if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
+    ]
+    prereq_ok, _ = check_dirgraph_prerequisites(
+        raw_dag, target_tool, called_so_far, func_param_mapping or None
+    )
+    return prereq_ok
+
+
 def _format_missing_prereq_message(tool_name: str, prereq_msg: str) -> str:
     missing_tools: list[str] = []
     if prereq_msg.startswith("需要先调用: "):
@@ -741,14 +760,24 @@ def execute_agent_loop(
                         remaining_actions = list(dict.fromkeys(minimal_path))
                     remaining_actions_str = ", ".join(remaining_actions)
                     minimal_path_str = " -> ".join(minimal_path) if minimal_path else user_goal
+                    target_prereqs_ready = _target_prerequisites_satisfied(
+                        raw_dag, user_goal, tool_calls_made, func_param_mapping
+                    )
 
                     if premature_termination_count <= 3:
-                        correction = (
-                            f"Task NOT complete: you have not called the required target action '{user_goal}'. "
-                            f"Remaining required action(s): {remaining_actions_str}. "
-                            f"Minimal remaining path to finish: {minimal_path_str}. "
-                            f"Do not stop early; continue and execute the remaining action(s)."
-                        )
+                        if target_prereqs_ready:
+                            correction = (
+                                f"Task NOT complete: all prerequisites are already met for '{user_goal}'. "
+                                f"Your NEXT action MUST be '{user_goal}' with the correct parameters. "
+                                f"Do not call any other tool. Do not stop early."
+                            )
+                        else:
+                            correction = (
+                                f"Task NOT complete: you have not called the required target action '{user_goal}'. "
+                                f"Remaining required action(s): {remaining_actions_str}. "
+                                f"Minimal remaining path to finish: {minimal_path_str}. "
+                                f"Do not stop early; continue and execute the remaining action(s)."
+                            )
                         conversation_history.append({
                             "role": "user",
                             "content": correction,
