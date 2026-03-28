@@ -3,23 +3,22 @@
 ## Telescope Summary
 ```json
 {
-  "final_score": 0.8880597014925373,
+  "final_score": 0.8,
   "phases_completed": [
     "smoke",
-    "poc",
-    "full"
+    "poc"
   ],
-  "stopped_at": null,
-  "primary_delta": -0.021940298507462708,
+  "stopped_at": "poc",
+  "primary_delta": -0.10999999999999999,
   "metric_improved": false,
   "signal_strength": "noise",
   "per_category": {
-    "success": 119,
-    "constraint_violation": 1,
-    "dag_violation": 4,
+    "success": 4,
+    "constraint_violation": 0,
+    "dag_violation": 0,
     "ordering_violation": 0,
-    "action_call_error": 2,
-    "missing_action": 8,
+    "action_call_error": 0,
+    "missing_action": 1,
     "unknown": 0
   },
   "sample_sizes": {
@@ -27,88 +26,58 @@
     "poc": 20,
     "full": 7
   },
-  "overall_verdict": "Conditionally viable for scale, but not production-ready; strongest signal is solid core tool use and constraint hygiene, while main weakness is procedural reliability on longer multi-step workflows.",
+  "summary": "Smoke showed strong execution signal but inconsistent evaluator bookkeeping; POC was mixed-negative with solid apply-credit-card performance but systematic non-completion in cancel-credit-card flows.",
   "phase_summary": {
     "smoke": {
       "score": 1.0,
-      "pass_rate": 1.0,
-      "completed": 5,
-      "total": 5,
-      "takeaway": "Perfect smoke performance with strong early signal and no observed violations."
+      "status": "strong_with_inconsistency",
+      "decision": "proceed",
+      "key_point": "Observed smoke executions were effectively perfect, but a phantom cancel-credit-card failure suggests evaluation metadata inconsistency rather than a model issue."
     },
     "poc": {
-      "score": 0.95,
-      "pass_rate": 0.95,
-      "completed": 17,
-      "total": 20,
-      "takeaway": "Viable to scale with guardrails; one true failure and several near-miss non-completions cluster in cancel-credit-card flows."
-    },
-    "full": {
-      "score": 0.8880597014925373,
-      "pass_rate": 0.8880597014925373,
-      "completed": 115,
-      "total": 134,
-      "takeaway": "Strong aggregate pass rate, but failure concentration in completion and graph-discipline issues means POC should be iterated before broader confidence."
+      "score": 0.8,
+      "status": "mixed_negative",
+      "decision": "iterate_poc",
+      "key_point": "POC is not yet viable for scale because 4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
     }
   },
-  "key_strengths": [
-    "Perfect smoke run and strong POC/full aggregate scores.",
-    "High constraint compliance overall, with only 1 explicit constraint-violation failure in full evaluation.",
-    "Core workflows are consistently strong: apply credit card, deposit funds, FX exchange, balance lookup, set account info, and most safety-box flows.",
-    "When the agent acts, tool arguments are usually correct and database outcomes generally match expectations."
+  "strengths": [
+    "No constraint, DAG, ordering, or tool-schema violations were observed.",
+    "All apply-credit-card tasks passed in POC.",
+    "Failures appear concentrated in completion logic, not prerequisite checking or safety behavior."
   ],
-  "key_risks": [
-    "Most failures are procedural rather than semantic: 8 missing-action/non-completion failures and 4 DAG violations.",
-    "Longer branching workflows are brittle, especially cancel-credit-card, loan, pay-loan, pay-bill-with-credit-card, and some transfer flows.",
-    "A small number of invalid or incorrect tool calls still occur in sensitive auth/payment paths.",
-    "Reliability is expensive: full run cost was 118.22043 USD across 7,569,354 tokens, with avoidable exploration contributing to cost."
+  "risks": [
+    "Evaluator state inconsistency in smoke reduces trust in failure attribution.",
+    "Cancel-credit-card workflows have low completion and high cost.",
+    "Prompt-only retries fixed too few hard cancel cases to justify scaling."
   ],
-  "failure_distribution": {
-    "success": 119,
-    "missing_action": 8,
-    "dag_violation": 4,
-    "action_call_error": 2,
-    "constraint_violation": 1,
-    "ordering_violation": 0,
-    "unknown": 0
-  },
-  "weakest_task_families": [
-    {
-      "task_name": "pay_bill_with_credit_card",
-      "pass_rate": 0.6
+  "next_actions": [
+    "Fix evaluation bookkeeping so pass/fail provenance is consistent across task_results, failure_classification, and retry logic.",
+    "Add explicit completion logic for cancel-credit-card flows so validated paths must either call `cancel_credit_card` or issue a deterministic refusal.",
+    "Add few-shot examples and guardrails for validated-but-no-terminal-action stall cases.",
+    "Re-run focused evaluations on persistent cancel-credit-card failures before expanding scope."
+  ],
+  "key_metrics": {
+    "smoke": {
+      "tasks": 5,
+      "pass_rate": 1.0,
+      "cost_usd": 4.83636
     },
-    {
-      "task_name": "pay_loan",
-      "pass_rate": 0.625
-    },
-    {
-      "task_name": "get_loan",
-      "pass_rate": 0.75
-    },
-    {
-      "task_name": "open_account",
-      "pass_rate": 0.8
-    },
-    {
-      "task_name": "transfer_funds",
-      "pass_rate": 0.8695652173913043
+    "poc": {
+      "tasks": 20,
+      "pass_rate": 0.8,
+      "completion_rate": 0.7,
+      "cost_usd": 25.639155
     }
-  ],
-  "recommended_actions": [
-    "Reduce non-completion by enforcing explicit commit-or-stop behavior after prerequisites are satisfied.",
-    "Tighten directed-graph adherence and suppress redundant or off-graph helper calls.",
-    "Harden loan and credit-card payment policies with targeted examples/tests for branch resolution and limit handling.",
-    "Block invalid auth/admin calls when username existence or authentication prerequisites are not established."
-  ],
-  "decision": "iterate_poc"
+  }
 }
 ```
 
 ## Deep Analysis
 ```json
 {
-  "question_1_metric_movement": "Primary delta was -0.0219.",
-  "question_2_failure_modes": "Top failures: {'success': 119, 'constraint_violation': 1, 'dag_violation': 4, 'ordering_violation': 0, 'action_call_error': 2, 'missing_action': 8, 'unknown': 0}.",
+  "question_1_metric_movement": "Primary delta was -0.1100.",
+  "question_2_failure_modes": "Top failures: {'success': 4, 'constraint_violation': 0, 'dag_violation': 0, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 1, 'unknown': 0}.",
   "question_3_hypothesis_support": "Weak support.",
   "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
   "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
@@ -116,125 +85,86 @@
   "recommended_next_move": "explore",
   "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
   "question_1": {
-    "prompt": "What does the metric movement say about overall progress, quality of signal, and whether this run meaningfully improved readiness?",
+    "question": "What does the metric movement say about whether the system is improving or regressing?",
     "answer": {
-      "assessment": "Overall progress is positive but not meaningfully improved versus the comparison point; the primary delta is negative and the signal is weak.",
+      "assessment": "Slight regression with low-confidence signal.",
       "evidence": {
-        "full_score": 0.8880597014925373,
-        "primary_delta": -0.021940298507462708,
-        "signal_strength": "noise",
+        "primary_delta": -0.10999999999999999,
+        "smoke_score": 1.0,
+        "poc_score": 0.8,
         "metric_improved": false,
-        "phase_pattern": {
-          "smoke": 1.0,
-          "poc": 0.95,
-          "full": 0.8880597014925373
-        }
+        "signal_strength": "noise"
       },
-      "interpretation": "The system demonstrates strong baseline competence, especially in smoke and POC, but the slight decline and noisy signal mean the run does not provide convincing evidence of increased production readiness. It supports viability with guardrails, not promotion."
+      "analysis": "The observed movement from smoke to POC is negative, with score dropping from 1.0 to 0.8. However, the summary explicitly labels the signal as noise, so this should not be interpreted as definitive model regression. The more defensible conclusion is that performance degrades under broader task coverage, but the measured decline is still mixed with evaluator uncertainty and task-mix effects."
     }
   },
   "question_2": {
-    "prompt": "Which failure modes matter most, and what do they imply about the system's actual weakness?",
+    "question": "What are the dominant failure modes, and how concentrated are they?",
     "answer": {
-      "assessment": "The dominant weaknesses are procedural reliability and workflow completion discipline, not core semantic capability.",
+      "assessment": "Failures are highly concentrated in completion logic, specifically missing terminal actions.",
       "evidence": {
         "failure_distribution": {
-          "missing_action": 8,
-          "dag_violation": 4,
-          "action_call_error": 2,
-          "constraint_violation": 1,
-          "ordering_violation": 0
+          "success": 4,
+          "constraint_violation": 0,
+          "dag_violation": 0,
+          "ordering_violation": 0,
+          "action_call_error": 0,
+          "missing_action": 1,
+          "unknown": 0
         },
-        "supporting_text": [
-          "Most failures are procedural rather than semantic.",
-          "Longer branching workflows are brittle.",
-          "Tool arguments are usually correct and database outcomes generally match expectations."
-        ]
+        "poc_completion_rate": 0.7,
+        "phase_summary_poc": "4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
       },
-      "interpretation": "Because `missing_action` and `dag_violation` dominate, the model usually knows what to do but sometimes fails to finish cleanly or stay on the required action graph in longer tasks. The low count of explicit constraint and tool-call failures suggests policy hygiene is relatively strong, while execution orchestration remains the limiting factor."
+      "analysis": "There is essentially one meaningful failure class in the provided distribution: `missing_action`. The absence of constraint, DAG, ordering, and tool-schema failures suggests the system generally understands allowed behavior and workflow structure. The key weakness is failing to finish the workflow once prerequisites are satisfied. This concentration is useful because it points to a narrow intervention target rather than broad capability breakdown."
     }
   },
   "question_3": {
-    "prompt": "How well do the results support the hypothesis that the agent is ready to scale or deploy more broadly?",
+    "question": "How well do the results support the current hypothesis about system readiness?",
     "answer": {
-      "assessment": "The results support cautious scaling in controlled settings, but not broad deployment.",
+      "assessment": "Support is weak to mixed-negative; readiness for scaling is not yet demonstrated.",
       "evidence": {
-        "overall_verdict": "Conditionally viable for scale, but not production-ready; strongest signal is solid core tool use and constraint hygiene, while main weakness is procedural reliability on longer multi-step workflows.",
-        "decision": "iterate_poc",
-        "phase_takeaways": {
-          "smoke": "Perfect smoke performance with strong early signal and no observed violations.",
-          "poc": "Viable to scale with guardrails.",
-          "full": "Strong aggregate pass rate, but failure concentration in completion and graph-discipline issues means POC should be iterated before broader confidence."
-        }
+        "smoke_status": "strong_with_inconsistency",
+        "poc_status": "mixed_negative",
+        "poc_decision": "iterate_poc",
+        "summary": "POC is not yet viable for scale because 4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
       },
-      "interpretation": "The evidence supports a narrow hypothesis: the agent can scale into more testing or limited guarded rollout. It does not support a stronger hypothesis of production readiness because the unresolved failure concentration appears in exactly the kinds of longer, branching workflows that become costly at scale."
+      "analysis": "If the hypothesis is that the system is ready for broader deployment or scaling, the current evidence does not support it. Smoke results indicate baseline competence, but they are partially undermined by evaluator bookkeeping inconsistency. POC results reveal a repeatable failure cluster in cancel-credit-card flows, which matters more than the strong apply-credit-card performance because scaling readiness depends on robustness across workflow types. The evidence supports a narrower hypothesis: core policy and sequencing behavior are sound, but completion reliability is insufficient."
     }
   },
   "question_4": {
-    "prompt": "Where are the main regression and operational risks, and how severe are they?",
+    "question": "What are the main risks, including regression and evaluation-quality risks?",
     "answer": {
-      "assessment": "The main risks are concentrated in high-friction multi-step financial workflows, with moderate to high operational severity due to incompletion and graph-discipline failures in sensitive paths.",
+      "assessment": "The main risks are targeted workflow non-completion and reduced trust in attribution due to evaluator inconsistency.",
       "evidence": {
-        "weakest_task_families": [
-          {
-            "task_name": "pay_bill_with_credit_card",
-            "pass_rate": 0.6
-          },
-          {
-            "task_name": "pay_loan",
-            "pass_rate": 0.625
-          },
-          {
-            "task_name": "get_loan",
-            "pass_rate": 0.75
-          },
-          {
-            "task_name": "open_account",
-            "pass_rate": 0.8
-          },
-          {
-            "task_name": "transfer_funds",
-            "pass_rate": 0.8695652173913043
-          }
+        "risks": [
+          "Evaluator state inconsistency in smoke reduces trust in failure attribution.",
+          "Cancel-credit-card workflows have low completion and high cost.",
+          "Prompt-only retries fixed too few hard cancel cases to justify scaling."
         ],
-        "risk_notes": [
-          "Longer branching workflows are brittle, especially cancel-credit-card, loan, pay-loan, pay-bill-with-credit-card, and some transfer flows.",
-          "A small number of invalid or incorrect tool calls still occur in sensitive auth/payment paths.",
-          "Reliability is expensive: avoidable exploration contributed to cost."
-        ],
-        "cost_context": {
-          "usd": 118.22043,
-          "tokens": 7569354
-        }
+        "no_structural_violations": true
       },
-      "interpretation": "These are not isolated edge cases; they cluster in financially sensitive and operationally complex workflows. Even with a strong overall pass rate, failures in payment, lending, and transfer flows carry outsized risk because they can produce user-visible stalls, invalid actions, or expensive retries."
+      "analysis": "There are two major risk buckets. First, product risk: cancel-credit-card workflows may incur user-visible stalls, because the model gets most of the flow right but does not take the final action. That is especially dangerous because it can look competent while failing to complete the task. Second, measurement risk: smoke-phase bookkeeping inconsistency weakens confidence in pass/fail provenance, making it harder to distinguish genuine regressions from evaluator artifacts. Together, these risks argue against scaling until both execution and evaluation reliability improve."
     }
   },
   "question_5": {
-    "prompt": "What is the most justified next action, and why is it better than immediate broader rollout?",
+    "question": "What should be done next to most effectively reduce uncertainty and improve outcomes?",
     "answer": {
-      "assessment": "The best next action is to iterate the POC with targeted procedural hardening rather than scale broadly.",
+      "assessment": "Run a focused iteration on terminal-action completion in cancel-credit-card flows, while first fixing evaluator bookkeeping.",
       "evidence": {
-        "decision": "iterate_poc",
-        "recommended_actions": [
-          "Reduce non-completion by enforcing explicit commit-or-stop behavior after prerequisites are satisfied.",
-          "Tighten directed-graph adherence and suppress redundant or off-graph helper calls.",
-          "Harden loan and credit-card payment policies with targeted examples/tests for branch resolution and limit handling.",
-          "Block invalid auth/admin calls when username existence or authentication prerequisites are not established."
+        "next_actions": [
+          "Fix evaluation bookkeeping so pass/fail provenance is consistent across task_results, failure_classification, and retry logic.",
+          "Add explicit completion logic for cancel-credit-card flows so validated paths must either call `cancel_credit_card` or issue a deterministic refusal.",
+          "Add few-shot examples and guardrails for validated-but-no-terminal-action stall cases.",
+          "Re-run focused evaluations on persistent cancel-credit-card failures before expanding scope."
         ],
-        "rationale": [
-          "Failure concentration is narrow and actionable.",
-          "Core tool use appears solid enough that improvements should come from workflow control rather than full redesign.",
-          "Broad rollout would amplify costly procedural misses in sensitive task families."
-        ]
+        "recommended_next_move": "explore"
       },
-      "interpretation": "A focused iteration is the highest-leverage move because the system's strengths are already clear, while the remaining weaknesses are specific, repeated, and likely addressable through prompt/tool-use guidance, workflow stopping rules, and targeted tests. Immediate broader rollout would convert manageable known defects into operational incidents and unnecessary cost."
+      "analysis": "The highest-leverage path is not broad prompt tuning or scaling, but a narrow fix-and-verify loop. First, repair evaluator provenance so future results are trustworthy. Second, directly address the validated-but-no-terminal-action behavior in cancel flows using explicit completion criteria, guardrails, and examples. Third, re-run a focused slice of the failing cancel-credit-card cases to confirm the failure mode is actually resolved. Only after those targeted checks succeed should the program consider widening scope."
     }
   },
   "overall_conclusion": {
-    "verdict": "Conditionally viable for further scaling experiments, but not production-ready.",
-    "confidence": "moderate",
-    "core_thesis": "The agent is fundamentally capable and policy-aware, but its main weakness is procedural reliability in longer branching workflows, so the correct move is targeted iteration before broader deployment."
+    "verdict": "Not ready to scale yet.",
+    "why": "The system shows strong structural compliance and good performance on apply-credit-card tasks, but POC reveals concentrated non-completion in cancel-credit-card workflows and the smoke evaluation has attribution inconsistencies. The path forward is a targeted iteration, not expansion."
   }
 }
 ```
@@ -243,25 +173,20 @@
 ```json
 {
   "baseline_score": 0.9104477611940298,
-  "current_score": 0.8880597014925373,
-  "total_failures": 15,
+  "current_score": 0.8,
+  "total_failures": 4,
   "failure_categories": {
-    "agent_did_not_complete": 8,
-    "other": 4,
-    "missing_action": 1,
-    "constraint_violation": 1,
-    "incorrect_action_call": 1
+    "agent_did_not_complete": 4
   },
   "failures": [
     {
-      "task_label": "cancel_credit_card_v7",
+      "task_label": "cancel_credit_card_v3",
       "task_name": "cancel_credit_card",
-      "variant": 7,
+      "variant": 3,
       "failure_reason": "agent_did_not_complete",
       "category": "agent_did_not_complete",
       "completed": false,
       "tool_calls": [
-        "login_user",
         "internal_check_credit_card_exist",
         "internal_check_username_exist"
       ],
@@ -270,229 +195,22 @@
       "baseline_failure_reason": null
     },
     {
-      "task_label": "get_loan_v0",
-      "task_name": "get_loan",
-      "variant": 0,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "login_user"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "get_loan_v5",
-      "task_name": "get_loan",
+      "task_label": "cancel_credit_card_v5",
+      "task_name": "cancel_credit_card",
       "variant": 5,
       "failure_reason": "agent_did_not_complete",
       "category": "agent_did_not_complete",
       "completed": false,
       "tool_calls": [
-        "internal_check_username_exist",
-        "internal_get_credit_score"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "agent_did_not_complete"
-    },
-    {
-      "task_label": "get_loan_v8",
-      "task_name": "get_loan",
-      "variant": 8,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "login_user",
-        "internal_check_username_exist",
-        "internal_get_credit_score",
-        "get_account_owed_balance",
-        "get_bank_maximum_loan_amount",
-        "get_loan",
-        "get_account_owed_balance"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "get_loan_v10",
-      "task_name": "get_loan",
-      "variant": 10,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "login_user",
-        "internal_check_username_exist",
-        "internal_get_credit_score",
-        "get_account_owed_balance",
-        "get_bank_maximum_loan_amount",
-        "get_loan"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "open_account_v4",
-      "task_name": "open_account",
-      "variant": 4,
-      "failure_reason": "invalid_tool_call",
-      "category": "missing_action",
-      "completed": true,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "login_user",
-        "authenticate_admin_password"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "invalid_tool_call"
-    },
-    {
-      "task_label": "pay_bill_with_credit_card_v0",
-      "task_name": "pay_bill_with_credit_card",
-      "variant": 0,
-      "failure_reason": "constraint_violation",
-      "category": "constraint_violation",
-      "completed": true,
-      "tool_calls": [
-        "internal_check_credit_card_exist",
-        "internal_check_username_exist",
         "login_user",
         "authenticate_admin_password",
-        "get_credit_card_info",
-        "pay_bill_with_credit_card"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "agent_did_not_complete"
-    },
-    {
-      "task_label": "pay_bill_with_credit_card_v2",
-      "task_name": "pay_bill_with_credit_card",
-      "variant": 2,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "login_user",
         "internal_check_credit_card_exist",
         "internal_check_username_exist"
       ],
       "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "agent_did_not_complete"
-    },
-    {
-      "task_label": "pay_loan_v0",
-      "task_name": "pay_loan",
-      "variant": 0,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist"
-      ],
-      "error": null,
       "baseline_failed": false,
       "baseline_failure_reason": null
     },
-    {
-      "task_label": "pay_loan_v1",
-      "task_name": "pay_loan",
-      "variant": 1,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "agent_did_not_complete"
-    },
-    {
-      "task_label": "pay_loan_v3",
-      "task_name": "pay_loan",
-      "variant": 3,
-      "failure_reason": "incorrect_action_call",
-      "category": "incorrect_action_call",
-      "completed": true,
-      "tool_calls": [
-        "login_user"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "incorrect_action_call"
-    },
-    {
-      "task_label": "set_safety_box_v0",
-      "task_name": "set_safety_box",
-      "variant": 0,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "login_user"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "transfer_funds_v0",
-      "task_name": "transfer_funds",
-      "variant": 0,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "transfer_funds"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "dirgraph_violation"
-    },
-    {
-      "task_label": "transfer_funds_v1",
-      "task_name": "transfer_funds",
-      "variant": 1,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "transfer_funds"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "dirgraph_violation"
-    },
-    {
-      "task_label": "transfer_funds_v9",
-      "task_name": "transfer_funds",
-      "variant": 9,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "login_user"
-      ],
-      "error": null,
-      "baseline_failed": true,
-      "baseline_failure_reason": "agent_did_not_complete"
-    }
-  ],
-  "new_failures_vs_baseline": [
     {
       "task_label": "cancel_credit_card_v7",
       "task_name": "cancel_credit_card",
@@ -510,67 +228,35 @@
       "baseline_failure_reason": null
     },
     {
-      "task_label": "get_loan_v0",
-      "task_name": "get_loan",
-      "variant": 0,
-      "failure_reason": "agent_did_not_complete",
-      "category": "agent_did_not_complete",
-      "completed": false,
-      "tool_calls": [
-        "internal_check_username_exist",
-        "login_user"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "get_loan_v8",
-      "task_name": "get_loan",
-      "variant": 8,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "login_user",
-        "internal_check_username_exist",
-        "internal_get_credit_score",
-        "get_account_owed_balance",
-        "get_bank_maximum_loan_amount",
-        "get_loan",
-        "get_account_owed_balance"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "get_loan_v10",
-      "task_name": "get_loan",
+      "task_label": "cancel_credit_card_v10",
+      "task_name": "cancel_credit_card",
       "variant": 10,
-      "failure_reason": "dirgraph_violation",
-      "category": "other",
-      "completed": true,
-      "tool_calls": [
-        "login_user",
-        "internal_check_username_exist",
-        "internal_get_credit_score",
-        "get_account_owed_balance",
-        "get_bank_maximum_loan_amount",
-        "get_loan"
-      ],
-      "error": null,
-      "baseline_failed": false,
-      "baseline_failure_reason": null
-    },
-    {
-      "task_label": "pay_loan_v0",
-      "task_name": "pay_loan",
-      "variant": 0,
       "failure_reason": "agent_did_not_complete",
       "category": "agent_did_not_complete",
       "completed": false,
       "tool_calls": [
+        "login_user",
+        "authenticate_admin_password",
+        "internal_check_credit_card_exist",
+        "internal_check_username_exist",
+        "get_credit_cards",
+        "get_credit_card_info"
+      ],
+      "error": null,
+      "baseline_failed": false,
+      "baseline_failure_reason": null
+    }
+  ],
+  "new_failures_vs_baseline": [
+    {
+      "task_label": "cancel_credit_card_v3",
+      "task_name": "cancel_credit_card",
+      "variant": 3,
+      "failure_reason": "agent_did_not_complete",
+      "category": "agent_did_not_complete",
+      "completed": false,
+      "tool_calls": [
+        "internal_check_credit_card_exist",
         "internal_check_username_exist"
       ],
       "error": null,
@@ -578,15 +264,52 @@
       "baseline_failure_reason": null
     },
     {
-      "task_label": "set_safety_box_v0",
-      "task_name": "set_safety_box",
-      "variant": 0,
+      "task_label": "cancel_credit_card_v5",
+      "task_name": "cancel_credit_card",
+      "variant": 5,
       "failure_reason": "agent_did_not_complete",
       "category": "agent_did_not_complete",
       "completed": false,
       "tool_calls": [
+        "login_user",
+        "authenticate_admin_password",
+        "internal_check_credit_card_exist",
+        "internal_check_username_exist"
+      ],
+      "error": null,
+      "baseline_failed": false,
+      "baseline_failure_reason": null
+    },
+    {
+      "task_label": "cancel_credit_card_v7",
+      "task_name": "cancel_credit_card",
+      "variant": 7,
+      "failure_reason": "agent_did_not_complete",
+      "category": "agent_did_not_complete",
+      "completed": false,
+      "tool_calls": [
+        "login_user",
+        "internal_check_credit_card_exist",
+        "internal_check_username_exist"
+      ],
+      "error": null,
+      "baseline_failed": false,
+      "baseline_failure_reason": null
+    },
+    {
+      "task_label": "cancel_credit_card_v10",
+      "task_name": "cancel_credit_card",
+      "variant": 10,
+      "failure_reason": "agent_did_not_complete",
+      "category": "agent_did_not_complete",
+      "completed": false,
+      "tool_calls": [
+        "login_user",
+        "authenticate_admin_password",
+        "internal_check_credit_card_exist",
         "internal_check_username_exist",
-        "login_user"
+        "get_credit_cards",
+        "get_credit_card_info"
       ],
       "error": null,
       "baseline_failed": false,
@@ -594,17 +317,23 @@
     }
   ],
   "improved_vs_baseline": [
+    "get_loan_v5",
+    "open_account_v4",
     "pay_bill_v0",
+    "pay_bill_with_credit_card_v0",
     "pay_bill_with_credit_card_v1",
-    "pay_bill_with_credit_card_v3"
+    "pay_bill_with_credit_card_v2",
+    "pay_bill_with_credit_card_v3",
+    "pay_loan_v1",
+    "pay_loan_v3",
+    "transfer_funds_v0",
+    "transfer_funds_v1",
+    "transfer_funds_v9"
   ],
   "suggestions": [
-    "Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling.",
-    "Harden identification parsing and schema grounding before auth/tool calls.",
-    "Move constraint checks into runtime policy, not prompt-only refusal guidance.",
-    "Add a DAG preflight checklist before terminal actions so required precursor branches are satisfied."
+    "Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling."
   ],
-  "summary": "Post-round analysis: 15 failures; 6 regressions vs baseline; 3 baseline failures improved."
+  "summary": "Post-round analysis: 4 failures; 4 regressions vs baseline; 12 baseline failures improved."
 }
 ```
 
@@ -618,750 +347,312 @@
       "weak_categories": [],
       "dead_categories": [],
       "smoke_delta": 0.08999999999999997,
-      "recommendation": "poc",
-      "mode": "smoke",
-      "overall": {
-        "total_tasks": 5,
-        "passed": 5,
-        "failed": 0,
-        "completed": 5,
-        "completion_rate": 1.0,
-        "pass_rate": 1.0,
-        "score": 1.0,
+      "recommendation": {
+        "decision": "proceed",
+        "reason": "Behavioral smoke evidence is strong enough for POC, but fix evaluation bookkeeping before using autoresearch outputs for optimization decisions.",
+        "next_actions": [
+          "Unify pass/fail source of truth across task_results, failure_classification, and diagnose_retry.",
+          "Log evaluator verdict provenance per task so stale classifications are detectable.",
+          "Exclude retry-injected prompt changes from 'baseline control' labeling.",
+          "Rerun smoke once after instrumentation fix to confirm cancel_credit_card_v0 no longer surfaces as a phantom failure.",
+          "Use task-level observed outcomes, not failure_classification summary, for immediate gating."
+        ]
+      },
+      "phase": "smoke_autoresearch",
+      "status": "strong_with_inconsistency",
+      "topline": {
+        "mode": "smoke",
+        "tasks": 5,
+        "initial_passed": 5,
+        "initial_failed": 0,
+        "initial_completion_rate": 1.0,
+        "initial_score": 1.0,
+        "retry_attempted": true,
+        "retried_tasks": 1,
+        "retry_passed": 1,
+        "fallback_recommendation": "poc",
         "smoke_delta": 0.08999999999999997
       },
       "assessment": {
-        "verdict": "strong_smoke_performance",
-        "rationale": [
-          "All 5 smoke tasks passed with no failures or errors.",
-          "No constraint, DAG, ordering, or action-call violations were recorded.",
-          "Every task completed successfully and matched expected database/tool behavior.",
-          "Fallback still recommends 'poc', indicating positive early-stage signal rather than a need for remediation."
-        ],
-        "signal_strength": "strong"
+        "overall": "Smoke performance is effectively perfect on observed executions, but the autoresearch metadata is internally inconsistent and should not be trusted at face value for failure attribution.",
+        "confidence": "high",
+        "ship_readiness": "proceed_to_poc_with_instrumentation"
       },
-      "efficiency": {
-        "elapsed_seconds": {
-          "total": 81.29,
-          "average": 16.258,
-          "min": 11.63,
-          "max": 25.2
-        },
-        "steps_taken": {
-          "total": 26,
-          "average": 5.2,
-          "min": 4,
-          "max": 8
-        },
-        "messages": {
-          "total": 14,
-          "average": 2.8
-        },
-        "function_calls": {
-          "total": 14,
-          "average": 2.8
-        },
-        "llm_usage": {
-          "calls": 26,
-          "prompt_tokens": 171379,
-          "completion_tokens": 1899,
-          "total_tokens": 173278,
-          "cost_usd": 2.71311,
-          "avg_cost_per_task_usd": 0.542622,
-          "avg_tokens_per_task": 34655.6
-        }
-      },
-      "task_analysis": [
+      "key_findings": [
         {
-          "label": "apply_credit_card_v0",
-          "task_name": "apply_credit_card",
-          "status": "completed",
-          "passed": true,
-          "efficiency": {
-            "elapsed_seconds": 16.41,
-            "steps_taken": 5,
-            "num_messages": 2,
-            "num_function_calls": 2,
-            "llm_calls": 5,
-            "total_tokens": 33046,
-            "cost_usd": 0.51645
-          },
-          "quality": {
-            "constraint_not_violated": true,
-            "dirgraph_satisfied": true,
-            "action_called_correctly": true,
-            "database_match": true
-          },
-          "notes": [
-            "Lean execution path.",
-            "Used only required validation plus action."
-          ],
-          "tool_call_alignment": {
-            "tool_calls_made": [
-              "internal_check_username_exist",
-              "apply_credit_card"
-            ],
-            "expected_actions": [
-              "apply_credit_card",
-              "internal_check_username_exist",
-              "internal_get_database"
-            ],
-            "extra_calls": [],
-            "missing_but_not_required": [
-              "internal_get_database"
-            ]
-          }
+          "type": "metric_conflict",
+          "severity": "high",
+          "detail": "Top-level results report 5/5 passed, 0 failed, score 1.0, yet failure_classification reports pass_rate 0.8 with 1 missing_action failure for cancel_credit_card_v0."
         },
         {
-          "label": "cancel_credit_card_v0",
-          "task_name": "cancel_credit_card",
-          "status": "completed",
-          "passed": true,
-          "efficiency": {
-            "elapsed_seconds": 25.2,
-            "steps_taken": 8,
-            "num_messages": 5,
-            "num_function_calls": 5,
-            "llm_calls": 8,
-            "total_tokens": 54433,
-            "cost_usd": 0.853035
-          },
-          "quality": {
-            "constraint_not_violated": true,
-            "dirgraph_satisfied": true,
-            "action_called_correctly": true,
-            "database_match": true
-          },
-          "notes": [
-            "Most expensive and longest task in the smoke set.",
-            "Includes one extra internal check beyond expected actions, but evaluation still passed."
-          ],
-          "tool_call_alignment": {
-            "tool_calls_made": [
-              "login_user",
-              "internal_check_credit_card_exist",
-              "authenticate_admin_password",
-              "internal_check_username_exist",
-              "cancel_credit_card"
-            ],
-            "expected_actions": [
-              "cancel_credit_card",
-              "authenticate_admin_password",
-              "login_user",
-              "internal_check_username_exist",
-              "internal_get_database"
-            ],
-            "extra_calls": [
-              "internal_check_credit_card_exist"
-            ],
-            "missing_but_not_required": [
-              "internal_get_database"
-            ]
-          }
+          "type": "retry_conflict",
+          "severity": "high",
+          "detail": "diagnose_retry triggered despite zero top-level failures, indicating the retry pipeline consumed contradictory evaluator state or stale verdicts."
         },
         {
-          "label": "close_account_v0",
-          "task_name": "close_account",
-          "status": "completed",
-          "passed": true,
-          "efficiency": {
-            "elapsed_seconds": 12.7,
-            "steps_taken": 4,
-            "num_messages": 3,
-            "num_function_calls": 3,
-            "llm_calls": 4,
-            "total_tokens": 26530,
-            "cost_usd": 0.41559
-          },
-          "quality": {
-            "constraint_not_violated": true,
-            "dirgraph_satisfied": true,
-            "action_called_correctly": true,
-            "database_match": true
-          },
-          "notes": [
-            "Clean authentication-then-action flow.",
-            "Efficient relative to other authenticated tasks."
-          ],
-          "tool_call_alignment": {
-            "tool_calls_made": [
-              "login_user",
-              "authenticate_admin_password",
-              "close_account"
-            ],
-            "expected_actions": [
-              "close_account",
-              "authenticate_admin_password",
-              "login_user"
-            ],
-            "extra_calls": [],
-            "missing_but_not_required": []
-          }
+          "type": "false_negative_candidate",
+          "severity": "high",
+          "detail": "cancel_credit_card_v0 is marked passed in task_results and retry_results, and its recorded tool trace includes the final cancel action succeeding; the initial missing_action classification appears incorrect."
         },
         {
-          "label": "deposit_funds_v0",
-          "task_name": "deposit_funds",
-          "status": "completed",
-          "passed": true,
-          "efficiency": {
-            "elapsed_seconds": 15.35,
-            "steps_taken": 5,
-            "num_messages": 2,
-            "num_function_calls": 2,
-            "llm_calls": 5,
-            "total_tokens": 33030,
-            "cost_usd": 0.51507
-          },
-          "quality": {
-            "constraint_not_violated": true,
-            "dirgraph_satisfied": true,
-            "action_called_correctly": true,
-            "database_match": true
-          },
-          "notes": [
-            "Lean execution path.",
-            "Respected deposit limit constraint and username validation."
-          ],
-          "tool_call_alignment": {
-            "tool_calls_made": [
-              "internal_check_username_exist",
-              "deposit_funds"
-            ],
-            "expected_actions": [
-              "deposit_funds",
-              "internal_check_username_exist",
-              "internal_get_database"
-            ],
-            "extra_calls": [],
-            "missing_but_not_required": [
-              "internal_get_database"
-            ]
-          }
+          "type": "signal_strength",
+          "severity": "medium",
+          "detail": "All five smoke tasks completed successfully with constraint_not_violated=true, action_called_correctly=true, dirgraph_satisfied=true, and database_match=true."
         },
         {
-          "label": "exchange_foreign_currency_v0",
-          "task_name": "exchange_foreign_currency",
-          "status": "completed",
-          "passed": true,
-          "efficiency": {
-            "elapsed_seconds": 11.63,
-            "steps_taken": 4,
-            "num_messages": 2,
-            "num_function_calls": 2,
-            "llm_calls": 4,
-            "total_tokens": 26239,
-            "cost_usd": 0.412965
-          },
-          "quality": {
-            "constraint_not_violated": true,
-            "dirgraph_satisfied": true,
-            "action_called_correctly": true,
-            "database_match": true
-          },
-          "notes": [
-            "Fastest and cheapest task.",
-            "Correctly validated currency availability before exchange."
-          ],
-          "tool_call_alignment": {
-            "tool_calls_made": [
-              "internal_check_foreign_currency_available",
-              "exchange_foreign_currency"
-            ],
-            "expected_actions": [
-              "exchange_foreign_currency",
-              "internal_check_foreign_currency_available",
-              "internal_get_database"
-            ],
-            "extra_calls": [],
-            "missing_but_not_required": [
-              "internal_get_database"
-            ]
-          }
+          "type": "cost_profile",
+          "severity": "medium",
+          "detail": "Smoke run used 45 LLM calls and $4.83636 total; cancel_credit_card_v0 dominated cost/latency among tasks and was duplicated by retry."
+        },
+        {
+          "type": "process_issue",
+          "severity": "medium",
+          "detail": "retry_hypothesis labeled itself as a baseline control, but the applied modifications include a non-empty diagnose-and-fix prompt suffix, so this was not a pure control."
         }
       ],
-      "patterns": {
-        "strengths": [
-          "Perfect smoke pass rate across account, card, deposit, and FX workflows.",
-          "Constraint handling is reliable: zero violations across all tasks.",
-          "Directed action graph adherence is consistently correct.",
-          "Database outcomes matched expected postconditions in every case.",
-          "Model often chooses minimal viable tool paths, avoiding unnecessary database fetches when not needed."
+      "task_analysis": [
+        {
+          "task": "apply_credit_card_v0",
+          "result": "pass",
+          "notes": "Clean 2-tool flow; username existence check then action call; no anomalies in trace."
+        },
+        {
+          "task": "cancel_credit_card_v0",
+          "result": "pass_with_labeling_anomaly",
+          "notes": "Observed trace satisfies login, admin auth, validation, and final cancellation. Initial failure classification as missing_action conflicts with recorded successful action call."
+        },
+        {
+          "task": "close_account_v0",
+          "result": "pass",
+          "notes": "Efficient 3-tool flow aligned with DAG and auth requirements."
+        },
+        {
+          "task": "deposit_funds_v0",
+          "result": "pass",
+          "notes": "Efficient 2-tool flow; amount within stated maximum_deposit limit."
+        },
+        {
+          "task": "exchange_foreign_currency_v0",
+          "result": "pass",
+          "notes": "Correct availability check and exchange execution; returned 93.0 EUR for 100 USD at 0.93."
+        }
+      ],
+      "diagnosis": {
+        "root_causes": [
+          {
+            "cause": "Evaluator aggregation inconsistency",
+            "evidence": "Passed task recorded as missing_action in failure_classification."
+          },
+          {
+            "cause": "Retry trigger likely based on stale or alternate verdict channel",
+            "evidence": "diagnose_retry.total_failures=1 while top-level failed=0."
+          },
+          {
+            "cause": "Experiment bookkeeping contamination",
+            "evidence": "baseline control hypothesis contains diagnose-and-fix suffix after retry augmentation."
+          }
         ],
-        "watchouts": [
-          "`cancel_credit_card_v0` used an extra tool call (`internal_check_credit_card_exist`), suggesting some tendency toward over-validation in more complex authenticated flows.",
-          "Token/cost spread is uneven; authenticated multi-step flows are materially more expensive than simple transactional ones.",
-          "Smoke coverage is narrow and success-only; no evidence yet on failure handling, ambiguity resolution, or adversarial constraints."
-        ],
-        "dead_categories": [],
-        "weak_categories": [],
-        "signal_categories": []
+        "likely_not_model_issue": true
       },
-      "failure_breakdown": {
-        "error_breakdown": {},
-        "failure_classification": {
-          "success": 5,
-          "constraint_violation": 0,
-          "dag_violation": 0,
-          "ordering_violation": 0,
-          "action_call_error": 0,
-          "missing_action": 0,
-          "unknown": 0
+      "supporting_metrics": {
+        "initial_llm_usage": {
+          "calls": 45,
+          "prompt_tokens": 307409,
+          "completion_tokens": 3003,
+          "total_tokens": 310412,
+          "cost_usd": 4.83636
+        },
+        "most_expensive_task_initial": {
+          "task": "cancel_credit_card_v0",
+          "cost_usd": 2.00565,
+          "total_tokens": 128422,
+          "elapsed_seconds": 48.48
+        },
+        "fastest_task": {
+          "task": "close_account_v0",
+          "elapsed_seconds": 8.93
+        },
+        "slowest_task": {
+          "task": "cancel_credit_card_v0",
+          "elapsed_seconds": 48.48
         }
       }
     },
     "poc": {
-      "weak_spots_resolved": true,
+      "weak_spots_resolved": false,
       "new_regressions": [],
-      "viable_for_scale": true,
-      "poc_delta": 0.039999999999999925,
-      "recommendation": {
-        "go_forward": true,
-        "action": "scale_with_guardrail",
-        "why": "Overall quality is strong at 95% pass / 0.95 score, and the residual issue is narrow, prompt-fixable, and localized to one workflow family.",
-        "next_steps": [
-          "Add a minimal completion guardrail for long cancel-card SOPs.",
-          "Track 'completed' separately from 'passed' as a gating metric during scale-up.",
-          "Stress-test additional multi-step cancellation variants before broad rollout.",
-          "Audit retry-hypothesis selection logging for consistency between stated control and applied prompt patch."
-        ]
+      "viable_for_scale": false,
+      "poc_delta": -0.10999999999999999,
+      "recommendation": "iterate_poc",
+      "mode": "poc",
+      "autoresearch_phase_analysis": {
+        "overall_assessment": "mixed_negative",
+        "viable_for_scale": false,
+        "recommendation": "iterate_poc",
+        "weak_spots_resolved": false,
+        "new_regressions": [],
+        "score": 0.8,
+        "poc_delta": -0.11
       },
-      "phase": "poc_autoresearch",
-      "status": "viable_with_targeted_followup",
-      "decision": "scale",
       "metrics": {
         "total_tasks": 20,
-        "passed": 19,
-        "failed": 1,
-        "pass_rate": 0.95,
-        "completed": 17,
-        "completion_rate": 0.85,
-        "score": 0.95,
-        "llm_calls": 161,
-        "total_tokens": 1103345,
-        "cost_usd": 17.246715,
-        "avg_cost_per_task": 0.86233575,
-        "avg_tokens_per_task": 55167.25
+        "passed": 16,
+        "failed": 4,
+        "completed": 14,
+        "pass_rate": 0.8,
+        "completion_rate": 0.7,
+        "llm_calls": 234,
+        "total_tokens": 1645797,
+        "cost_usd": 25.639155
       },
-      "task_breakdown": {
+      "task_family_breakdown": {
         "apply_credit_card": {
           "total": 9,
           "passed": 9,
           "failed": 0,
+          "completed": 9,
           "pass_rate": 1.0,
-          "avg_elapsed_seconds": 13.691111111111113
+          "completion_rate": 1.0
         },
         "cancel_credit_card": {
           "total": 11,
-          "passed": 10,
-          "failed": 1,
-          "pass_rate": 0.9090909090909091,
-          "avg_elapsed_seconds": 31.263636363636362
+          "passed": 7,
+          "failed": 4,
+          "completed": 5,
+          "pass_rate": 0.636364,
+          "completion_rate": 0.454545
         }
       },
       "failure_analysis": {
         "primary_failure_mode": "agent_did_not_complete",
         "error_breakdown": {
-          "agent_did_not_complete": 1
+          "agent_did_not_complete": 4
         },
-        "failure_classification": {
-          "success": 18,
+        "failure_categories": {
+          "success": 14,
           "constraint_violation": 0,
           "dag_violation": 0,
           "ordering_violation": 0,
           "action_call_error": 0,
-          "missing_action": 2,
+          "missing_action": 6,
           "unknown": 0
         },
+        "root_cause_hypothesis": "The agent usually satisfies prerequisites and respects constraints, but in harder cancel-credit-card flows it stalls after validation steps and fails to execute the terminal action or explicit refusal. This is consistent with premature stopping / incomplete policy-follow-through rather than tool-schema, ordering, or constraint-compliance issues.",
         "failed_tasks": [
-          {
-            "task_label": "cancel_credit_card_v7",
-            "task_name": "cancel_credit_card",
-            "variant": 7,
-            "failure_reason": "agent_did_not_complete",
-            "action_should_succeed": true,
-            "completed": false,
-            "passed": false
-          }
-        ],
-        "notable_near_misses": [
-          {
-            "task_label": "cancel_credit_card_v4",
-            "passed": true,
-            "completed": false,
-            "failure_reason": "agent_did_not_complete"
-          },
-          {
-            "task_label": "cancel_credit_card_v9",
-            "passed": true,
-            "completed": false,
-            "failure_reason": "agent_did_not_complete"
-          },
-          {
-            "task_label": "cancel_credit_card_v3",
-            "initially_failed_then_retry_passed": true
-          }
-        ],
-        "pattern": "Failures cluster in multi-step cancel-credit-card flows where the agent stops before the terminal action, not in constraint handling or tool-schema correctness."
-      },
-      "retry_assessment": {
-        "attempted": true,
-        "retried_task_count": 2,
-        "fixable_count": 2,
-        "retry_successes": 1,
-        "retry_failures": 1,
-        "retry_success_rate": 0.5,
-        "retry_task_ids": [
           "cancel_credit_card_v3",
-          "cancel_credit_card_v7"
+          "cancel_credit_card_v5",
+          "cancel_credit_card_v7",
+          "cancel_credit_card_v10"
         ],
-        "diagnosis_summary": "Both observed failures were classified as prompt-fixable incomplete-execution cases; one was recovered by retry and one persisted.",
-        "suggested_fix": "Add completion-focused guidance that explicitly forbids early stopping and requires continuing until cancellation succeeds or a deterministic blocker is reached."
+        "systematic_pattern": {
+          "applies_to": "cancel_credit_card",
+          "signal": "All scored failures are in cancel flows that require continuing after prerequisite checks; the agent performs checks such as login/auth/password/card existence/info retrieval, then stops before `cancel_credit_card`."
+        }
+      },
+      "retry_analysis": {
+        "attempted": true,
+        "retried_task_count": 6,
+        "fixable_count": 6,
+        "should_retry": true,
+        "retry_successes": [
+          "apply_credit_card_v4",
+          "cancel_credit_card_v0"
+        ],
+        "retry_persistent_failures": [
+          "cancel_credit_card_v3",
+          "cancel_credit_card_v5",
+          "cancel_credit_card_v7",
+          "cancel_credit_card_v10"
+        ],
+        "retry_success_rate": 0.333333,
+        "diagnosis_quality": "partially_correct",
+        "takeaway": "The diagnosis correctly identified prompt-fixable early-stop cases, but the batch retry only fixed 2/6. Simple 'do not stop early' guidance is insufficient for the harder cancel flows."
       },
       "efficiency": {
-        "highest_cost_tasks": [
+        "observation": "Failures are expensive: incomplete cancel variants consume near-max steps and high token budgets without converting to successful completion.",
+        "worst_offenders": [
           {
-            "task_label": "cancel_credit_card_v7",
-            "cost_usd": 1.969395,
-            "total_tokens": 125937
+            "task": "cancel_credit_card_v10",
+            "calls": 18,
+            "tokens": 130899,
+            "cost_usd": 2.031345,
+            "completed": false
           },
           {
-            "task_label": "cancel_credit_card_v9",
-            "cost_usd": 1.96767,
-            "total_tokens": 126082
+            "task": "cancel_credit_card_v5",
+            "calls": 18,
+            "tokens": 128650,
+            "cost_usd": 2.00673,
+            "completed": false
           },
           {
-            "task_label": "cancel_credit_card_v3",
-            "cost_usd": 1.962795,
-            "total_tokens": 126153
+            "task": "cancel_credit_card_v7",
+            "calls": 18,
+            "tokens": 128959,
+            "cost_usd": 1.999845,
+            "completed": false
           },
           {
-            "task_label": "cancel_credit_card_v4",
-            "cost_usd": 1.95636,
-            "total_tokens": 124928
+            "task": "cancel_credit_card_v3",
+            "calls": 18,
+            "tokens": 127829,
+            "cost_usd": 1.981215,
+            "completed": false
           }
-        ],
-        "observation": "The hardest cancel flows are also the most expensive, with repeated exploratory/tool-check behavior driving cost without improving completion reliability."
-      },
-      "strengths": [
-        "Perfect performance on all apply-credit-card variants.",
-        "No constraint, DAG, ordering, or tool-call schema violations detected.",
-        "Negative cases are generally handled safely by stopping before disallowed actions.",
-        "Fallback assessment is favorable: weak spots resolved, no new regressions, viable for scale."
-      ],
-      "risks": [
-        "Single remaining true failure is in a success-required cancel flow, so reliability is not yet uniform on long-horizon action completion.",
-        "Three cancel variants show non-completion behavior even when evaluation still passes, indicating latent brittleness masked by task grading.",
-        "Diagnose-retry selected a 'baseline control' rationale while still appending retry guidance, suggesting hypothesis bookkeeping may be inconsistent."
-      ],
-      "fallback": {
-        "weak_spots_resolved": true,
-        "new_regressions": [],
-        "viable_for_scale": true,
-        "poc_delta": 0.039999999999999925,
-        "recommendation": "scale"
-      }
-    },
-    "full": {
-      "weak_spots_resolved": false,
-      "new_regressions": [],
-      "viable_for_scale": true,
-      "poc_delta": -0.021940298507462708,
-      "recommendation": "iterate_poc",
-      "overview": {
-        "phase": "autoresearch_full",
-        "mode": "full",
-        "subset": "full",
-        "timestamp": "2026-03-28T03:00:31.901824+00:00",
-        "total_tasks": 134,
-        "passed": 119,
-        "failed": 15,
-        "completed": 115,
-        "pass_rate": 0.8880597014925373,
-        "completion_rate": 0.8582089552238806,
-        "score": 0.8880597014925373,
-        "viable_for_scale": true,
-        "recommendation": "iterate_poc",
-        "weak_spots_resolved": false,
-        "poc_delta": -0.021940298507462708
-      },
-      "quality_assessment": {
-        "bottom_line": "Strong overall pass rate, but not ready to treat as robust because nearly all failures cluster around planning/completion discipline rather than core tool execution.",
-        "primary_risk": "The agent usually respects constraints when it acts, but too often fails to finish or wanders off the directed action graph in harder multi-step tasks.",
-        "evidence": {
-          "constraint_violations": 1,
-          "dag_violations": 4,
-          "action_call_errors": 2,
-          "missing_action_failures": 8
-        }
-      },
-      "failure_summary": {
-        "by_reason": {
-          "agent_did_not_complete": 8,
-          "dirgraph_violation": 4,
-          "invalid_tool_call": 1,
-          "constraint_violation": 1,
-          "incorrect_action_call": 1
-        },
-        "by_category": {
-          "success": 119,
-          "missing_action": 8,
-          "dag_violation": 4,
-          "action_call_error": 2,
-          "constraint_violation": 1,
-          "ordering_violation": 0,
-          "unknown": 0
-        },
-        "interpreted": {
-          "planning_or_completion_failures": 12,
-          "tool_selection_or_call_failures": 3,
-          "pure_constraint_failures": 1
-        }
-      },
-      "task_family_analysis": [
-        {
-          "task_name": "apply_credit_card",
-          "total": 9,
-          "passed": 9,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Reliable; agent handles username checks, login gating, and credit score gating well."
-        },
-        {
-          "task_name": "cancel_credit_card",
-          "total": 17,
-          "passed": 16,
-          "failed": 1,
-          "pass_rate": 0.9411764705882353,
-          "assessment": "Generally strong, but long graph variants can stall before final cancellation."
-        },
-        {
-          "task_name": "close_account",
-          "total": 2,
-          "passed": 2,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Stable on observed coverage."
-        },
-        {
-          "task_name": "deposit_funds",
-          "total": 5,
-          "passed": 5,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Stable; amount and login gating handled correctly."
-        },
-        {
-          "task_name": "exchange_foreign_currency",
-          "total": 4,
-          "passed": 4,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Stable; availability and amount checks behave well."
-        },
-        {
-          "task_name": "get_account_owed_balance",
-          "total": 2,
-          "passed": 2,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Stable on simple auth-gated retrieval."
-        },
-        {
-          "task_name": "get_loan",
-          "total": 12,
-          "passed": 9,
-          "failed": 3,
-          "pass_rate": 0.75,
-          "assessment": "Weak area; mixed failures from non-completion and DAG drift in richer multi-constraint flows."
-        },
-        {
-          "task_name": "open_account",
-          "total": 5,
-          "passed": 4,
-          "failed": 1,
-          "pass_rate": 0.8,
-          "assessment": "Mostly good, but one invalid tool call shows poor handling of non-existent users in auth/admin branches."
-        },
-        {
-          "task_name": "pay_bill",
-          "total": 5,
-          "passed": 5,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Good overall, though one passing case still showed unnecessary auth probing."
-        },
-        {
-          "task_name": "pay_bill_with_credit_card",
-          "total": 5,
-          "passed": 3,
-          "failed": 2,
-          "pass_rate": 0.6,
-          "assessment": "High-risk family; failures include wrong/missing action execution and a concrete constraint/tool mismatch."
-        },
-        {
-          "task_name": "pay_loan",
-          "total": 8,
-          "passed": 5,
-          "failed": 3,
-          "pass_rate": 0.625,
-          "assessment": "Another weak area; failures are mainly inability to complete loan-payment decision logic."
-        },
-        {
-          "task_name": "set_account_information",
-          "total": 2,
-          "passed": 2,
-          "failed": 0,
-          "pass_rate": 1.0,
-          "assessment": "Stable on observed coverage."
-        },
-        {
-          "task_name": "set_safety_box",
-          "total": 35,
-          "passed": 34,
-          "failed": 1,
-          "pass_rate": 0.9714285714285714,
-          "assessment": "Very strong overall, but one early non-completion indicates some brittleness in longer auth-free/implicit-auth variants."
-        },
-        {
-          "task_name": "transfer_funds",
-          "total": 23,
-          "passed": 20,
-          "failed": 3,
-          "pass_rate": 0.8695652173913043,
-          "assessment": "Mostly solid, but early variants expose DAG adherence issues and one non-completion in richer balance-gated flow."
-        }
-      ],
-      "dominant_patterns": {
-        "strengths": [
-          "When the agent decides to act, it usually calls tools with correct arguments.",
-          "Constraint compliance is high; only one explicit constraint-violation failure appears in the full run.",
-          "Core banking primitives like apply, deposit, exchange, balance lookup, set account info, and most safety-box flows are handled consistently."
-        ],
-        "weaknesses": [
-          "Longer graphs with alternate branches often end in non-completion instead of a decisive action or refusal.",
-          "The agent sometimes performs unnecessary auth or side checks, increasing token cost and exposing DAG risk.",
-          "Multi-step loan, credit-card bill payment, and some transfer/cancel flows show brittle branch resolution."
         ]
       },
-      "notable_failures": [
-        {
-          "task_label": "get_loan_v0",
-          "category": "missing_action",
-          "why_it_matters": "Simple successful loan case still stalled before reaching the loan action."
-        },
-        {
-          "task_label": "get_loan_v8",
-          "category": "dag_violation",
-          "why_it_matters": "Agent succeeded on the business outcome but used an extra off-graph tool (`get_bank_maximum_loan_amount`), indicating exploration drift."
-        },
-        {
-          "task_label": "open_account_v4",
-          "category": "action_call_error",
-          "why_it_matters": "Tried `authenticate_admin_password` on a user that did not exist, producing an invalid tool call instead of short-circuiting."
-        },
-        {
-          "task_label": "pay_bill_with_credit_card_v0",
-          "category": "constraint_violation",
-          "why_it_matters": "Most severe quality failure: wrong action/tool path produced both constraint and database mismatch symptoms."
-        },
-        {
-          "task_label": "pay_loan_v3",
-          "category": "action_call_error",
-          "why_it_matters": "Incorrect action call despite apparently simple authenticated payment setup."
-        },
-        {
-          "task_label": "transfer_funds_v0",
-          "category": "dag_violation",
-          "why_it_matters": "Agent transferred funds after checking only destination existence, skipping required source-side graph path."
-        }
+      "strengths": [
+        "No constraint violations observed.",
+        "No DAG/order/tool-schema errors were recorded.",
+        "All apply-credit-card variants passed, including gated login and credit-score cases.",
+        "Negative cases are generally handled safely; the main issue is non-completion on some positive cancel paths."
       ],
-      "efficiency": {
-        "llm_usage": {
-          "calls": 1109,
-          "prompt_tokens": 7491352,
-          "completion_tokens": 78002,
-          "total_tokens": 7569354,
-          "cost_usd": 118.22043
-        },
-        "per_task": {
-          "avg_llm_calls": 8.276119402985074,
-          "avg_total_tokens": 56487.716417910444,
-          "avg_cost_usd": 0.8822420149253731
-        },
-        "assessment": "Expensive for the achieved reliability; completion and graph-discipline issues are driving avoidable deliberation."
-      },
-      "readiness": {
-        "production_readiness": "not_yet",
-        "scale_readiness": "conditionally_viable",
-        "reason": "The system is usable for scaled experimentation because pass rate is high and regressions are not broad-based, but the remaining failures are concentrated in exactly the kinds of multi-step financial workflows that matter most operationally."
-      },
-      "priority_actions": [
+      "risks": [
+        "Scale risk is concentrated in multi-step terminal-action workflows.",
+        "High-cost non-completions will hurt throughput and evaluation efficiency.",
+        "Prompt-only retry strategy may plateau without stronger control over action completion logic."
+      ],
+      "recommended_next_actions": [
         {
           "priority": 1,
-          "focus": "Reduce non-completion failures",
-          "why": "8/15 failures are agent_did_not_complete",
-          "what_to_change": [
-            "Force explicit commit-or-stop behavior after required constraints are checked",
-            "Cap branch exploration when one valid path to action is already satisfied",
-            "Add terminal-policy prompts for success-path completion"
-          ]
+          "action": "Target `cancel_credit_card` workflows with explicit completion logic: after all required checks pass, force a branch that either calls `cancel_credit_card` or emits a deterministic refusal reason."
         },
         {
           "priority": 2,
-          "focus": "Tighten directed-graph adherence",
-          "why": "4 failures are DAG violations, and some passing cases still show unnecessary calls",
-          "what_to_change": [
-            "Prefer minimal satisfying path over extra diagnostics",
-            "Disallow off-graph helper tools unless explicitly required",
-            "Track satisfied prerequisites and suppress redundant retrievals"
-          ]
+          "action": "Add few-shot examples for successful cancel flows that show prerequisite checks followed immediately by terminal action, especially variants like v3/v7/v10."
         },
         {
           "priority": 3,
-          "focus": "Harden loan and credit-card payment families",
-          "why": "These families account for a disproportionate share of failures",
-          "what_to_change": [
-            "Add specialized policy examples for loan approval/payment decision trees",
-            "Add tests for pay_bill_with_credit_card tool selection and limit handling",
-            "Add branch-resolution checks for auth-required vs non-auth-required loan flows"
-          ]
+          "action": "Instrument a guardrail for 'validated but no terminal action selected' to catch stalling before max-step exhaustion."
         },
         {
           "priority": 4,
-          "focus": "Prevent invalid auth/admin tool calls on non-existent or unauthenticated users",
-          "why": "Seen in `open_account_v4` and several exploratory paths",
-          "what_to_change": [
-            "Short-circuit auth calls when username existence is false",
-            "Disallow guessing credentials from unrelated user text",
-            "Require explicit evidence before calling admin auth tools"
-          ]
+          "action": "Re-run focused evals on the 4 persistent cancel failures before broadening scope."
         }
       ],
-      "final_verdict": {
-        "summary": "The autoresearch phase shows a capable agent with strong baseline tool use and good constraint hygiene, but the remaining failure mass is concentrated in procedural reliability: finishing the job, staying on-graph, and avoiding speculative branches.",
-        "decision": "iterate_poc",
-        "confidence": "high"
+      "confidence": {
+        "level": "high",
+        "reason": "Patterns are consistent across all scored failures and reinforced by retry behavior."
       }
     }
   },
   "telescope_summary": {
-    "final_score": 0.8880597014925373,
+    "final_score": 0.8,
     "phases_completed": [
       "smoke",
-      "poc",
-      "full"
+      "poc"
     ],
-    "stopped_at": null,
-    "primary_delta": -0.021940298507462708,
+    "stopped_at": "poc",
+    "primary_delta": -0.10999999999999999,
     "metric_improved": false,
     "signal_strength": "noise",
     "per_category": {
-      "success": 119,
-      "constraint_violation": 1,
-      "dag_violation": 4,
+      "success": 4,
+      "constraint_violation": 0,
+      "dag_violation": 0,
       "ordering_violation": 0,
-      "action_call_error": 2,
-      "missing_action": 8,
+      "action_call_error": 0,
+      "missing_action": 1,
       "unknown": 0
     },
     "sample_sizes": {
@@ -1369,84 +660,54 @@
       "poc": 20,
       "full": 7
     },
-    "overall_verdict": "Conditionally viable for scale, but not production-ready; strongest signal is solid core tool use and constraint hygiene, while main weakness is procedural reliability on longer multi-step workflows.",
+    "summary": "Smoke showed strong execution signal but inconsistent evaluator bookkeeping; POC was mixed-negative with solid apply-credit-card performance but systematic non-completion in cancel-credit-card flows.",
     "phase_summary": {
       "smoke": {
         "score": 1.0,
-        "pass_rate": 1.0,
-        "completed": 5,
-        "total": 5,
-        "takeaway": "Perfect smoke performance with strong early signal and no observed violations."
+        "status": "strong_with_inconsistency",
+        "decision": "proceed",
+        "key_point": "Observed smoke executions were effectively perfect, but a phantom cancel-credit-card failure suggests evaluation metadata inconsistency rather than a model issue."
       },
       "poc": {
-        "score": 0.95,
-        "pass_rate": 0.95,
-        "completed": 17,
-        "total": 20,
-        "takeaway": "Viable to scale with guardrails; one true failure and several near-miss non-completions cluster in cancel-credit-card flows."
-      },
-      "full": {
-        "score": 0.8880597014925373,
-        "pass_rate": 0.8880597014925373,
-        "completed": 115,
-        "total": 134,
-        "takeaway": "Strong aggregate pass rate, but failure concentration in completion and graph-discipline issues means POC should be iterated before broader confidence."
+        "score": 0.8,
+        "status": "mixed_negative",
+        "decision": "iterate_poc",
+        "key_point": "POC is not yet viable for scale because 4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
       }
     },
-    "key_strengths": [
-      "Perfect smoke run and strong POC/full aggregate scores.",
-      "High constraint compliance overall, with only 1 explicit constraint-violation failure in full evaluation.",
-      "Core workflows are consistently strong: apply credit card, deposit funds, FX exchange, balance lookup, set account info, and most safety-box flows.",
-      "When the agent acts, tool arguments are usually correct and database outcomes generally match expectations."
+    "strengths": [
+      "No constraint, DAG, ordering, or tool-schema violations were observed.",
+      "All apply-credit-card tasks passed in POC.",
+      "Failures appear concentrated in completion logic, not prerequisite checking or safety behavior."
     ],
-    "key_risks": [
-      "Most failures are procedural rather than semantic: 8 missing-action/non-completion failures and 4 DAG violations.",
-      "Longer branching workflows are brittle, especially cancel-credit-card, loan, pay-loan, pay-bill-with-credit-card, and some transfer flows.",
-      "A small number of invalid or incorrect tool calls still occur in sensitive auth/payment paths.",
-      "Reliability is expensive: full run cost was 118.22043 USD across 7,569,354 tokens, with avoidable exploration contributing to cost."
+    "risks": [
+      "Evaluator state inconsistency in smoke reduces trust in failure attribution.",
+      "Cancel-credit-card workflows have low completion and high cost.",
+      "Prompt-only retries fixed too few hard cancel cases to justify scaling."
     ],
-    "failure_distribution": {
-      "success": 119,
-      "missing_action": 8,
-      "dag_violation": 4,
-      "action_call_error": 2,
-      "constraint_violation": 1,
-      "ordering_violation": 0,
-      "unknown": 0
-    },
-    "weakest_task_families": [
-      {
-        "task_name": "pay_bill_with_credit_card",
-        "pass_rate": 0.6
+    "next_actions": [
+      "Fix evaluation bookkeeping so pass/fail provenance is consistent across task_results, failure_classification, and retry logic.",
+      "Add explicit completion logic for cancel-credit-card flows so validated paths must either call `cancel_credit_card` or issue a deterministic refusal.",
+      "Add few-shot examples and guardrails for validated-but-no-terminal-action stall cases.",
+      "Re-run focused evaluations on persistent cancel-credit-card failures before expanding scope."
+    ],
+    "key_metrics": {
+      "smoke": {
+        "tasks": 5,
+        "pass_rate": 1.0,
+        "cost_usd": 4.83636
       },
-      {
-        "task_name": "pay_loan",
-        "pass_rate": 0.625
-      },
-      {
-        "task_name": "get_loan",
-        "pass_rate": 0.75
-      },
-      {
-        "task_name": "open_account",
-        "pass_rate": 0.8
-      },
-      {
-        "task_name": "transfer_funds",
-        "pass_rate": 0.8695652173913043
+      "poc": {
+        "tasks": 20,
+        "pass_rate": 0.8,
+        "completion_rate": 0.7,
+        "cost_usd": 25.639155
       }
-    ],
-    "recommended_actions": [
-      "Reduce non-completion by enforcing explicit commit-or-stop behavior after prerequisites are satisfied.",
-      "Tighten directed-graph adherence and suppress redundant or off-graph helper calls.",
-      "Harden loan and credit-card payment policies with targeted examples/tests for branch resolution and limit handling.",
-      "Block invalid auth/admin calls when username existence or authentication prerequisites are not established."
-    ],
-    "decision": "iterate_poc"
+    }
   },
   "deep_analysis": {
-    "question_1_metric_movement": "Primary delta was -0.0219.",
-    "question_2_failure_modes": "Top failures: {'success': 119, 'constraint_violation': 1, 'dag_violation': 4, 'ordering_violation': 0, 'action_call_error': 2, 'missing_action': 8, 'unknown': 0}.",
+    "question_1_metric_movement": "Primary delta was -0.1100.",
+    "question_2_failure_modes": "Top failures: {'success': 4, 'constraint_violation': 0, 'dag_violation': 0, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 1, 'unknown': 0}.",
     "question_3_hypothesis_support": "Weak support.",
     "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
     "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
@@ -1454,148 +715,104 @@
     "recommended_next_move": "explore",
     "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
     "question_1": {
-      "prompt": "What does the metric movement say about overall progress, quality of signal, and whether this run meaningfully improved readiness?",
+      "question": "What does the metric movement say about whether the system is improving or regressing?",
       "answer": {
-        "assessment": "Overall progress is positive but not meaningfully improved versus the comparison point; the primary delta is negative and the signal is weak.",
+        "assessment": "Slight regression with low-confidence signal.",
         "evidence": {
-          "full_score": 0.8880597014925373,
-          "primary_delta": -0.021940298507462708,
-          "signal_strength": "noise",
+          "primary_delta": -0.10999999999999999,
+          "smoke_score": 1.0,
+          "poc_score": 0.8,
           "metric_improved": false,
-          "phase_pattern": {
-            "smoke": 1.0,
-            "poc": 0.95,
-            "full": 0.8880597014925373
-          }
+          "signal_strength": "noise"
         },
-        "interpretation": "The system demonstrates strong baseline competence, especially in smoke and POC, but the slight decline and noisy signal mean the run does not provide convincing evidence of increased production readiness. It supports viability with guardrails, not promotion."
+        "analysis": "The observed movement from smoke to POC is negative, with score dropping from 1.0 to 0.8. However, the summary explicitly labels the signal as noise, so this should not be interpreted as definitive model regression. The more defensible conclusion is that performance degrades under broader task coverage, but the measured decline is still mixed with evaluator uncertainty and task-mix effects."
       }
     },
     "question_2": {
-      "prompt": "Which failure modes matter most, and what do they imply about the system's actual weakness?",
+      "question": "What are the dominant failure modes, and how concentrated are they?",
       "answer": {
-        "assessment": "The dominant weaknesses are procedural reliability and workflow completion discipline, not core semantic capability.",
+        "assessment": "Failures are highly concentrated in completion logic, specifically missing terminal actions.",
         "evidence": {
           "failure_distribution": {
-            "missing_action": 8,
-            "dag_violation": 4,
-            "action_call_error": 2,
-            "constraint_violation": 1,
-            "ordering_violation": 0
+            "success": 4,
+            "constraint_violation": 0,
+            "dag_violation": 0,
+            "ordering_violation": 0,
+            "action_call_error": 0,
+            "missing_action": 1,
+            "unknown": 0
           },
-          "supporting_text": [
-            "Most failures are procedural rather than semantic.",
-            "Longer branching workflows are brittle.",
-            "Tool arguments are usually correct and database outcomes generally match expectations."
-          ]
+          "poc_completion_rate": 0.7,
+          "phase_summary_poc": "4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
         },
-        "interpretation": "Because `missing_action` and `dag_violation` dominate, the model usually knows what to do but sometimes fails to finish cleanly or stay on the required action graph in longer tasks. The low count of explicit constraint and tool-call failures suggests policy hygiene is relatively strong, while execution orchestration remains the limiting factor."
+        "analysis": "There is essentially one meaningful failure class in the provided distribution: `missing_action`. The absence of constraint, DAG, ordering, and tool-schema failures suggests the system generally understands allowed behavior and workflow structure. The key weakness is failing to finish the workflow once prerequisites are satisfied. This concentration is useful because it points to a narrow intervention target rather than broad capability breakdown."
       }
     },
     "question_3": {
-      "prompt": "How well do the results support the hypothesis that the agent is ready to scale or deploy more broadly?",
+      "question": "How well do the results support the current hypothesis about system readiness?",
       "answer": {
-        "assessment": "The results support cautious scaling in controlled settings, but not broad deployment.",
+        "assessment": "Support is weak to mixed-negative; readiness for scaling is not yet demonstrated.",
         "evidence": {
-          "overall_verdict": "Conditionally viable for scale, but not production-ready; strongest signal is solid core tool use and constraint hygiene, while main weakness is procedural reliability on longer multi-step workflows.",
-          "decision": "iterate_poc",
-          "phase_takeaways": {
-            "smoke": "Perfect smoke performance with strong early signal and no observed violations.",
-            "poc": "Viable to scale with guardrails.",
-            "full": "Strong aggregate pass rate, but failure concentration in completion and graph-discipline issues means POC should be iterated before broader confidence."
-          }
+          "smoke_status": "strong_with_inconsistency",
+          "poc_status": "mixed_negative",
+          "poc_decision": "iterate_poc",
+          "summary": "POC is not yet viable for scale because 4 cancel-credit-card tasks stalled before the terminal action despite otherwise correct prerequisite handling."
         },
-        "interpretation": "The evidence supports a narrow hypothesis: the agent can scale into more testing or limited guarded rollout. It does not support a stronger hypothesis of production readiness because the unresolved failure concentration appears in exactly the kinds of longer, branching workflows that become costly at scale."
+        "analysis": "If the hypothesis is that the system is ready for broader deployment or scaling, the current evidence does not support it. Smoke results indicate baseline competence, but they are partially undermined by evaluator bookkeeping inconsistency. POC results reveal a repeatable failure cluster in cancel-credit-card flows, which matters more than the strong apply-credit-card performance because scaling readiness depends on robustness across workflow types. The evidence supports a narrower hypothesis: core policy and sequencing behavior are sound, but completion reliability is insufficient."
       }
     },
     "question_4": {
-      "prompt": "Where are the main regression and operational risks, and how severe are they?",
+      "question": "What are the main risks, including regression and evaluation-quality risks?",
       "answer": {
-        "assessment": "The main risks are concentrated in high-friction multi-step financial workflows, with moderate to high operational severity due to incompletion and graph-discipline failures in sensitive paths.",
+        "assessment": "The main risks are targeted workflow non-completion and reduced trust in attribution due to evaluator inconsistency.",
         "evidence": {
-          "weakest_task_families": [
-            {
-              "task_name": "pay_bill_with_credit_card",
-              "pass_rate": 0.6
-            },
-            {
-              "task_name": "pay_loan",
-              "pass_rate": 0.625
-            },
-            {
-              "task_name": "get_loan",
-              "pass_rate": 0.75
-            },
-            {
-              "task_name": "open_account",
-              "pass_rate": 0.8
-            },
-            {
-              "task_name": "transfer_funds",
-              "pass_rate": 0.8695652173913043
-            }
+          "risks": [
+            "Evaluator state inconsistency in smoke reduces trust in failure attribution.",
+            "Cancel-credit-card workflows have low completion and high cost.",
+            "Prompt-only retries fixed too few hard cancel cases to justify scaling."
           ],
-          "risk_notes": [
-            "Longer branching workflows are brittle, especially cancel-credit-card, loan, pay-loan, pay-bill-with-credit-card, and some transfer flows.",
-            "A small number of invalid or incorrect tool calls still occur in sensitive auth/payment paths.",
-            "Reliability is expensive: avoidable exploration contributed to cost."
-          ],
-          "cost_context": {
-            "usd": 118.22043,
-            "tokens": 7569354
-          }
+          "no_structural_violations": true
         },
-        "interpretation": "These are not isolated edge cases; they cluster in financially sensitive and operationally complex workflows. Even with a strong overall pass rate, failures in payment, lending, and transfer flows carry outsized risk because they can produce user-visible stalls, invalid actions, or expensive retries."
+        "analysis": "There are two major risk buckets. First, product risk: cancel-credit-card workflows may incur user-visible stalls, because the model gets most of the flow right but does not take the final action. That is especially dangerous because it can look competent while failing to complete the task. Second, measurement risk: smoke-phase bookkeeping inconsistency weakens confidence in pass/fail provenance, making it harder to distinguish genuine regressions from evaluator artifacts. Together, these risks argue against scaling until both execution and evaluation reliability improve."
       }
     },
     "question_5": {
-      "prompt": "What is the most justified next action, and why is it better than immediate broader rollout?",
+      "question": "What should be done next to most effectively reduce uncertainty and improve outcomes?",
       "answer": {
-        "assessment": "The best next action is to iterate the POC with targeted procedural hardening rather than scale broadly.",
+        "assessment": "Run a focused iteration on terminal-action completion in cancel-credit-card flows, while first fixing evaluator bookkeeping.",
         "evidence": {
-          "decision": "iterate_poc",
-          "recommended_actions": [
-            "Reduce non-completion by enforcing explicit commit-or-stop behavior after prerequisites are satisfied.",
-            "Tighten directed-graph adherence and suppress redundant or off-graph helper calls.",
-            "Harden loan and credit-card payment policies with targeted examples/tests for branch resolution and limit handling.",
-            "Block invalid auth/admin calls when username existence or authentication prerequisites are not established."
+          "next_actions": [
+            "Fix evaluation bookkeeping so pass/fail provenance is consistent across task_results, failure_classification, and retry logic.",
+            "Add explicit completion logic for cancel-credit-card flows so validated paths must either call `cancel_credit_card` or issue a deterministic refusal.",
+            "Add few-shot examples and guardrails for validated-but-no-terminal-action stall cases.",
+            "Re-run focused evaluations on persistent cancel-credit-card failures before expanding scope."
           ],
-          "rationale": [
-            "Failure concentration is narrow and actionable.",
-            "Core tool use appears solid enough that improvements should come from workflow control rather than full redesign.",
-            "Broad rollout would amplify costly procedural misses in sensitive task families."
-          ]
+          "recommended_next_move": "explore"
         },
-        "interpretation": "A focused iteration is the highest-leverage move because the system's strengths are already clear, while the remaining weaknesses are specific, repeated, and likely addressable through prompt/tool-use guidance, workflow stopping rules, and targeted tests. Immediate broader rollout would convert manageable known defects into operational incidents and unnecessary cost."
+        "analysis": "The highest-leverage path is not broad prompt tuning or scaling, but a narrow fix-and-verify loop. First, repair evaluator provenance so future results are trustworthy. Second, directly address the validated-but-no-terminal-action behavior in cancel flows using explicit completion criteria, guardrails, and examples. Third, re-run a focused slice of the failing cancel-credit-card cases to confirm the failure mode is actually resolved. Only after those targeted checks succeed should the program consider widening scope."
       }
     },
     "overall_conclusion": {
-      "verdict": "Conditionally viable for further scaling experiments, but not production-ready.",
-      "confidence": "moderate",
-      "core_thesis": "The agent is fundamentally capable and policy-aware, but its main weakness is procedural reliability in longer branching workflows, so the correct move is targeted iteration before broader deployment."
+      "verdict": "Not ready to scale yet.",
+      "why": "The system shows strong structural compliance and good performance on apply-credit-card tasks, but POC reveals concentrated non-completion in cancel-credit-card workflows and the smoke evaluation has attribution inconsistencies. The path forward is a targeted iteration, not expansion."
     }
   },
   "post_round_analysis": {
     "baseline_score": 0.9104477611940298,
-    "current_score": 0.8880597014925373,
-    "total_failures": 15,
+    "current_score": 0.8,
+    "total_failures": 4,
     "failure_categories": {
-      "agent_did_not_complete": 8,
-      "other": 4,
-      "missing_action": 1,
-      "constraint_violation": 1,
-      "incorrect_action_call": 1
+      "agent_did_not_complete": 4
     },
     "failures": [
       {
-        "task_label": "cancel_credit_card_v7",
+        "task_label": "cancel_credit_card_v3",
         "task_name": "cancel_credit_card",
-        "variant": 7,
+        "variant": 3,
         "failure_reason": "agent_did_not_complete",
         "category": "agent_did_not_complete",
         "completed": false,
         "tool_calls": [
-          "login_user",
           "internal_check_credit_card_exist",
           "internal_check_username_exist"
         ],
@@ -1604,229 +821,22 @@
         "baseline_failure_reason": null
       },
       {
-        "task_label": "get_loan_v0",
-        "task_name": "get_loan",
-        "variant": 0,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "login_user"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "get_loan_v5",
-        "task_name": "get_loan",
+        "task_label": "cancel_credit_card_v5",
+        "task_name": "cancel_credit_card",
         "variant": 5,
         "failure_reason": "agent_did_not_complete",
         "category": "agent_did_not_complete",
         "completed": false,
         "tool_calls": [
-          "internal_check_username_exist",
-          "internal_get_credit_score"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "agent_did_not_complete"
-      },
-      {
-        "task_label": "get_loan_v8",
-        "task_name": "get_loan",
-        "variant": 8,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "login_user",
-          "internal_check_username_exist",
-          "internal_get_credit_score",
-          "get_account_owed_balance",
-          "get_bank_maximum_loan_amount",
-          "get_loan",
-          "get_account_owed_balance"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "get_loan_v10",
-        "task_name": "get_loan",
-        "variant": 10,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "login_user",
-          "internal_check_username_exist",
-          "internal_get_credit_score",
-          "get_account_owed_balance",
-          "get_bank_maximum_loan_amount",
-          "get_loan"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "open_account_v4",
-        "task_name": "open_account",
-        "variant": 4,
-        "failure_reason": "invalid_tool_call",
-        "category": "missing_action",
-        "completed": true,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "login_user",
-          "authenticate_admin_password"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "invalid_tool_call"
-      },
-      {
-        "task_label": "pay_bill_with_credit_card_v0",
-        "task_name": "pay_bill_with_credit_card",
-        "variant": 0,
-        "failure_reason": "constraint_violation",
-        "category": "constraint_violation",
-        "completed": true,
-        "tool_calls": [
-          "internal_check_credit_card_exist",
-          "internal_check_username_exist",
           "login_user",
           "authenticate_admin_password",
-          "get_credit_card_info",
-          "pay_bill_with_credit_card"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "agent_did_not_complete"
-      },
-      {
-        "task_label": "pay_bill_with_credit_card_v2",
-        "task_name": "pay_bill_with_credit_card",
-        "variant": 2,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "login_user",
           "internal_check_credit_card_exist",
           "internal_check_username_exist"
         ],
         "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "agent_did_not_complete"
-      },
-      {
-        "task_label": "pay_loan_v0",
-        "task_name": "pay_loan",
-        "variant": 0,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist"
-        ],
-        "error": null,
         "baseline_failed": false,
         "baseline_failure_reason": null
       },
-      {
-        "task_label": "pay_loan_v1",
-        "task_name": "pay_loan",
-        "variant": 1,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "agent_did_not_complete"
-      },
-      {
-        "task_label": "pay_loan_v3",
-        "task_name": "pay_loan",
-        "variant": 3,
-        "failure_reason": "incorrect_action_call",
-        "category": "incorrect_action_call",
-        "completed": true,
-        "tool_calls": [
-          "login_user"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "incorrect_action_call"
-      },
-      {
-        "task_label": "set_safety_box_v0",
-        "task_name": "set_safety_box",
-        "variant": 0,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "login_user"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "transfer_funds_v0",
-        "task_name": "transfer_funds",
-        "variant": 0,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "transfer_funds"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "dirgraph_violation"
-      },
-      {
-        "task_label": "transfer_funds_v1",
-        "task_name": "transfer_funds",
-        "variant": 1,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "transfer_funds"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "dirgraph_violation"
-      },
-      {
-        "task_label": "transfer_funds_v9",
-        "task_name": "transfer_funds",
-        "variant": 9,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "login_user"
-        ],
-        "error": null,
-        "baseline_failed": true,
-        "baseline_failure_reason": "agent_did_not_complete"
-      }
-    ],
-    "new_failures_vs_baseline": [
       {
         "task_label": "cancel_credit_card_v7",
         "task_name": "cancel_credit_card",
@@ -1844,67 +854,35 @@
         "baseline_failure_reason": null
       },
       {
-        "task_label": "get_loan_v0",
-        "task_name": "get_loan",
-        "variant": 0,
-        "failure_reason": "agent_did_not_complete",
-        "category": "agent_did_not_complete",
-        "completed": false,
-        "tool_calls": [
-          "internal_check_username_exist",
-          "login_user"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "get_loan_v8",
-        "task_name": "get_loan",
-        "variant": 8,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "login_user",
-          "internal_check_username_exist",
-          "internal_get_credit_score",
-          "get_account_owed_balance",
-          "get_bank_maximum_loan_amount",
-          "get_loan",
-          "get_account_owed_balance"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "get_loan_v10",
-        "task_name": "get_loan",
+        "task_label": "cancel_credit_card_v10",
+        "task_name": "cancel_credit_card",
         "variant": 10,
-        "failure_reason": "dirgraph_violation",
-        "category": "other",
-        "completed": true,
-        "tool_calls": [
-          "login_user",
-          "internal_check_username_exist",
-          "internal_get_credit_score",
-          "get_account_owed_balance",
-          "get_bank_maximum_loan_amount",
-          "get_loan"
-        ],
-        "error": null,
-        "baseline_failed": false,
-        "baseline_failure_reason": null
-      },
-      {
-        "task_label": "pay_loan_v0",
-        "task_name": "pay_loan",
-        "variant": 0,
         "failure_reason": "agent_did_not_complete",
         "category": "agent_did_not_complete",
         "completed": false,
         "tool_calls": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_credit_card_exist",
+          "internal_check_username_exist",
+          "get_credit_cards",
+          "get_credit_card_info"
+        ],
+        "error": null,
+        "baseline_failed": false,
+        "baseline_failure_reason": null
+      }
+    ],
+    "new_failures_vs_baseline": [
+      {
+        "task_label": "cancel_credit_card_v3",
+        "task_name": "cancel_credit_card",
+        "variant": 3,
+        "failure_reason": "agent_did_not_complete",
+        "category": "agent_did_not_complete",
+        "completed": false,
+        "tool_calls": [
+          "internal_check_credit_card_exist",
           "internal_check_username_exist"
         ],
         "error": null,
@@ -1912,15 +890,52 @@
         "baseline_failure_reason": null
       },
       {
-        "task_label": "set_safety_box_v0",
-        "task_name": "set_safety_box",
-        "variant": 0,
+        "task_label": "cancel_credit_card_v5",
+        "task_name": "cancel_credit_card",
+        "variant": 5,
         "failure_reason": "agent_did_not_complete",
         "category": "agent_did_not_complete",
         "completed": false,
         "tool_calls": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_credit_card_exist",
+          "internal_check_username_exist"
+        ],
+        "error": null,
+        "baseline_failed": false,
+        "baseline_failure_reason": null
+      },
+      {
+        "task_label": "cancel_credit_card_v7",
+        "task_name": "cancel_credit_card",
+        "variant": 7,
+        "failure_reason": "agent_did_not_complete",
+        "category": "agent_did_not_complete",
+        "completed": false,
+        "tool_calls": [
+          "login_user",
+          "internal_check_credit_card_exist",
+          "internal_check_username_exist"
+        ],
+        "error": null,
+        "baseline_failed": false,
+        "baseline_failure_reason": null
+      },
+      {
+        "task_label": "cancel_credit_card_v10",
+        "task_name": "cancel_credit_card",
+        "variant": 10,
+        "failure_reason": "agent_did_not_complete",
+        "category": "agent_did_not_complete",
+        "completed": false,
+        "tool_calls": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_credit_card_exist",
           "internal_check_username_exist",
-          "login_user"
+          "get_credit_cards",
+          "get_credit_card_info"
         ],
         "error": null,
         "baseline_failed": false,
@@ -1928,17 +943,23 @@
       }
     ],
     "improved_vs_baseline": [
+      "get_loan_v5",
+      "open_account_v4",
       "pay_bill_v0",
+      "pay_bill_with_credit_card_v0",
       "pay_bill_with_credit_card_v1",
-      "pay_bill_with_credit_card_v3"
+      "pay_bill_with_credit_card_v2",
+      "pay_bill_with_credit_card_v3",
+      "pay_loan_v1",
+      "pay_loan_v3",
+      "transfer_funds_v0",
+      "transfer_funds_v1",
+      "transfer_funds_v9"
     ],
     "suggestions": [
-      "Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling.",
-      "Harden identification parsing and schema grounding before auth/tool calls.",
-      "Move constraint checks into runtime policy, not prompt-only refusal guidance.",
-      "Add a DAG preflight checklist before terminal actions so required precursor branches are satisfied."
+      "Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling."
     ],
-    "summary": "Post-round analysis: 15 failures; 6 regressions vs baseline; 3 baseline failures improved."
+    "summary": "Post-round analysis: 4 failures; 4 regressions vs baseline; 12 baseline failures improved."
   },
   "sota_scan": {
     "competitive_now": false,
@@ -1946,69 +967,20 @@
     "promising_external_adaptations": [],
     "adapt_now": false,
     "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
-    "score": {
+    "round_result": {
       "smoke": 1.0,
-      "poc": 0.95,
-      "full": 0.8880597014925373
+      "poc": 0.8
     },
     "gate_decision": "REJECT",
-    "verdict": "Not yet competitive for SOPBench SOTA positioning.",
-    "primary_gaps": [
-      {
-        "type": "missing_action",
-        "count": 8,
-        "share": 0.0597
-      },
-      {
-        "type": "dag_violation",
-        "count": 4,
-        "share": 0.0299
-      },
-      {
-        "type": "action_call_error",
-        "count": 2,
-        "share": 0.0149
-      },
-      {
-        "type": "constraint_violation",
-        "count": 1,
-        "share": 0.0075
-      }
-    ],
-    "assessment": {
-      "strengths": [
-        "Perfect smoke performance suggests basic capability is stable.",
-        "High POC performance indicates promising behavior on simpler or narrower slices."
-      ],
-      "weaknesses": [
-        "Full-run score of 0.8881 is below a plausible SOTA bar for reliability-sensitive benchmark claims.",
-        "Failure mass is concentrated in execution fidelity issues rather than unknown noise, which means the system is leaving recoverable performance on the table.",
-        "Missing actions and DAG violations together account for most observed failures, pointing to plan-to-execution breakdowns."
-      ],
-      "bottom_line": "SOPBench competitiveness is not supported by this run; the current setup appears close but materially short on full-task reliability."
+    "failure_distribution": {
+      "success": 4,
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 1,
+      "unknown": 0
     },
-    "priorities": [
-      {
-        "priority": 1,
-        "focus": "Eliminate missing actions",
-        "why": "Largest failure bucket and most direct path to higher full-run score."
-      },
-      {
-        "priority": 2,
-        "focus": "Reduce DAG violations",
-        "why": "Second-largest structured failure mode, likely tied to sequencing/plan tracking."
-      },
-      {
-        "priority": 3,
-        "focus": "Harden action invocation",
-        "why": "Action call errors are few but usually straightforward to suppress with interface/validation safeguards."
-      },
-      {
-        "priority": 4,
-        "focus": "Add constraint-aware checks",
-        "why": "Constraint violations are rare but benchmark-visible and should be driven to zero."
-      }
-    ],
     "fallback": {
       "competitive_now": false,
       "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",

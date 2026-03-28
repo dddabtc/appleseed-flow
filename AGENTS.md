@@ -126,7 +126,14 @@ Before pushing:
    - 与 baseline 的对比
    - 下一步建议
 
-## Anti-patterns (things that went wrong before)
+### 13. 每轮 round 结束后必须做失败分析再进入下一轮
+autoresearch 不能盲目进入下一轮。每轮 round 结束后必须：
+1. 列出所有失败 task，分类（missing_action / dag_violation / action_call_error / constraint_violation）
+2. 对比上一轮，找出新增回归和修复
+3. 分析每个失败是 LLM 随机性还是系统性问题
+4. 如果有系统性问题，先在 harness 层做确定性修复
+5. 修复后再启动下一轮
+6. 不要跳过分析直接跑下一轮——这浪费 token 且不会提升分数
 
 1. **Hand-writing Python autoresearch loop** — violated P0, wasted a session
 2. **Spawning subagent without methodology reference** — subagent wrote code that didn't follow principles

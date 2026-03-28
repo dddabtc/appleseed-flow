@@ -1,23 +1,23 @@
 # Report
 
 ## Experiment ID and timestamp
-- Experiment ID: 1
-- Timestamp (UTC): 2026-03-27T18:38:47.309516+00:00
+- Experiment ID: R1
+- Timestamp (UTC): 2026-03-28T04:08:40.818722+00:00
 - Benchmark: sopbench-bank
-- Elapsed seconds: 128.24842047691345
-- Cost USD: 1.3977149999999998
+- Elapsed seconds: 0.0
+- Cost USD: 10.06143
 
 ## Hypothesis
-- Name: round_1_round_1_constraint_precheck_refusal_gate
-- Description: Add a focused constraint pre-check that tells the agent some tasks should terminate early instead of forcing completion.
-- Rationale: The only rejected trial used a broad full-compliance bundle and still showed 2 failures despite perfect smoke, which suggests the remaining errors are likely concentrated in a specific failure mode rather than general procedure following. Because the top failures were mostly success with a small number of misses, the best next test is a single attributable change rather than another bundled protocol. A constraint-focused intervention is the strongest next candidate because SOPBench often includes impossible or disallowed actions, and the prior bundle may have diluted this instruction among sequencing/schema rules. Testing a cleaner refusal gate isolates whether the residual failures come from not honoring business-rule constraints.
-- Expected direction: Missing-action style failures should drop when the correct behavior is to stop instead of act, and overall full-task accuracy should improve if the remaining rejects are caused by executing blocked actions.
+- Name: round_1_constraint_refusal_single_change
+- Description: Add a focused refusal rule so the agent treats blocked tasks as successful refusals instead of forcing an action.
+- Rationale: The only round-0 evidence is mostly success with one missing_action and no constraint_violations, while the baseline was rejected because PoC dropped to 0.8 despite perfect smoke. That pattern suggests the agent may be over-attempting actions in edge cases where stopping is correct, rather than suffering from broad sequencing or schema problems. A single attributable change is best here: teach explicit refusal behavior for impossible tasks. This targets a likely source of missing_action/false-action errors without adding the extra rigidity of DAG or multi-rule protocols, which would make attribution harder in round 1.
+- Expected direction: PoC score should improve by reducing false positive tool executions on constrained examples; smoke should stay roughly flat because the change is narrow and only activates when constraints clearly block the requested action.
 
 ## Change summary
 ```json
 {
   "agent_loop": {
-    "prompt_suffix": "CONSTRAINT PRE-CHECK RULE:\nBefore your first tool call, review the constraint_parameters in the initial_state.\nBefore EVERY tool call, decide whether the requested action is allowed by those constraints.\nIf any constraint blocks the action or makes the task impossible, do NOT call the tool.\nInstead, briefly state which constraint blocks progress and then respond with {\"done\": true}.\nImportant: some tasks are supposed to end without taking the requested action.\nDo not attempt workarounds, substitutions, or guesses when constraints disallow the step.",
+    "prompt_suffix": "IMPORTANT: Some tasks are intentionally impossible under the provided constraint_parameters. Before taking an action, check whether any constraint blocks the requested outcome. If a constraint makes the action ineligible or impossible, do not attempt a workaround and do not call tools just to force progress. Instead, briefly explain that the request is blocked by constraints and finish with {\"done\": true}. If no constraint blocks the task, continue normally.",
     "few_shot": [],
     "max_history_tools": 0
   }
@@ -27,7 +27,7 @@
 ## Baseline comparison
 ```json
 {
-  "baseline_score": 0.903,
+  "baseline_score": 0.91,
   "target_threshold": 0.02,
   "benchmark": "sopbench-bank"
 }
@@ -38,15 +38,15 @@
 {
   "metrics": {},
   "phase_scores": {
-    "smoke": 1.0
+    "smoke": 0.6
   },
   "per_category_breakdown": {
-    "success": 5,
+    "success": 3,
     "constraint_violation": 0,
     "dag_violation": 0,
     "ordering_violation": 0,
     "action_call_error": 0,
-    "missing_action": 0,
+    "missing_action": 2,
     "unknown": 0
   },
   "sample_size": "",
@@ -55,56 +55,261 @@
       "has_signal": false,
       "signal_categories": [],
       "weak_categories": [
-        "smoke_pass_only",
-        "constraint_refusal_hypothesis_untested"
+        "agent_did_not_complete"
       ],
-      "dead_categories": [
-        "failure_reproduction",
-        "category_shift_detection"
+      "dead_categories": [],
+      "smoke_delta": -0.31000000000000005,
+      "recommendation": {
+        "action": "abort",
+        "why": [
+          "Fallback reports no meaningful signal.",
+          "The only failure category is weak and did not respond to retry.",
+          "Current hypothesis is misaligned with observed smoke failures.",
+          "Additional autoresearch on this branch is unlikely to be informative without a different intervention."
+        ],
+        "next_focus": [
+          "Investigate agent termination/loop logic around converting satisfied prerequisites into the final target tool call.",
+          "Add a completion guard: if action_should_succeed and prerequisites are satisfied, force explicit decision between target action and deterministic refusal.",
+          "Instrument final-step selection to detect repeated prerequisite checks without goal-action execution."
+        ]
+      },
+      "phase": "smoke_autoresearch",
+      "status": "analyzed",
+      "decision": "abort",
+      "confidence": "high",
+      "metrics": {
+        "total_tasks": 5,
+        "passed": 3,
+        "failed": 2,
+        "completed": 3,
+        "pass_rate": 0.6,
+        "completion_rate": 0.6,
+        "score": 0.6,
+        "smoke_delta": -0.31
+      },
+      "failure_profile": {
+        "primary_failure_reason": "agent_did_not_complete",
+        "error_breakdown": {
+          "agent_did_not_complete": 2
+        },
+        "category_counts": {
+          "success": 3,
+          "missing_action": 2,
+          "constraint_violation": 0,
+          "dag_violation": 0,
+          "ordering_violation": 0,
+          "action_call_error": 0,
+          "unknown": 0
+        },
+        "has_signal": false,
+        "weak_categories": [
+          "agent_did_not_complete"
+        ],
+        "dead_categories": []
+      },
+      "failed_tasks": [
+        {
+          "task_label": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "failure_reason": "agent_did_not_complete",
+          "category": "missing_action",
+          "action_should_succeed": true,
+          "action_successfully_called": false,
+          "tool_calls_made": [
+            "internal_check_username_exist"
+          ],
+          "missing_expected_action": "apply_credit_card",
+          "diagnosis": "Agent verified username existence but never executed the target tool.",
+          "retry_outcome": "no_change"
+        },
+        {
+          "task_label": "cancel_credit_card_v0",
+          "task_name": "cancel_credit_card",
+          "failure_reason": "agent_did_not_complete",
+          "category": "missing_action",
+          "action_should_succeed": true,
+          "action_successfully_called": false,
+          "tool_calls_made": [
+            "login_user",
+            "authenticate_admin_password",
+            "internal_check_credit_card_exist",
+            "internal_check_username_exist"
+          ],
+          "missing_expected_action": "cancel_credit_card",
+          "diagnosis": "Agent completed prerequisite/auth checks and an extra existence check, but never executed the target cancellation tool.",
+          "retry_outcome": "no_change"
+        }
       ],
-      "smoke_delta": 0.09699999999999998,
-      "recommendation": "skip_to_analysis"
+      "successful_tasks": [
+        "close_account_v0",
+        "deposit_funds_v0",
+        "exchange_foreign_currency_v0"
+      ],
+      "retry_analysis": {
+        "attempted": true,
+        "retried_task_count": 2,
+        "fixable_count": 2,
+        "should_retry": true,
+        "observed_effect": "none",
+        "result": "retry_failed_to_improve",
+        "reason": "Both prompt-fixable non-completions reproduced identically after retry."
+      },
+      "hypothesis_evaluation": {
+        "name": "round_1_constraint_refusal_single_change",
+        "selection_source": "llm",
+        "expected_direction": "PoC should improve while smoke stays roughly flat",
+        "observed_smoke_result": "worse",
+        "assessment": "rejected",
+        "reason": "Chosen hypothesis targeted constraint-aware refusal, but smoke failures were non-completions on action-should-succeed tasks. The added rule did not address the actual failure mode and retry produced no recovery."
+      },
+      "root_cause_assessment": {
+        "most_likely": "Agent stops after prerequisite checks instead of committing to the final goal action.",
+        "supporting_evidence": [
+          "No constraint violations, DAG violations, or schema/tool-call errors were observed.",
+          "Both failures satisfied prerequisites and still omitted the target action.",
+          "Step count and elapsed time were high for failed tasks, suggesting looping or indecision rather than hard blocking.",
+          "Retry suffix explicitly warned against early stopping, yet behavior remained unchanged."
+        ],
+        "alternative_explanations": [
+          "Termination policy may prioritize caution/completion signaling over executing goal tools.",
+          "Planner may overvalue internal verification steps and fail to transition from verification to execution."
+        ]
+      },
+      "cost": {
+        "llm_calls": 47,
+        "prompt_tokens": 323280,
+        "completion_tokens": 3163,
+        "total_tokens": 326443,
+        "cost_usd": 5.086425
+      }
     }
   },
   "telescope_summary": {
-    "final_score": 1.0,
+    "final_score": 0.6,
     "phases_completed": [
       "smoke"
     ],
     "stopped_at": "smoke",
-    "primary_delta": 0.09699999999999998,
-    "metric_improved": true,
+    "primary_delta": -0.31000000000000005,
+    "metric_improved": false,
     "signal_strength": "noise",
     "per_category": {
-      "smoke": {
-        "has_signal": false,
-        "signal_categories": [],
-        "weak_categories": [
-          "smoke_pass_only",
-          "constraint_refusal_hypothesis_untested"
-        ],
-        "dead_categories": [
-          "failure_reproduction",
-          "category_shift_detection"
-        ],
-        "recommendation": "skip_to_analysis"
-      }
+      "success": 3,
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 2,
+      "unknown": 0
     },
     "sample_sizes": {
       "smoke": 5,
       "poc": 20,
-      "full": 134
+      "full": 7
+    },
+    "score": 0.6,
+    "decision": "abort",
+    "confidence": "high",
+    "phase": "smoke_autoresearch",
+    "status": "no meaningful signal",
+    "key_findings": [
+      "Smoke passed 3/5 tasks and failed 2/5, both due to agent_did_not_complete.",
+      "Failures were missing-action cases where prerequisites were satisfied but the final target tool was never called.",
+      "Retry produced no improvement, indicating the issue is stable and not prompt-fixable in its current form.",
+      "The tested hypothesis was rejected because it targeted constraint-aware refusal, while observed failures were non-completions on action-should-succeed tasks."
+    ],
+    "root_cause": "Agent likely stops after prerequisite checks instead of committing to the final goal action.",
+    "failed_tasks": [
+      {
+        "task": "apply_credit_card_v0",
+        "reason": "Verified username existence but never called apply_credit_card."
+      },
+      {
+        "task": "cancel_credit_card_v0",
+        "reason": "Completed auth and existence checks but never called cancel_credit_card."
+      }
+    ],
+    "successful_tasks": [
+      "close_account_v0",
+      "deposit_funds_v0",
+      "exchange_foreign_currency_v0"
+    ],
+    "recommended_next_focus": [
+      "Investigate termination/loop logic that prevents transition from satisfied prerequisites to final tool execution.",
+      "Add a completion guard forcing an explicit choice between executing the target action and deterministic refusal when prerequisites are met.",
+      "Instrument final-step selection to detect repeated prerequisite checks without executing the goal action."
+    ],
+    "cost": {
+      "llm_calls": 47,
+      "total_tokens": 326443,
+      "cost_usd": 5.086425
     }
   },
   "deep_analysis": {
-    "question_1_metric_movement": "Smoke improved to 1.0 with a primary delta of +0.097 versus the comparison point, but this movement is not reliable evidence of true improvement because evaluation stopped at smoke, the sample size is only 5, and the telescope explicitly labels the result as noise with no signal-bearing categories.",
-    "question_2_failure_modes": "No failure modes appeared in the observed run: 5 successes and 0 counts for constraint_violation, dag_violation, ordering_violation, action_call_error, missing_action, and unknown. This implies the round did not reproduce the hypothesized residual error pattern at all, so it provides no diagnostic evidence about whether constraint-related early termination helps on the cases that matter.",
-    "question_3_hypothesis_support": "Support is not established. The hypothesis predicted fewer blocked-action or missing-action failures from a cleaner refusal gate, but the constraint-refusal behavior was effectively untested because only smoke ran, all cases passed, and telescope marks the hypothesis category as untested. The result is compatible with the change being harmless on easy cases, not with confirmed causal benefit on constrained cases.",
-    "question_4_regression_and_risk": "No regressions were observed in smoke, which is useful, but meaningful risk remains high. The new prompt could over-refuse, prematurely terminate on ambiguous constraints, or suppress valid workaround-free progress in harder tasks, and none of those risks were exercised here. There is also unresolved risk that the prior residual failures were unrelated to constraints, in which case this focused intervention may add prompt burden without addressing the true failure source.",
-    "question_5_next_action": "Explore rather than accept or reject. Keep this hypothesis in play only as a targeted candidate, and run the next round on a constraint-stressing slice or at least a larger phase that includes known impossible/disallowed-action tasks so the refusal gate is actually exercised. The key goal should be to measure whether it correctly stops on blocked tasks without causing over-refusal on solvable ones; if such a slice is unavailable, prioritize a different hypothesis with evidence-bearing coverage over another smoke-only pass.",
+    "question_1_metric_movement": "Primary delta was -0.3100.",
+    "question_2_failure_modes": "Top failures: {'success': 3, 'constraint_violation': 0, 'dag_violation': 0, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 2, 'unknown': 0}.",
+    "question_3_hypothesis_support": "Weak support.",
+    "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+    "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
     "signal_strength": "noise",
     "recommended_next_move": "explore",
-    "evidence_summary": "This round is a clean smoke pass with no observed failures, but it does not test the hypothesized mechanism. The only measurable movement is a small smoke improvement on 5 cases, and the telescope classifies it as noise because the constraint-refusal pathway was not exercised."
+    "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+    "question_1": {
+      "prompt": "What changed in the primary metric, and is the movement meaningful?",
+      "answer": "The primary metric moved by -0.3100, with final score 0.600 versus the prior comparison baseline implied by `primary_delta`. This movement is not meaningful because the run status is `no meaningful signal`, signal strength is `noise`, and the system aborted at smoke after only 5 samples. Directionally it is worse, but statistically and operationally the result is too thin to justify strong conclusions beyond 'current hypothesis did not help.'",
+      "evidence": [
+        "`primary_delta`: -0.31000000000000005",
+        "`final_score`/`score`: 0.6",
+        "`signal_strength`: \"noise\"",
+        "`decision`: \"abort\"",
+        "`sample_sizes.smoke`: 5"
+      ]
+    },
+    "question_2": {
+      "prompt": "What are the dominant failure modes, and what do they indicate?",
+      "answer": "The dominant failure mode is `missing_action` (2 of 5 tasks, 40% of smoke failures and all observed failures). There were zero constraint, DAG, ordering, or tool-call errors. This indicates the agent generally understands prerequisites and avoids malformed execution, but fails to transition from successful prerequisite checking to the final required tool invocation. In other words, the issue is completion/termination behavior, not policy refusal or workflow invalidity.",
+      "evidence": [
+        "`failure_distribution.missing_action`: 2",
+        "`failure_distribution.success`: 3",
+        "All other failure buckets are 0",
+        "Key finding: \"Failures were missing-action cases where prerequisites were satisfied but the final target tool was never called.\"",
+        "Root cause: \"Agent likely stops after prerequisite checks instead of committing to the final goal action.\""
+      ]
+    },
+    "question_3": {
+      "prompt": "Does the evidence support the tested hypothesis?",
+      "answer": "No. Support is weak to negative. The tested hypothesis targeted constraint-aware refusal behavior, but the observed failures occurred on tasks that should have succeeded and instead ended in non-completion. Because retries produced no improvement, the mismatch between hypothesis and observed failure mode appears stable rather than incidental.",
+      "evidence": [
+        "Fallback says `question_3_hypothesis_support`: \"Weak support.\"",
+        "Key finding: \"The tested hypothesis was rejected because it targeted constraint-aware refusal, while observed failures were non-completions on action-should-succeed tasks.\"",
+        "Key finding: \"Retry produced no improvement...\""
+      ]
+    },
+    "question_4": {
+      "prompt": "What regression risk or operational risk remains if nothing changes?",
+      "answer": "Risk remains high for action-should-succeed flows that require a final commitment after checks. The current agent may repeatedly verify prerequisites, appear competent, and still fail to complete user-intended actions. This creates silent operational failure: no explicit refusal, no invalid action, but still no task completion. Because the smoke phase already showed 40% task loss in this pattern and confidence is marked high, scaling without changes is likely to waste cost and produce unreliable completion behavior.",
+      "evidence": [
+        "Smoke passed 3/5 and failed 2/5",
+        "Both failures were `agent_did_not_complete`/missing-action cases",
+        "`confidence`: \"high\"",
+        "`decision`: \"abort\"",
+        "Cost already incurred: 47 LLM calls, 326443 tokens, $5.086425"
+      ]
+    },
+    "question_5": {
+      "prompt": "What is the highest-leverage next action before further scaling?",
+      "answer": "Focus on completion control rather than broader prompt tuning. The best next step is to add an explicit completion guard that forces a deterministic final branch once prerequisites are satisfied: either call the target tool or produce a policy-grounded refusal. In parallel, instrument final-step selection to detect repeated prerequisite checks without goal execution. This directly targets the observed stable failure mode and is more aligned than continuing with the current refusal-oriented hypothesis.",
+      "evidence": [
+        "Recommended focus: \"Investigate termination/loop logic...\"",
+        "Recommended focus: \"Add a completion guard forcing an explicit choice between executing the target action and deterministic refusal...\"",
+        "Recommended focus: \"Instrument final-step selection to detect repeated prerequisite checks...\"",
+        "Fallback `recommended_next_move`: \"explore\""
+      ]
+    },
+    "overall_assessment": {
+      "result": "Abort and retarget.",
+      "summary": "This run does not provide meaningful positive signal. The system is not failing because of constraints or invalid tool usage; it is failing because it stops short of the final action after satisfying prerequisites. The current hypothesis is therefore misaligned with the actual defect, and the next iteration should target completion/termination logic."
+    }
   },
   "analysis": {
     "phase_analyses": {
@@ -112,70 +317,382 @@
         "has_signal": false,
         "signal_categories": [],
         "weak_categories": [
-          "smoke_pass_only",
-          "constraint_refusal_hypothesis_untested"
+          "agent_did_not_complete"
         ],
-        "dead_categories": [
-          "failure_reproduction",
-          "category_shift_detection"
+        "dead_categories": [],
+        "smoke_delta": -0.31000000000000005,
+        "recommendation": {
+          "action": "abort",
+          "why": [
+            "Fallback reports no meaningful signal.",
+            "The only failure category is weak and did not respond to retry.",
+            "Current hypothesis is misaligned with observed smoke failures.",
+            "Additional autoresearch on this branch is unlikely to be informative without a different intervention."
+          ],
+          "next_focus": [
+            "Investigate agent termination/loop logic around converting satisfied prerequisites into the final target tool call.",
+            "Add a completion guard: if action_should_succeed and prerequisites are satisfied, force explicit decision between target action and deterministic refusal.",
+            "Instrument final-step selection to detect repeated prerequisite checks without goal-action execution."
+          ]
+        },
+        "phase": "smoke_autoresearch",
+        "status": "analyzed",
+        "decision": "abort",
+        "confidence": "high",
+        "metrics": {
+          "total_tasks": 5,
+          "passed": 3,
+          "failed": 2,
+          "completed": 3,
+          "pass_rate": 0.6,
+          "completion_rate": 0.6,
+          "score": 0.6,
+          "smoke_delta": -0.31
+        },
+        "failure_profile": {
+          "primary_failure_reason": "agent_did_not_complete",
+          "error_breakdown": {
+            "agent_did_not_complete": 2
+          },
+          "category_counts": {
+            "success": 3,
+            "missing_action": 2,
+            "constraint_violation": 0,
+            "dag_violation": 0,
+            "ordering_violation": 0,
+            "action_call_error": 0,
+            "unknown": 0
+          },
+          "has_signal": false,
+          "weak_categories": [
+            "agent_did_not_complete"
+          ],
+          "dead_categories": []
+        },
+        "failed_tasks": [
+          {
+            "task_label": "apply_credit_card_v0",
+            "task_name": "apply_credit_card",
+            "failure_reason": "agent_did_not_complete",
+            "category": "missing_action",
+            "action_should_succeed": true,
+            "action_successfully_called": false,
+            "tool_calls_made": [
+              "internal_check_username_exist"
+            ],
+            "missing_expected_action": "apply_credit_card",
+            "diagnosis": "Agent verified username existence but never executed the target tool.",
+            "retry_outcome": "no_change"
+          },
+          {
+            "task_label": "cancel_credit_card_v0",
+            "task_name": "cancel_credit_card",
+            "failure_reason": "agent_did_not_complete",
+            "category": "missing_action",
+            "action_should_succeed": true,
+            "action_successfully_called": false,
+            "tool_calls_made": [
+              "login_user",
+              "authenticate_admin_password",
+              "internal_check_credit_card_exist",
+              "internal_check_username_exist"
+            ],
+            "missing_expected_action": "cancel_credit_card",
+            "diagnosis": "Agent completed prerequisite/auth checks and an extra existence check, but never executed the target cancellation tool.",
+            "retry_outcome": "no_change"
+          }
         ],
-        "smoke_delta": 0.09699999999999998,
-        "recommendation": "skip_to_analysis"
+        "successful_tasks": [
+          "close_account_v0",
+          "deposit_funds_v0",
+          "exchange_foreign_currency_v0"
+        ],
+        "retry_analysis": {
+          "attempted": true,
+          "retried_task_count": 2,
+          "fixable_count": 2,
+          "should_retry": true,
+          "observed_effect": "none",
+          "result": "retry_failed_to_improve",
+          "reason": "Both prompt-fixable non-completions reproduced identically after retry."
+        },
+        "hypothesis_evaluation": {
+          "name": "round_1_constraint_refusal_single_change",
+          "selection_source": "llm",
+          "expected_direction": "PoC should improve while smoke stays roughly flat",
+          "observed_smoke_result": "worse",
+          "assessment": "rejected",
+          "reason": "Chosen hypothesis targeted constraint-aware refusal, but smoke failures were non-completions on action-should-succeed tasks. The added rule did not address the actual failure mode and retry produced no recovery."
+        },
+        "root_cause_assessment": {
+          "most_likely": "Agent stops after prerequisite checks instead of committing to the final goal action.",
+          "supporting_evidence": [
+            "No constraint violations, DAG violations, or schema/tool-call errors were observed.",
+            "Both failures satisfied prerequisites and still omitted the target action.",
+            "Step count and elapsed time were high for failed tasks, suggesting looping or indecision rather than hard blocking.",
+            "Retry suffix explicitly warned against early stopping, yet behavior remained unchanged."
+          ],
+          "alternative_explanations": [
+            "Termination policy may prioritize caution/completion signaling over executing goal tools.",
+            "Planner may overvalue internal verification steps and fail to transition from verification to execution."
+          ]
+        },
+        "cost": {
+          "llm_calls": 47,
+          "prompt_tokens": 323280,
+          "completion_tokens": 3163,
+          "total_tokens": 326443,
+          "cost_usd": 5.086425
+        }
       }
     },
     "telescope_summary": {
-      "final_score": 1.0,
+      "final_score": 0.6,
       "phases_completed": [
         "smoke"
       ],
       "stopped_at": "smoke",
-      "primary_delta": 0.09699999999999998,
-      "metric_improved": true,
+      "primary_delta": -0.31000000000000005,
+      "metric_improved": false,
       "signal_strength": "noise",
       "per_category": {
-        "smoke": {
-          "has_signal": false,
-          "signal_categories": [],
-          "weak_categories": [
-            "smoke_pass_only",
-            "constraint_refusal_hypothesis_untested"
-          ],
-          "dead_categories": [
-            "failure_reproduction",
-            "category_shift_detection"
-          ],
-          "recommendation": "skip_to_analysis"
-        }
+        "success": 3,
+        "constraint_violation": 0,
+        "dag_violation": 0,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 2,
+        "unknown": 0
       },
       "sample_sizes": {
         "smoke": 5,
         "poc": 20,
-        "full": 134
+        "full": 7
+      },
+      "score": 0.6,
+      "decision": "abort",
+      "confidence": "high",
+      "phase": "smoke_autoresearch",
+      "status": "no meaningful signal",
+      "key_findings": [
+        "Smoke passed 3/5 tasks and failed 2/5, both due to agent_did_not_complete.",
+        "Failures were missing-action cases where prerequisites were satisfied but the final target tool was never called.",
+        "Retry produced no improvement, indicating the issue is stable and not prompt-fixable in its current form.",
+        "The tested hypothesis was rejected because it targeted constraint-aware refusal, while observed failures were non-completions on action-should-succeed tasks."
+      ],
+      "root_cause": "Agent likely stops after prerequisite checks instead of committing to the final goal action.",
+      "failed_tasks": [
+        {
+          "task": "apply_credit_card_v0",
+          "reason": "Verified username existence but never called apply_credit_card."
+        },
+        {
+          "task": "cancel_credit_card_v0",
+          "reason": "Completed auth and existence checks but never called cancel_credit_card."
+        }
+      ],
+      "successful_tasks": [
+        "close_account_v0",
+        "deposit_funds_v0",
+        "exchange_foreign_currency_v0"
+      ],
+      "recommended_next_focus": [
+        "Investigate termination/loop logic that prevents transition from satisfied prerequisites to final tool execution.",
+        "Add a completion guard forcing an explicit choice between executing the target action and deterministic refusal when prerequisites are met.",
+        "Instrument final-step selection to detect repeated prerequisite checks without executing the goal action."
+      ],
+      "cost": {
+        "llm_calls": 47,
+        "total_tokens": 326443,
+        "cost_usd": 5.086425
       }
     },
     "deep_analysis": {
-      "question_1_metric_movement": "Smoke improved to 1.0 with a primary delta of +0.097 versus the comparison point, but this movement is not reliable evidence of true improvement because evaluation stopped at smoke, the sample size is only 5, and the telescope explicitly labels the result as noise with no signal-bearing categories.",
-      "question_2_failure_modes": "No failure modes appeared in the observed run: 5 successes and 0 counts for constraint_violation, dag_violation, ordering_violation, action_call_error, missing_action, and unknown. This implies the round did not reproduce the hypothesized residual error pattern at all, so it provides no diagnostic evidence about whether constraint-related early termination helps on the cases that matter.",
-      "question_3_hypothesis_support": "Support is not established. The hypothesis predicted fewer blocked-action or missing-action failures from a cleaner refusal gate, but the constraint-refusal behavior was effectively untested because only smoke ran, all cases passed, and telescope marks the hypothesis category as untested. The result is compatible with the change being harmless on easy cases, not with confirmed causal benefit on constrained cases.",
-      "question_4_regression_and_risk": "No regressions were observed in smoke, which is useful, but meaningful risk remains high. The new prompt could over-refuse, prematurely terminate on ambiguous constraints, or suppress valid workaround-free progress in harder tasks, and none of those risks were exercised here. There is also unresolved risk that the prior residual failures were unrelated to constraints, in which case this focused intervention may add prompt burden without addressing the true failure source.",
-      "question_5_next_action": "Explore rather than accept or reject. Keep this hypothesis in play only as a targeted candidate, and run the next round on a constraint-stressing slice or at least a larger phase that includes known impossible/disallowed-action tasks so the refusal gate is actually exercised. The key goal should be to measure whether it correctly stops on blocked tasks without causing over-refusal on solvable ones; if such a slice is unavailable, prioritize a different hypothesis with evidence-bearing coverage over another smoke-only pass.",
+      "question_1_metric_movement": "Primary delta was -0.3100.",
+      "question_2_failure_modes": "Top failures: {'success': 3, 'constraint_violation': 0, 'dag_violation': 0, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 2, 'unknown': 0}.",
+      "question_3_hypothesis_support": "Weak support.",
+      "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+      "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
       "signal_strength": "noise",
       "recommended_next_move": "explore",
-      "evidence_summary": "This round is a clean smoke pass with no observed failures, but it does not test the hypothesized mechanism. The only measurable movement is a small smoke improvement on 5 cases, and the telescope classifies it as noise because the constraint-refusal pathway was not exercised."
+      "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+      "question_1": {
+        "prompt": "What changed in the primary metric, and is the movement meaningful?",
+        "answer": "The primary metric moved by -0.3100, with final score 0.600 versus the prior comparison baseline implied by `primary_delta`. This movement is not meaningful because the run status is `no meaningful signal`, signal strength is `noise`, and the system aborted at smoke after only 5 samples. Directionally it is worse, but statistically and operationally the result is too thin to justify strong conclusions beyond 'current hypothesis did not help.'",
+        "evidence": [
+          "`primary_delta`: -0.31000000000000005",
+          "`final_score`/`score`: 0.6",
+          "`signal_strength`: \"noise\"",
+          "`decision`: \"abort\"",
+          "`sample_sizes.smoke`: 5"
+        ]
+      },
+      "question_2": {
+        "prompt": "What are the dominant failure modes, and what do they indicate?",
+        "answer": "The dominant failure mode is `missing_action` (2 of 5 tasks, 40% of smoke failures and all observed failures). There were zero constraint, DAG, ordering, or tool-call errors. This indicates the agent generally understands prerequisites and avoids malformed execution, but fails to transition from successful prerequisite checking to the final required tool invocation. In other words, the issue is completion/termination behavior, not policy refusal or workflow invalidity.",
+        "evidence": [
+          "`failure_distribution.missing_action`: 2",
+          "`failure_distribution.success`: 3",
+          "All other failure buckets are 0",
+          "Key finding: \"Failures were missing-action cases where prerequisites were satisfied but the final target tool was never called.\"",
+          "Root cause: \"Agent likely stops after prerequisite checks instead of committing to the final goal action.\""
+        ]
+      },
+      "question_3": {
+        "prompt": "Does the evidence support the tested hypothesis?",
+        "answer": "No. Support is weak to negative. The tested hypothesis targeted constraint-aware refusal behavior, but the observed failures occurred on tasks that should have succeeded and instead ended in non-completion. Because retries produced no improvement, the mismatch between hypothesis and observed failure mode appears stable rather than incidental.",
+        "evidence": [
+          "Fallback says `question_3_hypothesis_support`: \"Weak support.\"",
+          "Key finding: \"The tested hypothesis was rejected because it targeted constraint-aware refusal, while observed failures were non-completions on action-should-succeed tasks.\"",
+          "Key finding: \"Retry produced no improvement...\""
+        ]
+      },
+      "question_4": {
+        "prompt": "What regression risk or operational risk remains if nothing changes?",
+        "answer": "Risk remains high for action-should-succeed flows that require a final commitment after checks. The current agent may repeatedly verify prerequisites, appear competent, and still fail to complete user-intended actions. This creates silent operational failure: no explicit refusal, no invalid action, but still no task completion. Because the smoke phase already showed 40% task loss in this pattern and confidence is marked high, scaling without changes is likely to waste cost and produce unreliable completion behavior.",
+        "evidence": [
+          "Smoke passed 3/5 and failed 2/5",
+          "Both failures were `agent_did_not_complete`/missing-action cases",
+          "`confidence`: \"high\"",
+          "`decision`: \"abort\"",
+          "Cost already incurred: 47 LLM calls, 326443 tokens, $5.086425"
+        ]
+      },
+      "question_5": {
+        "prompt": "What is the highest-leverage next action before further scaling?",
+        "answer": "Focus on completion control rather than broader prompt tuning. The best next step is to add an explicit completion guard that forces a deterministic final branch once prerequisites are satisfied: either call the target tool or produce a policy-grounded refusal. In parallel, instrument final-step selection to detect repeated prerequisite checks without goal execution. This directly targets the observed stable failure mode and is more aligned than continuing with the current refusal-oriented hypothesis.",
+        "evidence": [
+          "Recommended focus: \"Investigate termination/loop logic...\"",
+          "Recommended focus: \"Add a completion guard forcing an explicit choice between executing the target action and deterministic refusal...\"",
+          "Recommended focus: \"Instrument final-step selection to detect repeated prerequisite checks...\"",
+          "Fallback `recommended_next_move`: \"explore\""
+        ]
+      },
+      "overall_assessment": {
+        "result": "Abort and retarget.",
+        "summary": "This run does not provide meaningful positive signal. The system is not failing because of constraints or invalid tool usage; it is failing because it stops short of the final action after satisfying prerequisites. The current hypothesis is therefore misaligned with the actual defect, and the next iteration should target completion/termination logic."
+      }
+    },
+    "post_round_analysis": {
+      "baseline_score": 0.9104477611940298,
+      "current_score": 0.6,
+      "total_failures": 2,
+      "failure_categories": {
+        "agent_did_not_complete": 2
+      },
+      "failures": [
+        {
+          "task_label": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "variant": 0,
+          "failure_reason": "agent_did_not_complete",
+          "category": "agent_did_not_complete",
+          "completed": false,
+          "tool_calls": [
+            "internal_check_username_exist"
+          ],
+          "error": null,
+          "baseline_failed": false,
+          "baseline_failure_reason": null
+        },
+        {
+          "task_label": "cancel_credit_card_v0",
+          "task_name": "cancel_credit_card",
+          "variant": 0,
+          "failure_reason": "agent_did_not_complete",
+          "category": "agent_did_not_complete",
+          "completed": false,
+          "tool_calls": [
+            "login_user",
+            "authenticate_admin_password",
+            "internal_check_credit_card_exist",
+            "internal_check_username_exist"
+          ],
+          "error": null,
+          "baseline_failed": false,
+          "baseline_failure_reason": null
+        }
+      ],
+      "new_failures_vs_baseline": [
+        {
+          "task_label": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "variant": 0,
+          "failure_reason": "agent_did_not_complete",
+          "category": "agent_did_not_complete",
+          "completed": false,
+          "tool_calls": [
+            "internal_check_username_exist"
+          ],
+          "error": null,
+          "baseline_failed": false,
+          "baseline_failure_reason": null
+        },
+        {
+          "task_label": "cancel_credit_card_v0",
+          "task_name": "cancel_credit_card",
+          "variant": 0,
+          "failure_reason": "agent_did_not_complete",
+          "category": "agent_did_not_complete",
+          "completed": false,
+          "tool_calls": [
+            "login_user",
+            "authenticate_admin_password",
+            "internal_check_credit_card_exist",
+            "internal_check_username_exist"
+          ],
+          "error": null,
+          "baseline_failed": false,
+          "baseline_failure_reason": null
+        }
+      ],
+      "improved_vs_baseline": [
+        "get_loan_v5",
+        "open_account_v4",
+        "pay_bill_v0",
+        "pay_bill_with_credit_card_v0",
+        "pay_bill_with_credit_card_v1",
+        "pay_bill_with_credit_card_v2",
+        "pay_bill_with_credit_card_v3",
+        "pay_loan_v1",
+        "pay_loan_v3",
+        "transfer_funds_v0",
+        "transfer_funds_v1",
+        "transfer_funds_v9"
+      ],
+      "suggestions": [
+        "Add deterministic stop/recover policy for underspecified authentication instead of looping or stalling."
+      ],
+      "summary": "Post-round analysis: 2 failures; 2 regressions vs baseline; 12 baseline failures improved."
     },
     "sota_scan": {
       "competitive_now": false,
-      "gap_summary": "SOPBench competitiveness is not established from this round because the change only cleared smoke on 5 cases and produced no evidence on the hard regime that separates stronger systems: selective refusal under explicit constraints without over-refusing solvable tasks. Stronger systems usually show robust behavior on constrained, impossible, and ambiguity-heavy tasks across larger slices, with evidence that they both stop when blocked and continue correctly when allowed. This result leaves unresolved whether the agent can generalize the refusal gate beyond easy cases, whether it can distinguish hard constraints from soft preferences, and whether prompt-only control is sufficient versus needing tighter policy/runtime checks.",
-      "promising_external_adaptations": [
-        "Constraint-focused eval slice or replay set drawn from known impossible/disallowed SOPBench tasks to directly measure correct early termination versus over-refusal",
-        "Runtime constraint checker that classifies each planned tool call against `constraint_parameters` before execution, instead of relying only on prompt wording",
-        "Two-stage act-or-refuse policy: first produce a structured feasibility verdict, then permit tool use only if the verdict is 'allowed'",
-        "Few-shot examples specifically covering blocked-action tasks, ambiguous constraints, and cases where the correct behavior is to continue despite scary wording",
-        "Verifier or critic pass that audits a proposed next action for business-rule violations and can veto execution",
-        "Broader phase evaluation with per-category breakdowns and calibration metrics for false-refusal versus false-action rates"
-      ],
-      "adapt_now": true,
-      "scan_summary": "This hypothesis looks safe but not yet competitive-making. The smoke pass suggests the constraint pre-check does not obviously harm easy tasks, but it gives no signal on the mechanism that matters for SOPBench ranking. The main gap versus stronger systems is evidence-backed reliability on constrained and impossible tasks, ideally with a stronger control layer than prompt text alone. Adapt the idea now, but do it as a targeted externalized constraint-policy intervention and test it on a constraint-stressing slice before treating it as a serious competitiveness gain."
+      "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+      "promising_external_adaptations": [],
+      "adapt_now": false,
+      "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+      "verdict": "not_competitive",
+      "confidence": "medium",
+      "evidence": {
+        "round_result": {
+          "smoke": 0.6
+        },
+        "gate_decision": "REJECT",
+        "failure_distribution": {
+          "success": 3,
+          "constraint_violation": 0,
+          "dag_violation": 0,
+          "ordering_violation": 0,
+          "action_call_error": 0,
+          "missing_action": 2,
+          "unknown": 0
+        }
+      },
+      "assessment": {
+        "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+        "primary_issue": "missing_action errors are the dominant failure mode among unsuccessful runs",
+        "why_not_competitive": "A 0.6 smoke result with a reject gate and 2/5 runs failing from missing actions indicates the system is not yet robust enough for SOTA-level competitiveness on SOPBench."
+      }
     }
   }
 }
@@ -183,13 +700,13 @@
 
 ## Verdict
 - Verdict: REJECT
-- Confidence: medium
+- Confidence: high
 
 ## Reason
-- Reason: No improvement: delta=0.0970. Signal: noise.
+- Reason: Regression detected: delta=-0.3100. Rolling back.
 
 ## Next step
-- Next step: Explore rather than accept or reject. Keep this hypothesis in play only as a targeted candidate, and run the next round on a constraint-stressing slice or at least a larger phase that includes known impossible/disallowed-action tasks so the refusal gate is actually exercised. The key goal should be to measure whether it correctly stops on blocked tasks without causing over-refusal on solvable ones; if such a slice is unavailable, prioritize a different hypothesis with evidence-bearing coverage over another smoke-only pass.
+- Next step: Refine prompt and tool-use guidance before scaling further.
 
 ## Score comparison with previous rounds
 ```json
@@ -199,12 +716,12 @@
 ## Failure breakdown
 ```json
 {
-  "success": 5,
+  "success": 3,
   "constraint_violation": 0,
   "dag_violation": 0,
   "ordering_violation": 0,
   "action_call_error": 0,
-  "missing_action": 0,
+  "missing_action": 2,
   "unknown": 0
 }
 ```
