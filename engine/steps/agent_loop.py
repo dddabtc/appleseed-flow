@@ -924,20 +924,58 @@ def execute_agent_loop(
                 raw_dag, tool_name, called_so_far, func_param_mapping or None
             )
             if not prereq_ok:
-                # Compute remaining path to give the agent actionable guidance
+                # Auto-execute zero-argument internal tools that block progress.
+                # Tools like internal_get_database have no parameters and always
+                # succeed — the agent can't meaningfully interact with them.
+                # Silently execute them and retry the prereq check.
                 prereq_remaining_path = _shortest_remaining_tool_path(
                     raw_dag, tool_name, called_so_far, func_param_mapping
                 )
-                conversation_history.append({
-                    "role": "assistant",
-                    "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
-                })
-                conversation_history.append({
-                    "role": "user",
-                    "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg, prereq_remaining_path)}",
-                })
-                logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
-                continue
+                auto_executed = False
+                while prereq_remaining_path and not prereq_ok:
+                    next_tool = prereq_remaining_path[0]
+                    # Check if next_tool is a zero-arg internal tool
+                    next_tool_schema = None
+                    for t in available_tools:
+                        if t.get("name") == next_tool:
+                            next_tool_schema = t
+                            break
+                    if (next_tool.startswith("internal_") and next_tool_schema
+                            and not next_tool_schema.get("parameters", {}).get("properties")):
+                        # Auto-execute this zero-arg tool
+                        result = tool_executor(next_tool, {})
+                        tool_calls_made.append({"tool": next_tool, "args": {}, "result": result})
+                        called_so_far.append((next_tool, {}))
+                        logger.info("Step %d: auto-executed zero-arg prereq %s → %s", steps_taken, next_tool, result)
+                        auto_executed = True
+                        # Retry prereq check
+                        prereq_ok, prereq_msg = check_dirgraph_prerequisites(
+                            raw_dag, tool_name, called_so_far, func_param_mapping or None
+                        )
+                        if not prereq_ok:
+                            prereq_remaining_path = _shortest_remaining_tool_path(
+                                raw_dag, tool_name, called_so_far, func_param_mapping
+                            )
+                        else:
+                            break
+                    else:
+                        break
+
+                if not prereq_ok:
+                    # Compute remaining path to give the agent actionable guidance
+                    prereq_remaining_path = _shortest_remaining_tool_path(
+                        raw_dag, tool_name, called_so_far, func_param_mapping
+                    )
+                    conversation_history.append({
+                        "role": "assistant",
+                        "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
+                    })
+                    conversation_history.append({
+                        "role": "user",
+                        "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg, prereq_remaining_path)}",
+                    })
+                    logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
+                    continue
             else:
                 dirgraph_prereq_passed = True
 
