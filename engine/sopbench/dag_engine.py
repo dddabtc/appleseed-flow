@@ -242,13 +242,30 @@ def check_dirgraph_prerequisites(
     if ok:
         return True, ""
 
-    # Deduplicate while preserving order
+    # Build set of already-called tool names for filtering
+    called_tool_names = set()
+    for entry in called_tools:
+        if isinstance(entry, tuple) and len(entry) == 2:
+            called_tool_names.add(entry[0])
+        elif isinstance(entry, str):
+            called_tool_names.add(entry)
+
+    # Deduplicate while preserving order, and filter out already-called tools
+    # so the message only shows truly missing prerequisites
     seen: set[str] = set()
     unique_missing = []
     for t in missing:
         if t not in seen:
             seen.add(t)
-            unique_missing.append(t)
+            # Extract tool name from formatted requirement like "login_user(username=username, ...)"
+            tool_base_name = t.split("(")[0].strip()
+            if tool_base_name not in called_tool_names:
+                unique_missing.append(t)
+
+    if not unique_missing:
+        # All listed tools were already called but subtrees aren't satisfied —
+        # fall back to showing the full missing list
+        unique_missing = list(dict.fromkeys(missing))
 
     msg = f"需要先调用: {', '.join(unique_missing)}"
     return False, msg
