@@ -20,10 +20,19 @@ def init_experiment_dir(
     """Create the per-round experiment directory and seed docs.
 
     Uses config["project_dir"] as the root and never overwrites existing files.
+    If a previous run already finalized R{round_id} (round_result.json exists),
+    a timestamped suffix is appended to avoid overwriting prior artifacts.
     """
     config = config or {}
     project_dir = Path(config.get("project_dir", ".")).resolve()
-    exp_dir = project_dir / "experiments" / _slug(benchmark or "default") / f"R{round_id}"
+    base_dir = project_dir / "experiments" / _slug(benchmark or "default")
+    exp_dir = base_dir / f"R{round_id}"
+
+    # If a finalized round_result.json already exists, create a new dir with timestamp
+    if (exp_dir / "results" / "round_result.json").exists():
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        exp_dir = base_dir / f"R{round_id}_{ts}"
+
     exp_dir.mkdir(parents=True, exist_ok=True)
 
     for name in ("scripts", "results", "logs", "code"):
@@ -101,16 +110,26 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
         f"# Generated at {datetime.now(timezone.utc).isoformat()}",
         f"# Project dir: {config.get('project_dir', '')}",
         f"# Benchmark: {config.get('benchmark', '')}",
+        f"# Git commit: $(git -C '{config.get('project_dir', '.')}' rev-parse --short HEAD 2>/dev/null || echo unknown)",
+        "",
+        "export PYTHONPATH='${PYTHONPATH:-" + str(config.get("project_dir", ".")) + "}'",
         "",
         "python -m engine.autoresearch.run_autoresearch \\",
         f"  --project-dir '{config.get('project_dir', '.')}' \\",
         f"  --model '{config.get('llm_model', '')}' \\",
         f"  --api-base '{config.get('llm_url', '')}' \\",
+        f"  --api-key \"${{API_KEY:?Set API_KEY env var}}\" \\",
+        f"  --tasks-path '{config.get('tasks_path', 'data/bank_tasks.json')}' \\",
+        f"  --max-steps {config.get('max_steps', 18)} \\",
+        f"  --max-rounds {config.get('max_rounds', 10)} \\",
         f"  --baseline {config.get('baseline_score', 0.0)} \\",
         f"  --threshold {config.get('target_threshold', 0.0)}",
         "",
-        "# Hypothesis snapshot:",
-        f"cat <<'JSON' > /tmp/hypothesis.json\n{json.dumps(hypothesis, ensure_ascii=False, indent=2)}\nJSON",
+        "# Hypothesis snapshot (complete parameters for reproduction):",
+        f"cat <<'HYPOTHESIS_JSON'\n{json.dumps(hypothesis, ensure_ascii=False, indent=2)}\nHYPOTHESIS_JSON",
+        "",
+        "# Modifications applied:",
+        f"cat <<'MODIFICATIONS_JSON'\n{json.dumps(hypothesis.get('modifications', {}), ensure_ascii=False, indent=2)}\nMODIFICATIONS_JSON",
     ]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
     target.chmod(0o755)
