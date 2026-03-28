@@ -106,9 +106,22 @@ Before pushing:
 - `data/bank_tasks.json` — 134 bank benchmark tasks
 
 ### 11. Subagent timeout
-- atlas-flow subagents that modify code + run pytest: `runTimeoutSeconds=900` (15 min)
-- atlas-flow subagents that only read/check: `runTimeoutSeconds=120` (2 min)
-- Never use 30s or 60s for anything that touches code
+- 不要手动设 `runTimeoutSeconds`，用系统默认值
+- 之前因为设太短导致多次超时，浪费时间和 token
+
+### 12. Autoresearch 启动后必须设置 monitoring
+每次启动 autoresearch 后，必须同时：
+1. 设置 cron job 每 10 分钟检查 log 并发 Telegram 进度通知
+2. cron payload 里必须包含 `message tool (channel=telegram, to=660451611)` 指令
+3. 在 25%/50%/75%/100% milestone 和 round 完成时发通知
+4. 进程结束后发最终结果并 disable cron
+5. 不要等用户来问进度——这是 §16 的硬要求
+6. 每轮 round 的 report 必须包含：
+   - hypothesis 名称和 modifications（prompt_suffix、few_shot、max_steps 等）
+   - smoke/POC/full 的 score
+   - verdict（ACCEPT/REJECT）
+   - 失败 task 列表和分类
+   - 与 baseline 的对比
 
 ## Anti-patterns (things that went wrong before)
 
