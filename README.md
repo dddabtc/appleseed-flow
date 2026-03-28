@@ -14,6 +14,7 @@
 | [R7v2 (constraint gate)](experiments/sopbench-bank/R7v2/) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
 | [R7v3 (production mode)](experiments/sopbench-bank/R7v3/) | 121/134 | 90.3% | Inject constraints + post-LLM audit + retry | ACCEPT |
 | [R7v6 R1 (YAML flow + harness fixes)](experiments/sopbench-bank/R7v6/) | 123/134 | 91.8% | commit-to-finish + DAG prereq messages | ACCEPT |
+| [R7v9 (constraint fix)](experiments/sopbench-bank/R7v9/) | 123/134 | 91.8% | Fix credit_cards format mismatch in evaluate_fn | ACCEPT |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
