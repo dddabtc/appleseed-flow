@@ -142,3 +142,4 @@ autoresearch 不能盲目进入下一轮。每轮 round 结束后必须：
 3. **Injecting too many constraints into prompt** — made LLM over-cautious, score dropped (R7v3 lesson)
 4. **Not compressing logs before commit** — CI fails on raw .log files
 5. **Updating report.md before results** — placeholder content overwrites final report
+- gpt-5.4 不用于长线操作（目录整理、README 更新等），只用于短任务（进度检查、单文件修改）；长线操作用 claude-opus-4-6
