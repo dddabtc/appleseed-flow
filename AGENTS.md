@@ -86,9 +86,11 @@ Before pushing:
 
 ## Current State
 
-- Best score: R7v2 = 122/134 = 91.0% (benchmark mode, early-done gate)
+- Best score: v6 R1 = 123/134 = 91.8% (YAML flow + harness fixes)
+- Original R7v2 = 122/134 = 91.0% (benchmark mode, early-done gate)
 - R7v3 = 121/134 = 90.3% (production mode, inject + audit + retry)
-- Bottleneck: `agent_did_not_complete` — agent too cautious, not constraint violations
+- Target: 95% (127/134) — need to fix 4 more tasks
+- Bottleneck: missing_action (5), constraint_violation (2), dag_violation (2), action_call_error (2)
 - LLM: gpt-5.4
 - API: https://www.right.codes/codex/v1
 
