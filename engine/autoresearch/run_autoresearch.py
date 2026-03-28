@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import logging
 from pathlib import Path
+from typing import Optional
 
 from engine.autoresearch.evaluate_fn import make_evaluate_fn
 from engine.autoresearch.flow_tools import AutoresearchRuntime, register_autoresearch_tools
@@ -14,6 +15,13 @@ from engine.runner import FlowRunner
 from engine.tools.bank import register_builtins
 
 logger = logging.getLogger("atlas_flow.autoresearch.runner")
+
+
+def _parse_max_cost_usd(value: str) -> Optional[float]:
+    normalized = value.strip().lower()
+    if normalized in {"none", "unlimited", "inf", "infinite"}:
+        return None
+    return float(value)
 
 
 def main() -> None:
@@ -40,8 +48,8 @@ def main() -> None:
                         help="Stop a round after the given phase instead of continuing to later phases")
     parser.add_argument("--regression-threshold", type=float, default=0.05,
                         help="Reject if regression exceeds this absolute delta")
-    parser.add_argument("--max-cost-usd", type=float, default=50.0,
-                        help="Maximum total autoresearch LLM budget in USD")
+    parser.add_argument("--max-cost-usd", type=_parse_max_cost_usd, default=None,
+                        help="Maximum total autoresearch LLM budget in USD (default: unlimited; also accepts none/unlimited)")
     parser.add_argument("--input-cost-per-m", type=float, default=15.0,
                         help="Estimated USD cost per 1M prompt tokens")
     parser.add_argument("--output-cost-per-m", type=float, default=75.0,
@@ -141,7 +149,8 @@ def main() -> None:
         f"full={args.full_size if args.full_size is not None else 'all'} "
         f" stop_after_phase={args.stop_after_phase or 'none'}"
     )
-    print(f"   Budget: ${args.max_cost_usd:.2f}  Ledger: {ledger_path}")
+    budget_label = "unlimited" if args.max_cost_usd is None else f"${args.max_cost_usd:.2f}"
+    print(f"   Budget: {budget_label}  Ledger: {ledger_path}")
     print(f"   Flow: {flow_path}\n")
 
     runner = FlowRunner(db_path=":memory:")
