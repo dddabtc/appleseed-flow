@@ -12,7 +12,8 @@
 | R5 (with cheat) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
 | R6 (no cheat) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
 | R7v2 (constraint gate) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
-| R7v3 (production mode) | 118/134 | 88.1% | Inject constraints + post-LLM audit + retry | ACCEPT |
+| R7v3 (production mode) | 121/134 | 90.3% | Inject constraints + post-LLM audit + retry | ACCEPT |
+| R7v6 R1 (YAML flow + harness fixes) | 123/134 | 91.8% | commit-to-finish + DAG prereq messages | ACCEPT |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
