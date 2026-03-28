@@ -908,16 +908,18 @@ def execute_agent_loop(
                     raw_dag, tool_name, called_so_far, func_param_mapping
                 )
                 auto_executed = False
+                # Build set of zero-arg internal tools from the DAG nodes
+                dag_nodes = raw_dag.get("nodes", [])
+                zero_arg_dag_tools: set[str] = set()
+                for dag_node in dag_nodes:
+                    node_name = dag_node.get("tool_name") or dag_node.get("name") or ""
+                    node_params = dag_node.get("parameters") or dag_node.get("params") or {}
+                    if node_name.startswith("internal_") and not node_params:
+                        zero_arg_dag_tools.add(node_name)
+
                 while prereq_remaining_path and not prereq_ok:
                     next_tool = prereq_remaining_path[0]
-                    # Check if next_tool is a zero-arg internal tool
-                    next_tool_schema = None
-                    for t in available_tools:
-                        if t.get("name") == next_tool:
-                            next_tool_schema = t
-                            break
-                    if (next_tool.startswith("internal_") and next_tool_schema
-                            and not next_tool_schema.get("parameters", {}).get("properties")):
+                    if next_tool in zero_arg_dag_tools:
                         # Auto-execute this zero-arg tool
                         result = tool_executor(next_tool, {})
                         tool_calls_made.append({"tool": next_tool, "args": {}, "result": result})
