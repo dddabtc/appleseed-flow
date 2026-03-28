@@ -7,13 +7,13 @@
 | Round | Score | Pass Rate | Key Change | Verdict |
 |-------|-------|-----------|------------|---------|
 | Native baseline | 97/134 | 72.4% | SOPBench official | — |
-| R2 | 119/134 | 88.8% | Post-LLM hooks (empty args + should_succeed interception) | ACCEPT |
-| R4 | 127/134 | 94.8% | max_steps 15→18 | ACCEPT |
-| R5 (with cheat) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
-| R6 (no cheat) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
-| R7v2 (constraint gate) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
-| R7v3 (production mode) | 121/134 | 90.3% | Inject constraints + post-LLM audit + retry | ACCEPT |
-| R7v6 R1 (YAML flow + harness fixes) | 123/134 | 91.8% | commit-to-finish + DAG prereq messages | ACCEPT |
+| [R2](experiments/sopbench-bank/R2/) | 119/134 | 88.8% | Post-LLM hooks (empty args + should_succeed interception) | ACCEPT |
+| [R4](experiments/sopbench-bank/R4/) | 127/134 | 94.8% | max_steps 15→18 | ACCEPT |
+| [R5 (with cheat)](experiments/sopbench-bank/R5/) | 125/134 | 93.3% | max_tool_calls=10 | ACCEPT |
+| [R6 (no cheat)](experiments/sopbench-bank/R6/) | 82/134 | 61.2% | Remove action_should_succeed runtime cheat | ACCEPT (honest) |
+| [R7v2 (constraint gate)](experiments/sopbench-bank/R7v2/) | 122/134 | 91.0% | Deterministic constraint eval, early-done gate | ACCEPT |
+| [R7v3 (production mode)](experiments/sopbench-bank/R7v3/) | 121/134 | 90.3% | Inject constraints + post-LLM audit + retry | ACCEPT |
+| [R7v6 R1 (YAML flow + harness fixes)](experiments/sopbench-bank/R7v6/) | 123/134 | 91.8% | commit-to-finish + DAG prereq messages | ACCEPT |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
@@ -174,9 +174,9 @@ Generates `autoresearch_summary.json` and `autoresearch_report.md`.
 | Round | Score | Notes |
 |-------|-------|-------|
 | Native baseline | 97/134 = 72.4% | SOPBench official |
-| R5 (with cheat) | 125/134 = 93.3% | action_should_succeed interception |
-| R6 (no cheat) | 82/134 = 61.2% | Removed runtime cheat |
-| R7v2 (constraint gate) | 122/134 = 91.0% | Deterministic constraint evaluation, no ground-truth |
+| [R5 (with cheat)](experiments/sopbench-bank/R5/) | 125/134 = 93.3% | action_should_succeed interception |
+| [R6 (no cheat)](experiments/sopbench-bank/R6/) | 82/134 = 61.2% | Removed runtime cheat |
+| [R7v2 (constraint gate)](experiments/sopbench-bank/R7v2/) | 122/134 = 91.0% | Deterministic constraint evaluation, no ground-truth |
 
 Architecture principle: compile and execute all deterministic logic in the harness, and reserve the LLM only for irreducibly uncertain decisions (language understanding, argument selection under ambiguity, and recovery when the workflow itself does not fully determine the next move).
 
