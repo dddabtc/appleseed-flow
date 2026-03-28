@@ -31,6 +31,22 @@
 | R2 | fc | incomplete | N/A | Killed 105/134 |
 | R3 | - | ready | - | FC fix + dirgraph + constraint injection |
 
+## R7 Series (Honest Baseline, post-cheat removal)
+
+| Round | Score | vs Native (72.4%) | Key Change | Verdict |
+|-------|-------|-------------------|------------|---------|
+| R7v2 | 122/134 = 91.0% | +18.6pp | Constraint gate at early-done layer | ACCEPT |
+| R7v3 | 118/134 = 88.1% | +15.7pp | Production mode: inject + audit + retry | ACCEPT |
+| R7v5 | 119/134 = 88.8% | +16.4pp | Baseline for R7v6 | ACCEPT |
+| R7v6 R1 | 123/134 = 91.8% | +19.4pp | Harness fixes: DAG prereq + commit-to-finish | ADOPT |
+| R7v6 Rerun | 102/134 = 76.1% | +3.7pp | Reproducibility test | High variance |
+| R7v6 Repro4 | 117/134 = 87.3% | +14.9pp | Autoresearch control retest | REJECT (gate) |
+
+### R7v6 Multi-Run Summary
+- Mean: 85.1% (342/402)
+- Range: 76.1% — 91.8%
+- Root cause: `_shortest_remaining_tool_path` / `check_dirgraph_prerequisites` contradiction → dead loops
+
 ## Optimization Target
 NOT JSON formatting. Main opportunities:
 1. action selection correctness

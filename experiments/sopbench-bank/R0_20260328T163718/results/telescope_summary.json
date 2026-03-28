@@ -1,0 +1,73 @@
+{
+  "final_score": 1.0,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": 0.08999999999999997,
+  "metric_improved": true,
+  "signal_strength": "strong",
+  "per_category": {
+    "success": 5,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 0,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall": "Strong smoke result with a perfect 5/5 pass rate, no violations or tool-call errors, and a clear recommendation to proceed to POC.",
+  "score": 1.0,
+  "recommendation": "poc",
+  "has_signal": true,
+  "phase": "smoke",
+  "key_metrics": {
+    "total_tasks": 5,
+    "passed": 5,
+    "failed": 0,
+    "completion_rate": 1.0,
+    "pass_rate": 1.0,
+    "smoke_delta": 0.09
+  },
+  "strengths": [
+    "Perfect smoke pass rate",
+    "No constraint, DAG, ordering, or action-call violations",
+    "Correct execution across authentication, account mutation, deposit, and FX flows",
+    "Outputs matched database expectations"
+  ],
+  "weaknesses": [
+    "Efficiency is uneven in authenticated flows",
+    "`close_account` included a redundant `login_user` call",
+    "`cancel_credit_card` was the longest and most expensive task",
+    "Some optional branches were not exercised, which may hide brittleness under stricter evaluation"
+  ],
+  "efficiency": {
+    "elapsed_seconds_total": 73.56,
+    "elapsed_seconds_avg": 14.712,
+    "steps_avg": 5.4,
+    "messages_avg": 3.0,
+    "function_calls_avg": 3.0,
+    "total_tokens": 180618,
+    "cost_usd": 2.83371
+  },
+  "notable_tasks": [
+    {
+      "task": "exchange_foreign_currency",
+      "result": "fastest and leanest clean execution"
+    },
+    {
+      "task": "cancel_credit_card",
+      "result": "most expensive/longest but successful with extra validation"
+    },
+    {
+      "task": "close_account",
+      "result": "successful but less efficient due to duplicate login"
+    }
+  ],
+  "conclusion": "The evaluation is clearly positive: the system shows reliable smoke-level capability and is ready for a POC, with follow-up work focused on reducing redundant tool usage and improving efficiency in multi-step authenticated workflows."
+}

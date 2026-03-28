@@ -1,0 +1,35 @@
+{
+  "question_1_metric_movement": "Primary delta was -0.0369.",
+  "question_2_failure_modes": "Top failures: {'success': 117, 'constraint_violation': 2, 'dag_violation': 2, 'ordering_violation': 0, 'action_call_error': 2, 'missing_action': 11, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Weak support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "signal_strength": "noise",
+  "recommended_next_move": "explore",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "question_1": {
+    "question": "What does the metric movement say about whether the system improved enough to justify scaling now?",
+    "answer": "The metric did not improve. The primary delta is -0.03686567164179111 and `metric_improved` is false, with signal strength labeled `noise`. That means the observed movement is slightly negative and not strong enough to claim meaningful improvement. Smoke and POC look strong, but the full phase is the decision-maker here and it lands at 0.8731343283582089 with verdict `iterate_poc`, not `scale`. So the evidence does not support immediate broad scaling; at most it supports a limited pilot with explicit caveats."
+  },
+  "question_2": {
+    "question": "What are the dominant failure modes, and what do they imply operationally?",
+    "answer": "The dominant failure mode is `missing_action` with 11 failures out of 17 total failures in full eval, far exceeding `constraint_violation` (2), `dag_violation` (2), and `action_call_error` (2). The summary ties this to planner non-completion on multi-step constrained tasks and repeated prerequisite checks without taking the terminal action. Operationally, this implies the system usually understands constraints and remains relatively safe, but it wastes turns, tokens, and cost on longer branching workflows, then fails to complete. This is more of an execution-control and completion problem than a safety or schema-compliance problem."
+  },
+  "question_3": {
+    "question": "How well does the evidence support the main hypothesis about where the model is breaking?",
+    "answer": "The evidence supports the hypothesis moderately well: the telescope summary, key findings, weaknesses, and recommended actions all converge on the same root issue, namely non-completion after prerequisite handling in chained workflows. The strongest support is that `missing_action` is the clear majority failure category and the narrative repeatedly points to prerequisite-only looping and fragile planning on branching tasks. However, because `signal_strength` is `noise` and the fallback explicitly says `Weak support`, the causal confidence should be treated as directional rather than conclusive. In short: the diagnosis is coherent and well-supported descriptively, but not proven with high-confidence experimental signal."
+  },
+  "question_4": {
+    "question": "What are the biggest regression and deployment risks if this is pushed further without changes?",
+    "answer": "The biggest risk is that larger-scale deployment amplifies expensive non-completion behavior on exactly the workflows that matter most operationally: multi-step, constrained, branching tasks like loans, safety boxes, and some transfers. Because failures are often incomplete runs rather than hard safety violations, they can quietly degrade user trust and efficiency while inflating token spend. There is also secondary risk from brittle tool availability handling and occasional DAG non-compliance, which can create inconsistent behavior across environments. The scale assessment already captures this: `ready_for_scale` is true only with the caveat that the current non-completion rate and cost waste must be acceptable."
+  },
+  "question_5": {
+    "question": "What is the most defensible next action based on the data?",
+    "answer": "The most defensible next action is to iterate at POC, not broadly scale. Specifically, prioritize fixes that force decisive execution once prerequisites are satisfied or a blocker is proven, validate tool existence before terminal planning, improve explicit AND/OR prerequisite tracking, and penalize redundant internal checks. This recommendation is directly aligned with the full-phase verdict `iterate_poc`, the listed recommended actions, and the fact that the dominant failures are completion-related rather than safety-related. After those changes, rerun focused evaluations on the known weak chained workflows before considering wider rollout."
+  },
+  "overall_assessment": {
+    "verdict": "iterate_poc",
+    "confidence": "moderate",
+    "why": "Strong early-phase performance is offset by noisy, slightly negative full-eval movement and a concentrated completion failure pattern on multi-step constrained tasks."
+  }
+}

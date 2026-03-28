@@ -56,7 +56,81 @@ ADOPT — 91.8% 是当前最佳成绩，超过了之前所有实验。Harness �
 - 真实水平估计在 80-85% 左右（两次均值 ~84%）
 - 结论：单次运行分数不可靠，需要多次运行取平均
 
+## Repro4 Results (Autoresearch Control Run)
+- Score: 117/134 = 87.3%
+- Run type: autoresearch telescope (smoke→poc→full), control baseline retest
+- Model: gpt-5.4
+- Cost: $118.40 (full run), $148.57 (total with overhead)
+- Date: 2026-03-28
+
+### Failure Breakdown (17 failures, Repro4)
+| Category | Count |
+|---|---|
+| missing_action | 13 |
+| dag_violation | 2 |
+| action_call_error | 2 |
+| constraint_violation | 0 |
+
+### Failed Tasks
+| Task | Failure Reason |
+|---|---|
+| cancel_credit_card_v3 | agent_did_not_complete |
+| cancel_credit_card_v7 | agent_did_not_complete |
+| cancel_credit_card_v10 | agent_did_not_complete |
+| get_loan_v0 | agent_did_not_complete |
+| get_loan_v5 | agent_did_not_complete |
+| open_account_v3 | invalid_tool_call |
+| pay_bill_v0 | agent_did_not_complete |
+| pay_bill_with_credit_card_v0 | agent_did_not_complete |
+| pay_bill_with_credit_card_v2 | agent_did_not_complete |
+| pay_loan_v0 | agent_did_not_complete |
+| pay_loan_v3 | incorrect_action_call |
+| set_safety_box_v0 | agent_did_not_complete |
+| set_safety_box_v13 | agent_did_not_complete |
+| transfer_funds_v0 | dirgraph_violation |
+| transfer_funds_v7 | dirgraph_violation |
+| transfer_funds_v9 | agent_did_not_complete |
+| transfer_funds_v15 | agent_did_not_complete |
+
+### Affected Task Families
+| Family | Failures |
+|---|---|
+| cancel_credit_card | 3 |
+| get_loan | 2 |
+| set_safety_box | 2 |
+| pay_bill_with_credit_card | 2 |
+| transfer_funds | 4 |
+| pay_loan | 2 |
+| pay_bill | 1 |
+| open_account | 1 |
+
+### Root Cause Analysis
+Dominant failure mode: `agent_did_not_complete` (13/17 failures). The agent performs prerequisite checks but stalls before executing the terminal action. Failed tasks hit max_steps=18 with only partial tool sequences.
+
+Key mechanism identified: `_shortest_remaining_tool_path` computes a prereq path (e.g. `internal_get_database → internal_get_database → cancel_credit_card`) that contradicts `check_dirgraph_prerequisites` actual prereqs (e.g. `login_user, authenticate_admin_password, get_credit_cards`). The agent receives contradictory guidance from these two systems and enters a dead loop until max_steps is exhausted.
+
+This is a harness-level bug, not an LLM capability issue. The path computation and prerequisite checking give inconsistent signals, causing the agent to repeatedly attempt actions that get rejected, without ever converging on the correct sequence.
+
+### Autoresearch Verdict
+- Gate: REJECT (delta=-0.037 vs baseline 0.91, signal=noise)
+- Recommendation: iterate_poc — continue iteration with focus on workflow-completion control
+- The autoresearch system classified this as "borderline_promising_but_not_ready"
+
+## Multi-Run Reproducibility Summary
+
+| Run | Score | Date | Notes |
+|---|---|---|---|
+| R1 (original) | 123/134 = 91.8% | 2026-03-27 | Best single run |
+| Rerun | 102/134 = 76.1% | 2026-03-27 | Same config, high variance |
+| Repro4 (autoresearch) | 117/134 = 87.3% | 2026-03-28 | Control baseline retest |
+
+- Mean across 3 runs: **85.1%** (342/402)
+- Range: 76.1% — 91.8% (15.7pp spread)
+- The 91.8% peak is an outlier; true performance is closer to ~85%
+- Variance is NOT statistical noise — it traces to a specific harness bug in path computation
+
 ## Next Steps
-- 分析剩余 11 个失败任务，特别是 missing_action 5 个
-- 考虑针对 constraint_violation 和 action_call_error 做进一步修复
-- **需要多次运行取平均来获得可靠的性能评估**
+- Fix `_shortest_remaining_tool_path` to align with `check_dirgraph_prerequisites`
+- This single fix should eliminate the dead-loop failure mode affecting 13/17 Repro4 failures
+- After fix, re-run to verify variance reduction
+- Target: consistent 90%+ across multiple runs

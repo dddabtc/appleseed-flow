@@ -509,7 +509,11 @@ def _target_prerequisites_satisfied(
     return prereq_ok
 
 
-def _format_missing_prereq_message(tool_name: str, prereq_msg: str) -> str:
+def _format_missing_prereq_message(
+    tool_name: str,
+    prereq_msg: str,
+    remaining_path: list[str] | None = None,
+) -> str:
     missing_tools: list[str] = []
     if prereq_msg.startswith("需要先调用: "):
         missing_tools = [item.strip() for item in prereq_msg.replace("需要先调用: ", "", 1).split(",") if item.strip()]
@@ -519,11 +523,17 @@ def _format_missing_prereq_message(tool_name: str, prereq_msg: str) -> str:
     pieces = [f"You cannot call {tool_name} yet."]
     if missing_tools:
         pieces.append(f"Required prerequisite actions still missing: {', '.join(missing_tools)}.")
-        if "authenticate_admin_password" in missing_tools:
-            pieces.append("You must call authenticate_admin_password first.")
     elif prereq_msg:
         pieces.append(prereq_msg)
-    pieces.append("Call the required prerequisite action(s) before retrying.")
+
+    # Tell the agent exactly what to call next
+    if remaining_path and len(remaining_path) > 0:
+        next_tool = remaining_path[0]
+        pieces.append(f"Your immediate next step: call '{next_tool}'.")
+        if len(remaining_path) > 1:
+            pieces.append(f"Then follow this path: {' -> '.join(remaining_path)}.")
+    else:
+        pieces.append("Call the required prerequisite action(s) before retrying.")
     return " ".join(pieces)
 
 
@@ -815,6 +825,19 @@ def execute_agent_loop(
                         raw_dag, user_goal, tool_calls_made, func_param_mapping
                     )
 
+                    # Determine the immediate next action from the remaining path
+                    next_action = minimal_path[0] if minimal_path else user_goal
+                    next_action_hint = ""
+                    if next_action != user_goal and minimal_path:
+                        # Find the tool schema for the next action to help the agent
+                        for t in available_tools:
+                            if t.get("name") == next_action:
+                                params = t.get("parameters", {}).get("properties", {})
+                                param_names = list(params.keys()) if params else []
+                                if param_names:
+                                    next_action_hint = f" (parameters: {', '.join(param_names)})"
+                                break
+
                     if premature_termination_count <= 3:
                         if target_prereqs_ready:
                             correction = (
@@ -825,9 +848,9 @@ def execute_agent_loop(
                         else:
                             correction = (
                                 f"Task NOT complete: you have not called the required target action '{user_goal}'. "
-                                f"Remaining required action(s): {remaining_actions_str}. "
-                                f"Minimal remaining path to finish: {minimal_path_str}. "
-                                f"Do not stop early; continue and execute the remaining action(s)."
+                                f"Your immediate next step: call '{next_action}'{next_action_hint}. "
+                                f"Full remaining path: {minimal_path_str}. "
+                                f"Do NOT declare the task complete. Call '{next_action}' now."
                             )
                         conversation_history.append({
                             "role": "user",
@@ -843,9 +866,10 @@ def execute_agent_loop(
                         conversation_history.append({
                             "role": "user",
                             "content": (
-                                f"Task NOT complete. You still must call '{user_goal}'. "
-                                f"Remaining required action(s): {remaining_actions_str}. "
-                                f"Minimal remaining path: {minimal_path_str}."
+                                f"CRITICAL: Task is NOT complete. You MUST call '{next_action}'{next_action_hint} RIGHT NOW. "
+                                f"Do not respond with text. Do not say the task is done. "
+                                f"Remaining path: {minimal_path_str}. "
+                                f"Call the tool '{next_action}' immediately."
                             ),
                         })
                         continue
@@ -900,13 +924,17 @@ def execute_agent_loop(
                 raw_dag, tool_name, called_so_far, func_param_mapping or None
             )
             if not prereq_ok:
+                # Compute remaining path to give the agent actionable guidance
+                prereq_remaining_path = _shortest_remaining_tool_path(
+                    raw_dag, tool_name, called_so_far, func_param_mapping
+                )
                 conversation_history.append({
                     "role": "assistant",
                     "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
                 })
                 conversation_history.append({
                     "role": "user",
-                    "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg)}",
+                    "content": f"Observation: {_format_missing_prereq_message(tool_name, prereq_msg, prereq_remaining_path)}",
                 })
                 logger.warning("Step %d: blocked %s by dirgraph prereq check; msg=%s", steps_taken, tool_name, prereq_msg)
                 continue
