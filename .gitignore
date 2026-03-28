@@ -9,3 +9,4 @@ build/
 runs/
 data/bank_tasks.json
 *.log
+ledger.jsonl
