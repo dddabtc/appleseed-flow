@@ -97,11 +97,24 @@ class AutoresearchRuntime:
             total = int(payload.get("total", 0))
             pct = (completed / total * 100.0) if total else 0.0
             passed = int(payload.get("passed", 0))
+            failed = int(payload.get("failed", 0))
             score = float(payload.get("score_so_far", 0.0))
-            message = (
-                f"[PROGRESS] {phase} {completed}/{total} ({pct:.0f}%) — "
-                f"score so far: {score:.3f} ({passed}/{completed if completed else 1})"
-            )
+            trigger = str(payload.get("trigger", "interval"))
+            elapsed_seconds = float(payload.get("elapsed_seconds", 0.0))
+
+            if trigger == "milestone":
+                message = (
+                    f"[MILESTONE] {phase} {completed}/{total} ({pct:.0f}%)\n"
+                    f"score={score:.3f} pass={passed} fail={failed}\n"
+                    f"elapsed={elapsed_seconds/60:.1f}m trigger=milestone"
+                )
+            else:
+                message = (
+                    f"[STATS] {phase} {completed}/{total} ({pct:.0f}%) | "
+                    f"score={score:.3f} | pass={passed} fail={failed} | "
+                    f"elapsed={elapsed_seconds/60:.1f}m"
+                )
+            message = message[:800]
             logger.info(message)
             self._send_notification(
                 message,
@@ -110,10 +123,11 @@ class AutoresearchRuntime:
                 completed=completed,
                 total=total,
                 passed=passed,
-                failed=int(payload.get("failed", 0)),
+                failed=failed,
                 score_so_far=score,
-                elapsed_seconds=float(payload.get("elapsed_seconds", 0.0)),
-                trigger=payload.get("trigger"),
+                elapsed_seconds=elapsed_seconds,
+                trigger=trigger,
+                notification_tier="tier1" if trigger == "milestone" else "tier2",
             )
             return
         if event == "batch_complete":
@@ -126,7 +140,7 @@ class AutoresearchRuntime:
             message = (
                 f"[SUMMARY] {phase} complete — score: {score:.3f} ({passed}/{total}), "
                 f"pass/fail: {passed}/{failed}, completion: {completion_rate:.3f}"
-            )
+            )[:800]
             logger.info(message)
             self._send_notification(
                 message,
@@ -140,6 +154,7 @@ class AutoresearchRuntime:
                 completion_rate=completion_rate,
                 elapsed_seconds=float(payload.get("elapsed_seconds", 0.0)),
                 error_breakdown=payload.get("error_breakdown", {}),
+                notification_tier="summary",
             )
 
     def projected_gate_verdict(self, score: float | None) -> str:

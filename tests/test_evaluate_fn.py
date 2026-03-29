@@ -334,9 +334,64 @@ class TestProgressMonitoring:
         assert score == 0.75
         progress_events = [e for e in events if e["event"] == "batch_progress"]
         assert [e["completed"] for e in progress_events] == [1, 2, 3, 4]
+        assert {e["trigger"] for e in progress_events} == {"milestone"}
         assert events[-1]["event"] == "batch_complete"
         assert events[-1]["passed"] == 3
         assert details["failed"] == 1
+
+    def test_runtime_progress_messages_use_tiers_and_stay_short(self, tmp_path):
+        from engine.autoresearch.flow_tools import AutoresearchRuntime
+        from engine.autoresearch.llm_utils import LLMPricing
+
+        runtime = AutoresearchRuntime(
+            baseline_score=0.5,
+            target_threshold=0.05,
+            max_rounds=1,
+            project_dir=tmp_path,
+            ledger_path=tmp_path / "ledger.jsonl",
+            llm_url="http://example.com",
+            llm_model="test-model",
+            think=False,
+            max_cost_usd=None,
+            pricing=LLMPricing(0.0, 0.0),
+            regression_reject_threshold=0.05,
+            benchmark_name="test-bench",
+            phase_sizes={"smoke": 5, "poc": 20, "full": None},
+            stop_after_phase=None,
+            evaluate_fn=None,
+        )
+        sent = []
+        runtime._send_notification = lambda message, **extra: sent.append({"message": message, **extra})
+
+        runtime.report_progress({
+            "event": "batch_progress",
+            "phase": "smoke",
+            "completed": 3,
+            "total": 5,
+            "passed": 3,
+            "failed": 0,
+            "score_so_far": 1.0,
+            "elapsed_seconds": 123,
+            "trigger": "milestone",
+        })
+        runtime.report_progress({
+            "event": "batch_progress",
+            "phase": "full",
+            "completed": 17,
+            "total": 100,
+            "passed": 15,
+            "failed": 2,
+            "score_so_far": 0.882,
+            "elapsed_seconds": 601,
+            "trigger": "interval",
+        })
+
+        assert sent[0]["notification_tier"] == "tier1"
+        assert sent[0]["message"].startswith("[MILESTONE]")
+        assert len(sent[0]["message"]) <= 800
+        assert sent[1]["notification_tier"] == "tier2"
+        assert sent[1]["message"].startswith("[STATS]")
+        assert len(sent[1]["message"]) <= 800
 
 
 class TestRunFullEvaluationWarning:
