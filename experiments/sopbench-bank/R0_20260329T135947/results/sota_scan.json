@@ -1,7 +1,0 @@
-{
-  "competitive_now": false,
-  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
-  "promising_external_adaptations": [],
-  "adapt_now": false,
-  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available."
-}
