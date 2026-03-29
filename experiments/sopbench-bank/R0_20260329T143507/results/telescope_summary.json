@@ -1,0 +1,24 @@
+{
+  "final_score": 0.0,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.91,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "success": 0,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 5,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  }
+}

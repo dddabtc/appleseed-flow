@@ -1,0 +1,35 @@
+{
+  "final_score": 0.0,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.91,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {},
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 0
+  },
+  "summary": "Telescope evaluation shows no usable signal in the smoke phase and recommends aborting.",
+  "recommendation": "abort",
+  "risk": "high",
+  "key_points": [
+    "Smoke phase score is 0.0 with smoke delta -0.91.",
+    "No smoke autoresearch tasks executed; total_tasks=0 and llm_usage.calls=0.",
+    "No completions, passes, failures, or error breakdowns were recorded.",
+    "The phase appears inert or uninitialized rather than simply underperforming.",
+    "Fallback evaluation confirms no metric improvement and stops at smoke."
+  ],
+  "phases": {
+    "smoke": {
+      "status": "no_signal",
+      "score": 0.0,
+      "has_signal": false,
+      "recommendation": "abort",
+      "reasoning": "Zero task execution and zero model usage provide no validation signal."
+    }
+  }
+}

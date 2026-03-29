@@ -1,0 +1,100 @@
+{
+  "question_1_metric_movement": "Primary delta was +0.0079.",
+  "question_2_failure_modes": "Top failures: {'success': 123, 'constraint_violation': 4, 'dag_violation': 4, 'ordering_violation': 0, 'action_call_error': 1, 'missing_action': 2, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Partial support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "signal_strength": "moderate",
+  "recommended_next_move": "explore",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "question_1": {
+    "prompt": "Did the metric move meaningfully enough across phases to support scaling?",
+    "answer": "Yes, but only with moderate confidence. Performance stayed perfect through smoke and POC, then settled at 0.917910447761194 in full. The reported primary delta of +0.007910447761193984 indicates improvement versus the comparison baseline, but the effect size is modest rather than decisive.",
+    "evidence": {
+      "smoke_score": 1.0,
+      "poc_score": 1.0,
+      "full_score": 0.917910447761194,
+      "primary_delta": 0.007910447761193984,
+      "metric_improved": true,
+      "signal_strength": "moderate"
+    },
+    "judgment": "Qualified yes"
+  },
+  "question_2": {
+    "prompt": "What are the dominant failure modes, and are they concentrated or diffuse?",
+    "answer": "Failures are concentrated, not diffuse. Out of 11 total failures, 8 come from two categories alone: constraint violations (4) and DAG violations (4). The remaining issues are 2 missing/incomplete outcomes and 1 incorrect action call. Family concentration is also strong, especially around `pay_bill_with_credit_card`, with additional but smaller clusters in `get_loan`, `transfer_funds`, `apply_credit_card`, and `pay_loan`.",
+    "evidence": {
+      "total_failures": 11,
+      "failure_distribution": {
+        "constraint_violation": 4,
+        "dag_violation": 4,
+        "missing_action": 2,
+        "action_call_error": 1
+      },
+      "primary_failed_families": [
+        "pay_bill_with_credit_card",
+        "get_loan",
+        "transfer_funds",
+        "apply_credit_card",
+        "pay_loan"
+      ],
+      "key_weakness": "`pay_bill_with_credit_card` failed 4/5 tasks"
+    },
+    "judgment": "Concentrated failures with a clear top repair target"
+  },
+  "question_3": {
+    "prompt": "Does the evidence support the hypothesis that the system is viable for scale-readiness?",
+    "answer": "Yes, partially. The evidence supports scale-readiness in the sense that broad task coverage produced 123 successes out of 134 full-eval tasks, and both smoke and POC were perfect. However, support is conditional because the failure pattern points to specific planner and tool-path defects that could create outsized user-facing issues if left unresolved.",
+    "evidence": {
+      "full_successes": 123,
+      "full_total": 134,
+      "full_pass_rate": 0.917910447761194,
+      "smoke_result": "strong_pass",
+      "poc_result": "scale",
+      "full_result": "scale",
+      "readiness_verdict": "Scale is reasonable if the broken credit-card bill-payment path is fixed or quarantined and planner guardrails are tightened."
+    },
+    "judgment": "Partial support"
+  },
+  "question_4": {
+    "prompt": "What is the main regression or operational risk if rollout proceeds now?",
+    "answer": "The main risk is not broad unreliability but repeated failure in a few high-salience workflows, especially credit-card bill payment, combined with planner behavior that can violate graph constraints. In production, that means users may perceive the system as unreliable in specific important financial tasks even while aggregate performance looks strong.",
+    "evidence": {
+      "highest_risk_family": "pay_bill_with_credit_card",
+      "planner_risks": [
+        "dag_violation",
+        "planner stalls on multi-constraint tasks"
+      ],
+      "tooling_risk": "One argument-formatting bug in `pay_loan_v3`",
+      "negative_case_handling": "usually handled safely"
+    },
+    "judgment": "Material family-level and planner-level risk remains"
+  },
+  "question_5": {
+    "prompt": "What should be done next before broader scaling?",
+    "answer": "Proceed with targeted remediation rather than broad prompt-only iteration. The next step is to fix or quarantine the broken `pay_bill_with_credit_card` path, enforce graph-constrained tool selection to eliminate DAG violations, add better termination heuristics for planner stalls, and harden argument normalization for identification inputs. After that, rerun a focused family-level evaluation on the known weak families before expanding rollout.",
+    "evidence": {
+      "recommended_actions": [
+        "Fix or wire up `pay_bill_with_credit_card`.",
+        "Enforce graph-constrained tool selection to prevent DAG violations.",
+        "Add termination heuristics to reduce planner stalls.",
+        "Harden argument normalization for identification inputs.",
+        "Monitor family-level pass rates during rollout, especially `get_loan`, `transfer_funds`, and credit-card-payment flows."
+      ],
+      "recommended_next_move": "Targeted fixes plus focused re-evaluation"
+    },
+    "judgment": "Repair concentrated defects, then revalidate"
+  },
+  "overall_conclusion": {
+    "assessment": "The evaluation is strong enough to justify cautious scaling, but not clean enough for blind rollout. The evidence shows a capable system with concentrated defects rather than systemic weakness.",
+    "go_no_go": "Go, conditionally",
+    "conditions": [
+      "Fix or quarantine `pay_bill_with_credit_card`",
+      "Tighten planner DAG guardrails",
+      "Address termination and argument-normalization bugs",
+      "Rerun focused validation on weak families"
+    ],
+    "confidence": "moderate",
+    "caveat": "The `sample_sizes.full` field appears inconsistent with the reported 134-task full evaluation, so phase-size metadata should be treated cautiously."
+  }
+}

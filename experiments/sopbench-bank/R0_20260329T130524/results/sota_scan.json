@@ -1,0 +1,64 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "competitive_assessment": {
+    "benchmark": "SOPBench",
+    "verdict": "not_competitive_now",
+    "confidence": "medium",
+    "rationale": "Full-run score of 0.917910447761194 is strong but the observed failures remain concentrated in structural reliability categories, making the current prompt-only setup not yet SOTA-competitive."
+  },
+  "scorecard": {
+    "round_result": {
+      "smoke": 1.0,
+      "poc": 1.0,
+      "full": 0.917910447761194
+    },
+    "gate_decision": "EXPLORE",
+    "failure_distribution": {
+      "success": 123,
+      "constraint_violation": 4,
+      "dag_violation": 4,
+      "ordering_violation": 0,
+      "action_call_error": 1,
+      "missing_action": 2,
+      "unknown": 0
+    }
+  },
+  "sota_scan": {
+    "status": "no_clear_external_adaptation_identified",
+    "competitive_now": false,
+    "adapt_now": false,
+    "gap_summary": "The main gap is residual avoidable failures in constraint handling, DAG compliance, and action completeness rather than broad capability shortfall.",
+    "promising_external_adaptations": [],
+    "scan_summary": "Based on the provided fallback scan, there are no concrete external SOTA adaptations currently recommended; improving execution reliability in the existing approach appears to be the highest-leverage path."
+  },
+  "priority_gaps": [
+    {
+      "category": "constraint_violation",
+      "count": 4,
+      "priority": "high"
+    },
+    {
+      "category": "dag_violation",
+      "count": 4,
+      "priority": "high"
+    },
+    {
+      "category": "missing_action",
+      "count": 2,
+      "priority": "medium"
+    },
+    {
+      "category": "action_call_error",
+      "count": 1,
+      "priority": "medium"
+    }
+  ],
+  "bottom_line": {
+    "recommended_next_step": "continue_exploration_and_reliability_hardening",
+    "why": "The system is close enough to justify continued iteration, but not yet strong enough to claim clear SOPBench competitiveness."
+  }
+}

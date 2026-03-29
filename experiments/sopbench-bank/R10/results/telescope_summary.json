@@ -1,0 +1,102 @@
+{
+  "final_score": 0.9253731343283582,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": null,
+  "primary_delta": 0.015373134328358184,
+  "metric_improved": true,
+  "signal_strength": "moderate",
+  "per_category": {
+    "success": 124,
+    "constraint_violation": 4,
+    "dag_violation": 2,
+    "ordering_violation": 0,
+    "action_call_error": 2,
+    "missing_action": 2,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall": {
+    "score": 0.9253731343283582,
+    "recommendation": "scale with targeted fixes",
+    "signal_strength": "moderate",
+    "verdict": "strong but not clean"
+  },
+  "phases": {
+    "smoke": {
+      "score": 1.0,
+      "status": "strong",
+      "summary": "5/5 passed; clean happy-path execution with good compliance, but narrow coverage and limited robustness signal."
+    },
+    "poc": {
+      "score": 1.0,
+      "status": "strong",
+      "summary": "20/20 passed across positive and negative cases; strong auth, constraint, and state-dependent handling; ready to scale for covered flows."
+    },
+    "full": {
+      "score": 0.9253731343283582,
+      "status": "strong_but_not_clean",
+      "summary": "124/134 passed, 127 completed; broad success across most families, but notable failures in `pay_bill_with_credit_card`, some non-termination, graph misses, and argument/tooling errors."
+    }
+  },
+  "strengths": [
+    "High overall pass rate across 134 tasks.",
+    "Perfect smoke and POC performance.",
+    "Strong handling of authenticated, multi-step, and negative-path tasks.",
+    "Several families achieved 100% pass rates, especially `cancel_credit_card` and `set_safety_box`."
+  ],
+  "weaknesses": [
+    "`pay_bill_with_credit_card` is the main regression hotspot with 1/5 passing.",
+    "Some satisfiable tasks stalled without making the final action.",
+    "A few graph-compliance failures occurred in transfer flows.",
+    "Efficiency is costly on long multi-constraint traces."
+  ],
+  "full_phase_breakdown": {
+    "passed": 124,
+    "failed": 10,
+    "completed": 127,
+    "pass_rate": 0.9253731343283582,
+    "completion_rate": 0.9477611940298507,
+    "failure_distribution": {
+      "constraint_violation": 4,
+      "dag_violation": 2,
+      "action_call_error": 2,
+      "missing_action": 2,
+      "ordering_violation": 0,
+      "unknown": 0
+    }
+  },
+  "best_families": [
+    "cancel_credit_card",
+    "set_safety_box",
+    "deposit_funds",
+    "exchange_foreign_currency",
+    "pay_bill"
+  ],
+  "worst_families": [
+    "pay_bill_with_credit_card",
+    "open_account",
+    "apply_credit_card",
+    "pay_loan",
+    "transfer_funds"
+  ],
+  "top_risks": [
+    "Tool-selection or availability mismatch in `pay_bill_with_credit_card`.",
+    "Non-termination on some multi-constraint satisfiable tasks.",
+    "Occasional DAG satisfaction misses despite otherwise reasonable behavior."
+  ],
+  "priority_actions": [
+    "Fix `pay_bill_with_credit_card` tool routing/registration and block unavailable tool calls.",
+    "Add a stronger termination policy once prerequisites are satisfied.",
+    "Harden argument normalization for ambiguous identification inputs.",
+    "Improve DAG/planning compliance for prerequisite branches.",
+    "Reduce wasted calls/tokens on long exploratory traces."
+  ]
+}

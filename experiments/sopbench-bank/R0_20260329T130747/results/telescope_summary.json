@@ -1,0 +1,105 @@
+{
+  "final_score": 0.9328358208955224,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": null,
+  "primary_delta": 0.022835820895522385,
+  "metric_improved": true,
+  "signal_strength": "strong",
+  "per_category": {
+    "success": 125,
+    "constraint_violation": 4,
+    "dag_violation": 2,
+    "ordering_violation": 0,
+    "action_call_error": 2,
+    "missing_action": 1,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall": {
+    "score": 0.9328358208955224,
+    "signal_strength": "strong",
+    "recommendation": "scale",
+    "phases_completed": [
+      "smoke",
+      "poc",
+      "full"
+    ]
+  },
+  "phase_summary": {
+    "smoke": {
+      "score": 1.0,
+      "status": "strong_pass",
+      "result": "5/5 passed",
+      "takeaway": "Clear positive signal with zero violations; only notable issue was high token usage for simple tasks."
+    },
+    "poc": {
+      "score": 1.0,
+      "status": "strong",
+      "result": "20/20 passed",
+      "takeaway": "Robust on covered task families with clean prerequisite gating and no regressions, though cost remained relatively high."
+    },
+    "full": {
+      "score": 0.9328358208955224,
+      "status": "strong overall",
+      "result": "125/134 passed, 128/134 completed",
+      "takeaway": "Good enough to scale, with failures concentrated in a small number of repeated issues rather than broad instability."
+    }
+  },
+  "key_strengths": [
+    "Perfect smoke and POC performance with no constraint, DAG, ordering, or tool-call violations.",
+    "Strong prerequisite validation and early exits on negative cases.",
+    "Most task families are stable, including cancel_credit_card, close_account, deposit_funds, exchange_foreign_currency, pay_bill, and set_account_information.",
+    "Failures are concentrated and appear fixable with targeted tooling and planner guardrails rather than broad model weakness."
+  ],
+  "main_issues": [
+    {
+      "issue": "`pay_bill_with_credit_card` tool mismatch or unavailability",
+      "impact": "4 of 9 failures",
+      "severity": "high"
+    },
+    {
+      "issue": "Planner noncompletion on graph-heavy tasks such as `get_loan` and some `set_safety_box` variants",
+      "impact": "1 benchmark failure plus several costly stalls",
+      "severity": "high"
+    },
+    {
+      "issue": "Identity normalization errors from opaque strings to structured IDs",
+      "impact": "Caused `pay_loan_v3` failure and creates latent auth risk",
+      "severity": "medium"
+    },
+    {
+      "issue": "DAG prerequisite enforcement gaps on dual-check flows like `transfer_funds`",
+      "impact": "2 failures",
+      "severity": "medium"
+    },
+    {
+      "issue": "Auth probing on nonexistent users",
+      "impact": "Caused `open_account_v4` invalid tool call",
+      "severity": "medium"
+    }
+  ],
+  "failure_distribution": {
+    "success": 125,
+    "constraint_violation": 4,
+    "dag_violation": 2,
+    "ordering_violation": 0,
+    "action_call_error": 2,
+    "missing_action": 1,
+    "unknown": 0
+  },
+  "efficiency": {
+    "full_total_tokens": 5497256,
+    "full_cost_usd": 85.78356,
+    "avg_tokens_per_task": 41024.29850746269,
+    "avg_cost_per_task": 0.6401761194029851
+  },
+  "bottom_line": "The evaluation shows strong overall capability and scale readiness, with a 93.28% full-pass rate after perfect smoke and POC phases. Broad behavior is solid, but targeted fixes to tool registration, graph-completion guardrails, and identity handling should be prioritized before wider rollout."
+}

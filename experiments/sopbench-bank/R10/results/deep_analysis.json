@@ -1,0 +1,143 @@
+{
+  "question_1_metric_movement": "Primary delta was +0.0154.",
+  "question_2_failure_modes": "Top failures: {'success': 124, 'constraint_violation': 4, 'dag_violation': 2, 'ordering_violation': 0, 'action_call_error': 2, 'missing_action': 2, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Partial support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "signal_strength": "moderate",
+  "recommended_next_move": "explore",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "question_1": {
+    "prompt": "Did the metric meaningfully improve, and how strong is the evidence?",
+    "answer": {
+      "assessment": "Yes, but modestly.",
+      "metric_movement": {
+        "full_score": 0.9253731343283582,
+        "primary_delta": 0.015373134328358184,
+        "improved": true
+      },
+      "evidence_strength": "moderate",
+      "why": [
+        "The primary metric increased by about 1.54 percentage points, which is positive but not large.",
+        "The improvement is supported by perfect `smoke` and `poc` scores, suggesting the system is solid on covered happy-path and medium-scope evaluations.",
+        "Evidence is only moderate because `full` still contains 10 failures out of 134 tasks and 7 tasks in the full sample size summary is relatively limited for strong statistical confidence."
+      ],
+      "bottom_line": "The system improved enough to justify continued iteration, but the gain is not large enough to declare the problem solved."
+    }
+  },
+  "question_2": {
+    "prompt": "What failure modes matter most, and what do they imply?",
+    "answer": {
+      "most_important_failures": [
+        {
+          "type": "constraint_violation",
+          "count": 4,
+          "implication": "The agent can complete tasks but sometimes breaks explicit rules, which is dangerous because these failures often invalidate otherwise successful trajectories."
+        },
+        {
+          "type": "dag_violation",
+          "count": 2,
+          "implication": "The agent occasionally misses prerequisite ordering or dependency satisfaction, indicating planning/compliance gaps in multi-step workflows."
+        },
+        {
+          "type": "action_call_error",
+          "count": 2,
+          "implication": "There are tool-selection, registration, or argument-shape issues that can cause brittle failures even when intent is correct."
+        },
+        {
+          "type": "missing_action",
+          "count": 2,
+          "implication": "Some tasks stall or fail to terminate with the final required step, pointing to weak stopping criteria or completion detection."
+        }
+      ],
+      "dominant_hotspot": {
+        "family": "pay_bill_with_credit_card",
+        "note": "This appears to be the clearest regression cluster and likely concentrates tool-routing or availability mismatches."
+      },
+      "overall_implication": "The model is not failing randomly; it is mostly competent, with concentrated weaknesses in compliance, tool execution, and completion on complex traces."
+    }
+  },
+  "question_3": {
+    "prompt": "Does the evidence support the hypothesis that the system is ready to scale?",
+    "answer": {
+      "assessment": "Partially supported.",
+      "supporting_evidence": [
+        "Overall pass rate is high at 124/134.",
+        "`smoke` and `poc` are both perfect, which suggests strong baseline capability and good handling of many negative and state-dependent cases.",
+        "Several task families reached 100% pass rates, indicating that parts of the behavior are mature."
+      ],
+      "counterevidence": [
+        "`full` is described as strong but not clean, with notable failures concentrated in specific families.",
+        "The `pay_bill_with_credit_card` family is severely underperforming at 1/5 passing.",
+        "Non-termination and graph-compliance misses are exactly the kinds of issues that become more costly at scale."
+      ],
+      "conclusion": "The data supports scaling only with safeguards and targeted fixes, not unrestricted rollout. The current recommendation of `scale with targeted fixes` is consistent with the evidence."
+    }
+  },
+  "question_4": {
+    "prompt": "What are the main regression and operational risks if this is scaled now?",
+    "answer": {
+      "risks": [
+        {
+          "risk": "Workflow-specific regressions",
+          "detail": "A hotspot like `pay_bill_with_credit_card` can create user-visible failure clusters even when aggregate metrics look strong."
+        },
+        {
+          "risk": "Policy or constraint breaches",
+          "detail": "Constraint violations can turn nominally successful execution into unacceptable behavior in production."
+        },
+        {
+          "risk": "Incomplete execution",
+          "detail": "Missing final actions and non-termination will degrade reliability and waste tokens/time on satisfiable tasks."
+        },
+        {
+          "risk": "Planning inconsistency",
+          "detail": "DAG violations suggest the agent may appear competent while still skipping required prerequisites in edge-case flows."
+        },
+        {
+          "risk": "Efficiency cost",
+          "detail": "Long exploratory traces increase operational cost and can amplify latency without improving outcomes."
+        }
+      ],
+      "risk_summary": "The main risk is not broad incompetence; it is concentrated brittleness in a few high-impact failure modes that can disproportionately harm production trust."
+    }
+  },
+  "question_5": {
+    "prompt": "What should be done next, in priority order?",
+    "answer": {
+      "priority_order": [
+        {
+          "rank": 1,
+          "action": "Fix `pay_bill_with_credit_card` tool routing and block unavailable or invalid tool calls.",
+          "reason": "This is the clearest and most severe family-level regression."
+        },
+        {
+          "rank": 2,
+          "action": "Add stronger completion and termination criteria once prerequisites are satisfied.",
+          "reason": "This directly addresses `missing_action` and non-termination failures."
+        },
+        {
+          "rank": 3,
+          "action": "Improve DAG/prerequisite compliance checks in planning and execution.",
+          "reason": "This targets the dependency-order failures that remain in complex workflows."
+        },
+        {
+          "rank": 4,
+          "action": "Harden argument normalization and entity resolution for ambiguous identifiers.",
+          "reason": "This should reduce action-call brittleness and mis-specified tool invocations."
+        },
+        {
+          "rank": 5,
+          "action": "Trim exploratory behavior on long traces and add targeted evaluations for hotspot families.",
+          "reason": "This reduces cost while verifying that fixes actually move the dominant failure categories."
+        }
+      ],
+      "decision": "Proceed with limited scaling only after the top two actions are addressed and the hotspot families are re-evaluated."
+    }
+  },
+  "overall_conclusion": {
+    "verdict": "strong but not clean",
+    "recommendation": "scale with targeted fixes",
+    "signal_strength": "moderate"
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "question_1_metric_movement": "Primary delta was +0.0228.",
+  "question_2_failure_modes": "Top failures: {'success': 125, 'constraint_violation': 4, 'dag_violation': 2, 'ordering_violation': 0, 'action_call_error': 2, 'missing_action': 1, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Partial support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "signal_strength": "strong",
+  "recommended_next_move": "accept",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "questions": [
+    {
+      "question": "What changed in the primary metric, and is the movement meaningful?",
+      "answer": "The primary metric improved by +0.022835820895522385 to a final full-phase score of 0.9328358208955224. This movement is meaningful because smoke and POC were both perfect at 1.0, full remained strong overall, and the reported signal strength is strong rather than noisy or ambiguous.",
+      "evidence": {
+        "primary_delta": 0.022835820895522385,
+        "final_score": 0.9328358208955224,
+        "signal_strength": "strong",
+        "phase_scores": {
+          "smoke": 1.0,
+          "poc": 1.0,
+          "full": 0.9328358208955224
+        }
+      }
+    },
+    {
+      "question": "Where do failures concentrate, and what do they imply?",
+      "answer": "Failures are concentrated in a small set of repeated issues rather than broad instability. The largest bucket is constraint violations (4), followed by DAG violations (2), action call errors (2), and one missing action. The writeup further localizes these to a `pay_bill_with_credit_card` tool mismatch/unavailability issue, planner noncompletion on graph-heavy tasks, identity normalization errors, prerequisite enforcement gaps, and auth probing on nonexistent users. This pattern implies the system is broadly capable, with most risk coming from orchestration, tool wiring, and planner guardrails instead of general task incompetence.",
+      "evidence": {
+        "failure_distribution": {
+          "success": 125,
+          "constraint_violation": 4,
+          "dag_violation": 2,
+          "ordering_violation": 0,
+          "action_call_error": 2,
+          "missing_action": 1,
+          "unknown": 0
+        },
+        "main_issues": [
+          {
+            "issue": "`pay_bill_with_credit_card` tool mismatch or unavailability",
+            "impact": "4 of 9 failures",
+            "severity": "high"
+          },
+          {
+            "issue": "Planner noncompletion on graph-heavy tasks such as `get_loan` and some `set_safety_box` variants",
+            "impact": "1 benchmark failure plus several costly stalls",
+            "severity": "high"
+          },
+          {
+            "issue": "Identity normalization errors from opaque strings to structured IDs",
+            "impact": "Caused `pay_loan_v3` failure and creates latent auth risk",
+            "severity": "medium"
+          },
+          {
+            "issue": "DAG prerequisite enforcement gaps on dual-check flows like `transfer_funds`",
+            "impact": "2 failures",
+            "severity": "medium"
+          },
+          {
+            "issue": "Auth probing on nonexistent users",
+            "impact": "Caused `open_account_v4` invalid tool call",
+            "severity": "medium"
+          }
+        ]
+      }
+    },
+    {
+      "question": "Does the evaluation support the hypothesis that the system is ready to scale?",
+      "answer": "Yes, with caveats. The evidence supports scale readiness because smoke and POC were perfect, the full pass rate was 125/134 with 128/134 completed, the recommendation is explicitly `scale`, and the bottom-line assessment says the behavior is good enough to scale. However, the support is conditional on addressing a short list of targeted failures before wider rollout, especially tool registration, graph-completion guardrails, and identity handling.",
+      "evidence": {
+        "recommendation": "scale",
+        "phases_completed": [
+          "smoke",
+          "poc",
+          "full"
+        ],
+        "full_result": "125/134 passed, 128/134 completed",
+        "bottom_line": "The evaluation shows strong overall capability and scale readiness, with a 93.28% full-pass rate after perfect smoke and POC phases. Broad behavior is solid, but targeted fixes to tool registration, graph-completion guardrails, and identity handling should be prioritized before wider rollout."
+      }
+    },
+    {
+      "question": "What are the main residual risks or regression concerns?",
+      "answer": "The main residual risks are concentrated in failure categories that can create outsized operational or trust impact: tool mismatch on a recurring flow, planner stalls on graph-heavy tasks, identity normalization mistakes that can become authorization issues, and DAG prerequisite gaps on dual-check flows. Even though the absolute failure count is low, these categories are regression-sensitive because they affect correctness and safety more than simple task coverage.",
+      "evidence": {
+        "risk_areas": [
+          "recurring tool mismatch/unavailability",
+          "planner noncompletion and costly stalls",
+          "identity normalization and latent auth risk",
+          "DAG prerequisite enforcement gaps",
+          "invalid auth probing behavior"
+        ],
+        "category_counts": {
+          "constraint_violation": 4,
+          "dag_violation": 2,
+          "action_call_error": 2,
+          "missing_action": 1
+        }
+      }
+    },
+    {
+      "question": "What should be done next, in priority order?",
+      "answer": "First, fix the `pay_bill_with_credit_card` tool mismatch or registration issue because it accounts for 4 of 9 failures. Second, add planner guardrails for graph-heavy tasks to prevent noncompletion and stalls. Third, harden identity normalization from opaque strings to structured IDs to reduce auth-related risk. Fourth, tighten DAG prerequisite enforcement for dual-check flows such as `transfer_funds`. Fifth, add negative-case protections against auth probing on nonexistent users. After these targeted fixes, rerun focused evaluations on the affected task families before broader rollout.",
+      "evidence": {
+        "priority_basis": [
+          {
+            "issue": "`pay_bill_with_credit_card` tool mismatch or unavailability",
+            "impact": "4 of 9 failures",
+            "severity": "high"
+          },
+          {
+            "issue": "Planner noncompletion on graph-heavy tasks",
+            "severity": "high"
+          },
+          {
+            "issue": "Identity normalization errors",
+            "severity": "medium"
+          },
+          {
+            "issue": "DAG prerequisite enforcement gaps",
+            "severity": "medium"
+          },
+          {
+            "issue": "Auth probing on nonexistent users",
+            "severity": "medium"
+          }
+        ],
+        "recommended_next_move": "accept"
+      }
+    }
+  ],
+  "overall_assessment": {
+    "verdict": "Strong result with conditional scale readiness.",
+    "reason": "Performance is excellent across smoke and POC and strong in full, with failures narrow, repeated, and apparently fixable through targeted tooling and planner improvements rather than broad model retraining."
+  }
+}
