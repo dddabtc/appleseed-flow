@@ -430,6 +430,7 @@ class EvaluateFn:
         pricing: LLMPricing | None = None,
         api_key: str = "",
         progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        task_ids: list[str] | None = None,
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
@@ -445,10 +446,21 @@ class EvaluateFn:
         self._current_hypothesis: dict[str, Any] = {}
         self.pricing = pricing or LLMPricing()
         self.progress_callback = progress_callback
+        self.task_ids = set(task_ids or [])
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
         self._flat_tasks = flatten_tasks(self._all_tasks)
+        if self.task_ids:
+            normalized_ids = {str(t).strip() for t in self.task_ids if str(t).strip()}
+
+            def _matches_task_filter(task: dict[str, Any]) -> bool:
+                task_name = str(task.get("task_name", ""))
+                variant_index = task.get("variant_index")
+                variant_key = f"{task_name}_v{variant_index}" if variant_index is not None else task_name
+                return task_name in normalized_ids or variant_key in normalized_ids
+
+            self._flat_tasks = [t for t in self._flat_tasks if _matches_task_filter(t)]
         logger.info(
             "EvaluateFn initialized: %d task names, %d variants",
             len(self._all_tasks),
@@ -821,6 +833,7 @@ def make_evaluate_fn(
     pricing: LLMPricing | None = None,
     api_key: str = "",
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
+    task_ids: list[str] | None = None,
 ) -> EvaluateFn:
     """Factory function to create an evaluate_fn for InnerLoop.
 
@@ -847,6 +860,7 @@ def make_evaluate_fn(
         pricing=pricing,
         api_key=api_key,
         progress_callback=progress_callback,
+        task_ids=task_ids,
     )
 
 

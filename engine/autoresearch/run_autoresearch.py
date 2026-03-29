@@ -48,6 +48,7 @@ def main() -> None:
     parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="LLM API base URL")
     parser.add_argument("--api-key", default="", help="API key for OpenAI-compatible endpoints")
     parser.add_argument("--tasks-path", default="data/bank_tasks.json", help="Bank tasks JSON path")
+    parser.add_argument("--task-ids", default="", help="Comma-separated task_name filters (e.g. open_account,deposit_funds)")
     parser.add_argument("--benchmark-name", default=None,
                         help="Benchmark name for artifacts (default: sopbench-<tasks stem>)")
     parser.add_argument("--max-rounds", type=int, default=20, help="Maximum autoresearch rounds")
@@ -104,6 +105,8 @@ def main() -> None:
         wire_ollama(model=llm_model, api_base=llm_url, think=args.think)
         print(f"🔗 LLM: Ollama {llm_model} @ {llm_url}")
 
+    task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
+
     eval_fn = make_evaluate_fn(
         llm_url=args.api_base,
         llm_model=llm_model,
@@ -115,6 +118,7 @@ def main() -> None:
         agent_max_tool_calls=10,
         pricing=pricing,
         api_key=api_key,
+        task_ids=task_ids,
     )
 
     runtime = AutoresearchRuntime(
