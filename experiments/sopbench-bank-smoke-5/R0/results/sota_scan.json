@@ -5,7 +5,8 @@
   "adapt_now": false,
   "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
   "round_result": {
-    "smoke": 0.8
+    "smoke": 0.8,
+    "poc": 0.8
   },
   "gate_decision": "REJECT",
   "failure_distribution": {

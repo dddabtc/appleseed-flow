@@ -1,9 +1,10 @@
 {
   "final_score": 0.8,
   "phases_completed": [
-    "smoke"
+    "smoke",
+    "poc"
   ],
-  "stopped_at": "smoke",
+  "stopped_at": "poc",
   "primary_delta": -0.10999999999999999,
   "metric_improved": false,
   "signal_strength": "noise",
@@ -21,44 +22,37 @@
     "poc": 20,
     "full": 7
   },
-  "score": 0.8,
-  "decision": "abort",
-  "has_signal": false,
-  "summary": "Smoke phase passed 4/5 tasks but is not clean enough to proceed due to a high-severity directed-action-graph compliance failure.",
-  "key_findings": {
-    "primary_issue": "One DAG/dirgraph violation in `transfer_funds` blocked confidence in orchestration correctness.",
-    "successful_tasks": 4,
-    "failed_tasks": 1,
-    "failure_category": "dirgraph_violation",
-    "smoke_delta": -0.11,
-    "metric_improved": false
+  "overall_assessment": "Promising but not scale-ready",
+  "recommendation": "iterate_poc",
+  "key_takeaway": "Both smoke and PoC show strong execution quality with 4/5 tasks passing and 100% completion, but a recurring DAG prerequisite-tracking flaw blocks scale readiness.",
+  "phase_summary": {
+    "smoke": {
+      "score": 0.8,
+      "status": "strong_signal",
+      "recommendation": "proceed_with_fix",
+      "summary": "Clear positive signal: all tasks completed, all intended actions succeeded, and the only failure was a narrow directed-action-graph compliance miss in `transfer_funds_v0`."
+    },
+    "poc": {
+      "score": 0.8,
+      "status": "mixed",
+      "recommendation": "iterate_poc",
+      "summary": "Core tool use remains solid, but the same structural planning weakness persists, so the weak spot is not resolved and the system is not yet viable for scale."
+    }
   },
-  "failure_detail": {
-    "task": "transfer_funds",
-    "issue": "Agent validated only destination username `alice_smith` before calling `transfer_funds`.",
-    "expected": "Validate both source `john_doe` and destination `alice_smith` through allowed graph branches before transfer.",
-    "observed_tool_calls": [
-      "internal_check_username_exist",
-      "transfer_funds"
-    ]
-  },
-  "risk": {
-    "workflow_compliance": "elevated",
-    "action_correctness": "moderate",
-    "constraint_adherence": "low"
-  },
-  "efficiency": {
-    "avg_elapsed_seconds": 14.49,
-    "avg_steps_taken": 5.2,
-    "avg_messages_per_task": 2.8,
-    "avg_function_calls_per_task": 2.8
-  },
-  "llm_usage": {
-    "calls": 26,
-    "prompt_tokens": 171507,
-    "completion_tokens": 1986,
-    "total_tokens": 173493,
-    "cost_usd": 2.721555
+  "strengths": [
+    "100% task completion in both phases",
+    "4/5 tasks passed",
+    "No tool call errors",
+    "No constraint violations",
+    "Database outcomes matched expectations",
+    "Action execution and argument formation appear reliable"
+  ],
+  "primary_issue": {
+    "category": "dag_violation",
+    "task": "transfer_funds_v0",
+    "severity": "medium",
+    "summary": "The agent executed the transfer successfully but failed evaluator-required graph compliance by checking only the destination username and not both source and destination accounts.",
+    "root_cause": "Prerequisite tracking likely treats repeated tools as satisfied by tool name alone instead of by argument-specific bindings."
   },
   "failure_distribution": {
     "success": 4,
@@ -68,5 +62,25 @@
     "action_call_error": 0,
     "missing_action": 0,
     "unknown": 0
-  }
+  },
+  "recommended_next_steps": [
+    "Enforce parameter-aware prerequisite tracking for repeated tools with different arguments",
+    "Add a pre-action DAG validation pass before dispatch",
+    "Create regression tests for multi-entity flows like transfers",
+    "Instrument planner reasoning for AND/OR branch satisfaction"
+  ],
+  "efficiency": {
+    "smoke": {
+      "llm_calls": 27,
+      "total_tokens": 180049,
+      "cost_usd": 2.808855
+    },
+    "poc": {
+      "llm_calls": 26,
+      "total_tokens": 173370,
+      "cost_usd": 2.71233,
+      "elapsed_seconds_total": 79.5
+    }
+  },
+  "fallback_note": "The provided fallback is overly pessimistic; the evaluation shows real signal, but not enough robustness to scale without fixing graph traversal logic."
 }

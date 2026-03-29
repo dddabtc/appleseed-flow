@@ -1,0 +1,78 @@
+{
+  "total_tokens": 26930,
+  "total_cost_usd": 0.18475,
+  "calls": [
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 476,
+      "completion_tokens": 924,
+      "total_tokens": 1400,
+      "cost_usd": 0.01505,
+      "timestamp": "2026-03-29T11:30:19Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 381,
+      "completion_tokens": 3608,
+      "total_tokens": 3989,
+      "cost_usd": 0.055073,
+      "timestamp": "2026-03-29T11:31:26Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 362,
+      "completion_tokens": 91,
+      "total_tokens": 453,
+      "cost_usd": 0.00227,
+      "timestamp": "2026-03-29T11:34:04Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 362,
+      "completion_tokens": 97,
+      "total_tokens": 459,
+      "cost_usd": 0.00236,
+      "timestamp": "2026-03-29T11:34:06Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 1147,
+      "completion_tokens": 893,
+      "total_tokens": 2040,
+      "cost_usd": 0.016262,
+      "timestamp": "2026-03-29T11:34:23Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 954,
+      "completion_tokens": 310,
+      "total_tokens": 1264,
+      "cost_usd": 0.007035,
+      "timestamp": "2026-03-29T11:34:31Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 1122,
+      "completion_tokens": 273,
+      "total_tokens": 1395,
+      "cost_usd": 0.0069,
+      "timestamp": "2026-03-29T11:34:38Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 6400,
+      "completion_tokens": 2645,
+      "total_tokens": 9045,
+      "cost_usd": 0.055675,
+      "timestamp": "2026-03-29T11:35:38Z"
+    },
+    {
+      "model": "gpt-5.4",
+      "prompt_tokens": 6332,
+      "completion_tokens": 553,
+      "total_tokens": 6885,
+      "cost_usd": 0.024125,
+      "timestamp": "2026-03-29T11:35:48Z"
+    }
+  ]
+}

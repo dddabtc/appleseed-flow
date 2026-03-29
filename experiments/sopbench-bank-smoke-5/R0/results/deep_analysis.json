@@ -1,17 +1,17 @@
 {
   "question_1_metric_movement": {
-    "answer": "Performance moved negatively: the primary delta is -0.11 and the smoke score is 0.80, so the system regressed rather than improved.",
+    "answer": "Performance is flat-to-slightly worse rather than improved. The primary delta is -0.11, smoke scored 0.8, PoC scored 0.8, and `metric_improved` is false.",
     "evidence": {
       "smoke_score": 0.8,
+      "poc_score": 0.8,
       "primary_delta": -0.10999999999999999,
       "metric_improved": false,
-      "decision": "abort",
-      "has_signal": false
+      "signal_strength": "noise"
     },
-    "interpretation": "The smoke pass rate is decent at 4/5, but the negative delta and lack of signal mean this result should not be treated as progress."
+    "interpretation": "There is positive capability signal, but no demonstrated improvement across phases. The unchanged headline score plus negative delta suggests the PoC did not resolve the limiting issue."
   },
   "question_2_failure_modes": {
-    "answer": "The only observed failure mode is a high-severity DAG compliance violation, concentrated in 1 of 5 smoke tasks.",
+    "answer": "The dominant failure mode is a DAG prerequisite-tracking error, not execution reliability. There was 1 `dag_violation` and 0 constraint, ordering, action-call, or missing-action failures.",
     "evidence": {
       "failure_distribution": {
         "success": 4,
@@ -22,62 +22,64 @@
         "missing_action": 0,
         "unknown": 0
       },
-      "failed_task": "transfer_funds",
-      "failure_category": "dirgraph_violation"
-    },
-    "interpretation": "This is not a broad reliability collapse; it is a targeted orchestration/control-flow defect. However, because the failed category is workflow-structural, it justifies stopping early."
-  },
-  "question_3_hypothesis_support": {
-    "answer": "Support for any positive hypothesis is weak to absent.",
-    "evidence": {
-      "signal_strength": "noise",
-      "has_signal": false,
-      "summary": "Smoke phase passed 4/5 tasks but is not clean enough to proceed due to a high-severity directed-action-graph compliance failure."
-    },
-    "interpretation": "The data does not support scaling or claiming improvement. At best, it suggests partial task competence coexisting with a blocking orchestration flaw."
-  },
-  "question_4_regression_and_risk": {
-    "answer": "Risk is elevated primarily in workflow compliance, with moderate action-correctness risk and low constraint-adherence risk.",
-    "evidence": {
-      "risk": {
-        "workflow_compliance": "elevated",
-        "action_correctness": "moderate",
-        "constraint_adherence": "low"
-      },
-      "failure_detail": {
-        "task": "transfer_funds",
-        "issue": "Agent validated only destination username `alice_smith` before calling `transfer_funds`.",
-        "expected": "Validate both source `john_doe` and destination `alice_smith` through allowed graph branches before transfer."
+      "primary_issue": {
+        "category": "dag_violation",
+        "task": "transfer_funds_v0",
+        "severity": "medium",
+        "summary": "The agent executed the transfer successfully but failed evaluator-required graph compliance by checking only the destination username and not both source and destination accounts.",
+        "root_cause": "Prerequisite tracking likely treats repeated tools as satisfied by tool name alone instead of by argument-specific bindings."
       }
     },
-    "interpretation": "The central regression risk is unsafe or noncompliant sequencing of tool calls. Even with otherwise good task success, this failure type is severe because it undermines orchestration correctness."
+    "interpretation": "This is a structural planning/validation flaw. The agent can complete tasks and use tools correctly, but it fails when prerequisite satisfaction depends on parameter-specific repeated actions."
+  },
+  "question_3_hypothesis_support": {
+    "answer": "The evidence supports a narrow hypothesis of strong action execution with weak graph/planning compliance, but it does not support readiness to scale.",
+    "evidence": {
+      "overall_assessment": "Promising but not scale-ready",
+      "recommendation": "iterate_poc",
+      "key_takeaway": "Both smoke and PoC show strong execution quality with 4/5 tasks passing and 100% completion, but a recurring DAG prerequisite-tracking flaw blocks scale readiness.",
+      "strengths": [
+        "100% task completion in both phases",
+        "4/5 tasks passed",
+        "No tool call errors",
+        "No constraint violations",
+        "Database outcomes matched expectations",
+        "Action execution and argument formation appear reliable"
+      ]
+    },
+    "interpretation": "The system appears operationally competent at tool use and task completion, so there is real signal. But the repeated persistence of the same structural flaw weakens confidence that additional scale will hold up without targeted fixes."
+  },
+  "question_4_regression_and_risk": {
+    "answer": "Yes, there is meaningful regression risk because the same failure persisted from smoke into PoC. The risk is concentrated in multi-entity workflows that require parameter-aware prerequisite checks.",
+    "evidence": {
+      "smoke_summary": "Clear positive signal: all tasks completed, all intended actions succeeded, and the only failure was a narrow directed-action-graph compliance miss in `transfer_funds_v0`.",
+      "poc_summary": "Core tool use remains solid, but the same structural planning weakness persists, so the weak spot is not resolved and the system is not yet viable for scale.",
+      "stopped_at": "poc",
+      "primary_issue_severity": "medium"
+    },
+    "interpretation": "This is less a broad regression in capability than an unresolved bottleneck. Because it repeats across phases, it is likely systematic and could surface more often as workflow complexity increases."
   },
   "question_5_next_action": {
-    "answer": "Do not scale beyond smoke yet; refine prompt/tool-use guidance specifically around precondition validation and DAG branch compliance, then rerun smoke.",
+    "answer": "Do not scale yet; iterate on PoC with a focused fix for parameter-aware DAG validation and repeated-tool prerequisite tracking.",
     "evidence": {
-      "recommended_direction": "explore",
-      "fallback_next_action": "Refine prompt and tool-use guidance before scaling further.",
-      "observed_tool_calls": [
-        "internal_check_username_exist",
-        "transfer_funds"
+      "recommendation": "iterate_poc",
+      "recommended_next_steps": [
+        "Enforce parameter-aware prerequisite tracking for repeated tools with different arguments",
+        "Add a pre-action DAG validation pass before dispatch",
+        "Create regression tests for multi-entity flows like transfers",
+        "Instrument planner reasoning for AND/OR branch satisfaction"
       ],
-      "missing_expected_behavior": "Validate both source and destination usernames before transfer."
+      "fallback_note": "The provided fallback is overly pessimistic; the evaluation shows real signal, but not enough robustness to scale without fixing graph traversal logic."
     },
-    "interpretation": "The most leveraged next step is a targeted fix for the `transfer_funds` workflow: enforce explicit validation of both endpoints before allowing the transfer action, then confirm the violation disappears in a repeat smoke run."
+    "interpretation": "The highest-leverage move is a targeted architecture/planner fix rather than prompt tuning alone. Once fixed, rerun transfer-like multi-entity tasks to confirm the issue is eliminated before broader scale testing."
   },
   "signal_strength": "noise",
   "recommended_next_move": "explore",
   "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
-  "overall_assessment": {
-    "status": "abort",
-    "bottom_line": "Smoke performance is superficially acceptable but operationally insufficient because 1 high-severity DAG violation blocks confidence in safe orchestration.",
-    "supporting_metrics": {
-      "successful_tasks": 4,
-      "failed_tasks": 1,
-      "avg_elapsed_seconds": 14.49,
-      "avg_steps_taken": 5.2,
-      "avg_function_calls_per_task": 2.8,
-      "llm_cost_usd": 2.721555
-    }
+  "overall_conclusion": {
+    "assessment": "Promising but not scale-ready",
+    "decision": "iterate_poc",
+    "confidence": "moderate",
+    "one_sentence_summary": "The system shows strong execution reliability and complete task coverage, but a recurring parameter-insensitive DAG prerequisite bug remains the gating issue for scale readiness."
   }
 }
