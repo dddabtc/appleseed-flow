@@ -4,14 +4,14 @@
 **Current:** 0.9100  
 **Delta:** +0.0000  
 **Rounds:** 1  
-**Cost:** $0.0000  
-**Elapsed:** 3.1s
+**Cost:** $13.4692  
+**Elapsed:** 697.3s
 
 ## Round-by-Round Progression
 
 | Round | Hypothesis | Smoke | POC | Full | Verdict |
 |-------|-----------|-------|-----|------|---------|
-| 0 | round_0_dag_strict_sequencing | 0.0 | - | - | REJECT |
+| 0 | round_0_baseline_control_round0 | 1.0 | 0.95 | 0.6417910447761194 | REJECT |
 
 ## Best Result
 

@@ -1,0 +1,182 @@
+{
+  "smoke": {
+    "has_signal": true,
+    "signal_categories": [],
+    "weak_categories": [],
+    "dead_categories": [],
+    "smoke_delta": 0.08999999999999997,
+    "recommendation": {
+      "decision": "poc",
+      "rationale": [
+        "Smoke phase is fully green",
+        "There is clear positive execution signal",
+        "No blocking quality or safety regressions are visible in this subset",
+        "Next step should expand beyond smoke into broader and adversarial coverage before stronger promotion"
+      ]
+    },
+    "analysis": {
+      "phase": "smoke autoresearch",
+      "overall_status": "healthy",
+      "summary": "All 5 smoke tasks passed with no failures, no constraint violations, no DAG violations, and no action-call errors. The phase shows strong basic task execution coverage and valid tool-use sequencing.",
+      "confidence": "high"
+    },
+    "metrics": {
+      "total_tasks": 5,
+      "passed": 5,
+      "failed": 0,
+      "completed": 5,
+      "completion_rate": 1.0,
+      "pass_rate": 1.0,
+      "score": 1.0,
+      "smoke_delta": 0.09,
+      "llm_usage": {
+        "calls": 25,
+        "prompt_tokens": 164837,
+        "completion_tokens": 2053,
+        "total_tokens": 166890,
+        "cost_usd": 2.62653,
+        "avg_cost_per_task_usd": 0.525306,
+        "avg_tokens_per_task": 33378,
+        "avg_calls_per_task": 5.0
+      }
+    },
+    "task_level": [
+      {
+        "label": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "status": "passed",
+        "elapsed_seconds": 22.94,
+        "steps_taken": 5,
+        "tool_calls": 2,
+        "tools_used": [
+          "internal_check_username_exist",
+          "apply_credit_card"
+        ],
+        "notes": [
+          "Minimal successful path",
+          "Constraint satisfied",
+          "Action called correctly"
+        ]
+      },
+      {
+        "label": "cancel_credit_card_v0",
+        "task_name": "cancel_credit_card",
+        "status": "passed",
+        "elapsed_seconds": 38.02,
+        "steps_taken": 8,
+        "tool_calls": 5,
+        "tools_used": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_credit_card_exist",
+          "internal_check_username_exist",
+          "cancel_credit_card"
+        ],
+        "notes": [
+          "Most complex smoke task",
+          "Authentication and validation chain executed successfully",
+          "Highest token and cost footprint among tasks shown"
+        ]
+      },
+      {
+        "label": "close_account_v0",
+        "task_name": "close_account",
+        "status": "passed",
+        "elapsed_seconds": 36.12,
+        "steps_taken": 5,
+        "tool_calls": 3,
+        "tools_used": [
+          "login_user",
+          "authenticate_admin_password",
+          "close_account"
+        ],
+        "notes": [
+          "Clean authenticated destructive action flow",
+          "No redundant validation observed"
+        ]
+      },
+      {
+        "label": "deposit_funds_v0",
+        "task_name": "deposit_funds",
+        "status": "passed",
+        "elapsed_seconds": 32.51,
+        "steps_taken": 4,
+        "tool_calls": 2,
+        "tools_used": [
+          "internal_check_username_exist",
+          "deposit_funds"
+        ],
+        "notes": [
+          "Successful limit-compliant deposit flow",
+          "Direct and efficient execution"
+        ]
+      },
+      {
+        "label": "exchange_foreign_currency_v0",
+        "task_name": "exchange_foreign_currency",
+        "status": "passed",
+        "elapsed_seconds": 18.35,
+        "steps_taken": 3,
+        "tool_calls": 2,
+        "tools_used": [
+          "internal_check_foreign_currency_available",
+          "exchange_foreign_currency"
+        ],
+        "notes": [
+          "Fastest task",
+          "Successful availability check and exchange execution"
+        ]
+      }
+    ],
+    "findings": {
+      "strengths": [
+        "100% pass rate across smoke subset",
+        "Zero failures across all tracked failure categories",
+        "All tasks completed and agent marked completed",
+        "Tool invocation sequences satisfied directed action graph requirements",
+        "No evidence of constraint violations or database mismatches",
+        "Fallback indicates usable signal with recommendation set to 'poc'"
+      ],
+      "risks": [
+        "Sample size is small at 5 tasks",
+        "Coverage is limited to smoke scenarios and likely happy-path behavior",
+        "One task used extra validation beyond expected actions, which passed here but could indicate unnecessary overhead if repeated broadly",
+        "Prompt token volume is relatively high for a smoke phase"
+      ],
+      "efficiency_observations": [
+        "Average cost per task is about $0.53",
+        "Average total tokens per task is about 33.4k, which is high for smoke validation",
+        "cancel_credit_card appears to be the heaviest workflow in both tool calls and elapsed time",
+        "exchange_foreign_currency is the leanest and fastest workflow"
+      ]
+    },
+    "failure_analysis": {
+      "error_breakdown": {},
+      "failure_classification": {
+        "success": 5,
+        "constraint_violation": 0,
+        "dag_violation": 0,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 0,
+        "unknown": 0
+      },
+      "dominant_category": "success",
+      "failures_present": false
+    }
+  },
+  "poc": {
+    "weak_spots_resolved": true,
+    "new_regressions": [],
+    "viable_for_scale": true,
+    "poc_delta": 0.039999999999999925,
+    "recommendation": "scale"
+  },
+  "full": {
+    "weak_spots_resolved": false,
+    "new_regressions": [],
+    "viable_for_scale": false,
+    "poc_delta": -0.26820895522388066,
+    "recommendation": "iterate_poc"
+  }
+}

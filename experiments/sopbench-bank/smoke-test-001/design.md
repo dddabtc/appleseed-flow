@@ -1,0 +1,1 @@
+Smoke validation test
