@@ -1,23 +1,22 @@
 ### Post-experiment reflections: `mcpv2-smoke5`
 
 **1. Initial expectation**  
-This was meant to be a low-risk control run: no code changes, just a smoke validation of end-to-end lifecycle plumbing across five representative bank variants. The expectation was that the score would stay roughly in line with baseline (~0.91) and mainly confirm that the evaluation path was healthy.
+The expectation was modest: since there were **no code changes**, this run was meant to confirm that the end-to-end evaluation lifecycle still worked across **5 representative bank variants**. I expected a near-baseline result and, more importantly, evidence that task discovery, execution, scoring, and aggregation were all functioning.
 
 **2. What actually happened**  
-The run came back with a score of **0.0** versus a **0.91 baseline** (`Δ=-0.91`), which triggered a rejection. But the key detail is that **total_tasks=0**. That means the run did not produce a meaningful measurement at all. There were no executed tasks, no failure slices, and no task-level evidence supporting the apparent drop. So the result looks like an evaluation integrity problem, not a model behavior change.
+The run reported a **score of 0.0** against a **0.91 baseline** (`Δ=-0.91`), which would normally look like a severe regression. But the key detail is that **total tasks executed was 0**. That means the score is not supported by any completed evaluations, so this was not a meaningful model result. In practice, the experiment validated very little beyond the fact that the reporting path can emit a rejection even when no samples ran.
 
 **3. What was surprising or unexpected?**  
-The biggest surprise was how severe the reported regression looked despite there being **no underlying task execution**. A complete collapse to 0.0 would normally suggest a major system break, but here it appears to be shallow reporting or run formation failure rather than an actual performance event. It’s a good reminder that aggregate metrics can be misleading when accounting breaks upstream.
+The most surprising part was not the bad score itself, but how **cleanly an empty evaluation propagated into a hard reject**. That points to a gap in the evaluation plumbing or guardrails: the system allowed a numerically catastrophic outcome to be surfaced without making it obvious that **n=0 invalidates the comparison**. I also expected at least some slice or failure detail from five variants, but there was none because nothing actually executed.
 
 **4. What would I do differently?**  
-I would add explicit preconditions to the smoke workflow so the run is marked invalid, not scored, when task count is zero. Before trusting the metric, I’d verify:
-- shard selection is non-empty,
-- data/config loading succeeded,
-- the pipeline did not abort before execution,
-- scorer aggregation handles empty runs safely,
-- baseline and current run are formed comparably.
+I would treat this kind of smoke test as a **pipeline validation first, metric check second**. Concretely:
+- add a precondition that fails fast if **task count is zero**,
+- log task discovery/loading counts per bank variant,
+- verify scorer invocation and result aggregation before looking at top-line metrics,
+- make `n=0` produce an **invalid run** rather than a score of `0.0`.
 
-In practice, I’d re-run only after confirming non-zero task formation in logs.
+That would have turned this from a misleading regression signal into a clear execution issue immediately.
 
 **5. What insight carries forward to the next experiment?**  
-The main takeaway is that **evaluation health checks need to precede metric interpretation**. For smoke tests especially, “did tasks actually run?” is more important than the headline score. The next experiment should focus first on run integrity and observability; only once execution is confirmed should we use the score to reason about regression or improvement.
+The main takeaway is that **execution validity has to be established before performance can be interpreted**. This run does not say anything about model quality or true regression; it says the smoke harness needs stronger checks around task discovery and reporting. The next experiment should be a rerun with a confirmed non-empty task set, and only after that should I look at score deltas or failure categories.

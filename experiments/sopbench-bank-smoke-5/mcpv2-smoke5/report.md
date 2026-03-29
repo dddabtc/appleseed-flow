@@ -5,336 +5,311 @@
 **Tested hypothesis:** `baseline control smoke validation`
 
 **What was tested:**  
-This experiment was designed as a **control/smoke run**, not a model-improvement run. The stated approach was:
-
-> **No code change; validate end-to-end lifecycle plumbing against 5 representative bank variants.**
+This experiment was a **baseline-control smoke test** intended to validate the **end-to-end lifecycle plumbing** of the evaluation system across **5 representative bank variants**.
 
 **Why this was tested:**  
-The purpose was to confirm that the evaluation pipeline, task formation, execution path, and scoring machinery still function correctly across a small but representative set of bank variants before interpreting any later model changes. Because this is a smoke validation, the core question was operational:
+The purpose was not to improve model quality through a new intervention, but to confirm that the evaluation stack works correctly end to end, including:
 
-- Can the system successfully instantiate and execute evaluation tasks?
-- Can it score them correctly?
-- Does the reporting pipeline produce analyzable outputs?
+- task discovery/loading
+- execution over the selected bank variants
+- scorer invocation
+- result aggregation
+- final metric reporting
 
-This experiment was therefore intended to validate **evaluation integrity**, not improve quality metrics.
+Because the stated approach was **“no code change”**, this experiment functions as a control run. The expected outcome for a healthy pipeline would be a score roughly consistent with the prior baseline, or at minimum a non-empty evaluation result set that could support comparison.
 
 ---
 
 ## 2. Modifications
 
-### Code changes
-- **None.**
+**Exact changes made:**  
+Per the experiment definition, **no code changes were made**.
 
-### Configuration changes
-- No intended model or algorithmic changes were reported.
-- The run configuration was a **smoke validation** over **5 representative bank variants**.
+### Code
+- **None**
 
-### Prompt changes
-- **None reported.**
+### Configuration
+- No explicit configuration changes were reported beyond running the smoke validation against **5 representative bank variants**.
 
-### Summary of exact modifications
-This was a **no-change control experiment**:
-- **Model:** unchanged
-- **Inference logic:** unchanged
-- **Scoring logic:** unchanged by design
-- **Prompts:** unchanged
-- **Dataset target:** smoke coverage over 5 bank variants
+### Prompts
+- **None reported**
 
-Because the experiment explicitly made **no code change**, any score movement must be treated as arising from the evaluation/run process unless task-level evidence shows otherwise.
+### Evaluation setup
+- The experiment was run as:
+  - **Experiment name:** `mcpv2-smoke5`
+  - **Approach:** `no code change; validate end-to-end lifecycle plumbing against 5 representative bank variants`
+
+### Important implication
+Since there were **no model, prompt, or code modifications**, any large metric movement should initially be interpreted as a likely **evaluation execution issue** unless supported by completed task data.
 
 ---
 
 ## 3. Results
 
-## Headline metrics
-- **Experiment score:** `0.00`
+## Aggregate Scores
+
+- **Current score:** `0.00`
 - **Baseline score:** `0.91`
-- **Delta vs baseline:** `-0.91`
+- **Delta:** `-0.91`
 
 ### Improvement status
 - **Metric improved:** `false`
 - **Signal strength:** `noise`
 
-## Gate result
-- **Verdict:** `REJECT`
-- **Gate reason:** `Score did not improve: 0.9100 → 0.0000 (Δ=-0.9100, threshold=0.02).`
+## Per-category / slice breakdown
 
-## Per-category / per-slice breakdown
-No valid per-category breakdown is available.
+No per-category or slice breakdown is available.
 
-Reported analysis fields were empty:
-- **slice_changes:** `{}`
-- **failure_distribution_change:** `{}`
-- **sampled_failures:** `{}`
-- **failure_classification:** `{}`
+- **Slice changes:** `{}`  
+- **Failure distribution change:** `{}`  
+- **Cross-benchmark results:** none reported (`[]`)  
+- **SOTA comparison:** none (`null`)
 
-### Why no breakdown exists
-The raw analysis states that:
-- **total_tasks = 0**
-- **failed_tasks = 0**
+### Why breakdown is unavailable
+The raw analysis explicitly states that:
+- **current_failed_tasks = 0**
+- no evaluated tasks were available for comparison
+- category results are empty
 
-Therefore:
-- No tasks were executed.
-- No category-level analysis can be computed.
-- No failure distribution can be compared.
-- No slice estimates are statistically or operationally valid.
+Therefore, **no per-category breakdown can be computed or trusted**.
 
-## Cross-benchmark / SOTA
-- **Cross-benchmark results:** none provided
-- **SOTA comparison:** none provided
+## Observed execution outcome
+
+The key execution fact from the analysis is:
+
+- **Total tasks executed: 0** (stated in the recommended next move: “total tasks=0”)
+
+This means the reported score of `0.0` is **not backed by any completed evaluation samples**.
 
 ---
 
 ## 4. Verdict
 
-# REJECT
+## **REJECT**
 
-## Justification
-The official gate verdict is **REJECT** because the reported score declined from **0.91** to **0.00**, a delta of **-0.91**, which is far below the acceptance threshold.
+### Gate output
+- **Verdict:** `REJECT`
+- **Reason:** `Score did not improve: 0.9100 → 0.0000 (Δ=-0.9100, threshold=0.02).`
 
-However, the rejection should be interpreted carefully:
+### Justification
+The formal gate correctly rejects the run because the reported metric moved from `0.91` to `0.00`, a drop of `0.91`, which is far worse than the acceptance threshold.
 
-- The run executed **zero tasks**.
-- A score of **0.00** with **total_tasks=0** is **non-informative**.
-- There is **no empirical evidence** of actual model regression.
-- The observed delta is more consistent with **evaluation integrity failure**, **empty shard selection**, **data/config loading failure**, **aggregation bug**, or **pipeline abort before task execution**.
+However, this rejection should be interpreted as a **failed evaluation run**, not as evidence of model or pipeline quality regression, because:
 
-So the formal verdict is **REJECT**, but the correct practical interpretation is:
+1. **No code change was made**
+2. **No tasks were executed**
+3. The score of `0.0` comes from **n=0**, not from failed completed samples
+4. The analysis labels the signal as **noise**
+5. The recommended action is to verify task loading, scorer invocation, and aggregation before drawing conclusions
 
-> **Reject the run result, not the model.**
-
-This experiment failed as a valid measurement artifact, not as a demonstrated model-quality regression.
+### Practical verdict interpretation
+- **Formal status:** REJECT
+- **Scientific interpretation:** inconclusive with respect to model quality; indicates a likely evaluation/plumbing problem
 
 ---
 
 ## 5. Failure Analysis
 
 ## Failure summary
-No task-level failures were observed because **no tasks ran**. As a result, failure analysis is limited to **run formation / evaluation pipeline issues** rather than model behavior.
+
+Because **zero tasks were executed**, there are:
+
+- **No sampled failures**
+- **No failure-stage classification**
+- **No empirical failure examples from completed tasks**
+- **No measurable regressions or fixes at task level**
+
+### Reported failure artifacts
+- **sampled_failures:** `{}`
+- **failure_classification:** `{}`
+- **regressions:** `[]`
+- **fixes:** `[]`
 
 ## Detected failure modes
-Reported detected failure modes:
+
+Two failure-mode lists are present in the supplied data.
+
+### Top-level detected failure modes
 - `baseline_drift`
 - `shallow_reporting`
 
-Raw analysis additionally lists:
+### Raw-analysis detected failure modes
+- `shallow_reporting`
 - `premature_abandonment`
 
-## Categorized failure analysis
+Taken together, the experiment most strongly indicates the following failure classes:
 
-### A. Evaluation formation failure
-**Evidence**
-- `total_tasks=0`
-- `failed_tasks=0`
-- No slices, no examples, no failure classes
+1. **Evaluation plumbing failure**
+   - Evidence: `total tasks=0`
+   - Interpretation: tasks were not discovered, loaded, executed, or aggregated correctly
 
-**Interpretation**
-The experiment did not produce a valid evaluation set or did not execute it. This is the primary failure.
+2. **Shallow reporting**
+   - Evidence: empty slice changes, empty category results, empty sampled failures
+   - Interpretation: the report surfaced a score but did not contain the minimum supporting evidence expected from a valid run
 
-**Impact**
-- Score is not estimable
-- No category breakdown is possible
-- No regression attribution is possible
+3. **Premature abandonment / empty execution**
+   - Evidence: no tasks completed, no failed-task set, no category analysis possible
+   - Interpretation: the run likely terminated before meaningful evaluation occurred, or executed over an empty task set
 
----
+4. **Apparent baseline drift**
+   - Evidence: reported score changed from `0.91` to `0.00`
+   - Interpretation: the metric appears to have collapsed, but because `n=0`, this is not demonstrated model degradation; it is more likely a reporting or execution artifact
 
-### B. Shallow reporting
-**Evidence**
-- Empty `slice_changes`
-- Empty `sampled_failures`
-- Empty `failure_classification`
-- Empty `failure_distribution_change` at the top level
+## Systematic issues
 
-**Interpretation**
-The reporting layer did not provide enough run diagnostics to determine exactly where the pipeline stopped. The report exposes the symptom (`score=0.0`) but not the operational root cause.
+The raw analysis explicitly identifies the following systematic issues:
 
-**Impact**
-- Prevents root-cause localization
-- Makes the score drop appear like model regression when it is not supported by execution evidence
-
----
-
-### C. Possible baseline drift
-**Evidence**
-- Detected failure mode includes `baseline_drift`
-- Raw analysis explicitly warns not to interpret the `-0.91` delta as regression yet
-
-**Interpretation**
-The baseline reference may no longer be directly comparable, or the current run may have been formed under different evaluation conditions. This is not proven, but it is a plausible integrity issue.
-
-**Impact**
-- Invalidates naïve baseline comparison
-- Requires confirmation of shard selection, data versioning, and scorer setup
-
----
-
-### D. Possible premature abandonment / pipeline abort
-**Evidence**
-- Raw analysis includes `premature_abandonment`
-- Zero executed tasks is consistent with an abort before dispatch or before task accounting
-
-**Interpretation**
-The pipeline may have terminated before any tasks were launched or before completed tasks were registered.
-
-**Impact**
-- Produces meaningless aggregate score
-- Masks whether the model itself is functioning
-
----
+1. **No tasks were executed, so the current round provides no empirical basis for metric comparison.**
+2. **Per-category analysis is impossible because category results are empty.**
+3. **Failure-stage classification is impossible because there are zero sampled failures.**
+4. **The reported score of 0.0 with n=0 suggests an evaluation/execution or aggregation issue rather than demonstrated model degradation.**
 
 ## Failure examples
-There are **no task-level examples** available.
 
-Reason:
-- `sampled_failures = {}`
-- `failed_tasks = 0`
-- `total_tasks = 0`
+No concrete task-level examples can be provided because **there were no executed tasks**.
 
-Therefore, no concrete example prompts, outputs, traces, or error cases exist in this run artifact.
+That absence itself is the key failure observation:
+
+- **Example 1:** No example available because no sample was executed
+- **Example 2:** No example available because no sample was scored
+- **Example 3:** No example available because no failure trace was recorded
+
+This is not a reporting omission in this summary; it is a direct consequence of the experiment producing **zero empirical samples**.
 
 ---
 
 ## 6. Baseline Comparison
 
-## Numeric comparison
+## Headline comparison
+
 - **Baseline:** `0.91`
 - **Current:** `0.00`
 - **Absolute delta:** `-0.91`
 
-This is a large apparent regression numerically, but it is **not substantiated by execution evidence**.
+## Interpretation of regression
 
-## Regression assessment
-### Reported regressions
-- `regressions: []`
+Numerically, this is a severe regression:
 
-### Reported fixes
-- `fixes: []`
+- `0.91 → 0.00`
+- **91-point absolute drop** on a 0–1 scale
 
-### Actual interpretation
-There are **no confirmed functional regressions** in task behavior because:
-- No tasks were run
-- No failures were observed
-- No slices were evaluated
-- No comparable task-level evidence exists
+But the regression is **not scientifically attributable** to the model or any intervention, because:
 
-## Reliability of the comparison
-The comparison to baseline is **not reliable**.
+- there was **no intervention**
+- **n=0**
+- no completed task outcomes exist
+- no category-level degradation can be demonstrated
+- no failed sample set exists to compare with baseline failures
 
-Supporting evidence from raw analysis:
-- “No analyzable change in failure distribution.”
-- “Because no tasks were executed, there is no empirical failure distribution to compare.”
-- “The reported score drop from 0.91 to 0.0 is not supported by any task-level observations in this round.”
-- “No tasks were executed, so the primary metric is not estimable for this round.”
-- “All potential slices would be UNRELIABLE because n=0.”
+## Regressions
+
+- **Reported regressions:** `[]`
+
+This is consistent with the fact that there are no actual completed-task regressions to enumerate.
+
+## Fixes
+
+- **Reported fixes:** `[]`
+
+No fixes were introduced or observed.
+
+## Baseline confidence
+
+Confidence in the observed delta is **effectively zero** as a measure of model quality change, because the analysis classified the signal as:
+
+- **Signal strength:** `noise`
 
 ## Bottom line vs baseline
-Formally:
-- The run is worse than baseline by **0.91**.
 
-Practically:
-- The experiment does **not** demonstrate a real regression against baseline.
-- It demonstrates a **measurement failure**.
+- **Formal comparison:** much worse than baseline
+- **Evidence-based comparison:** invalid / uninterpretable due to empty execution
 
 ---
 
 ## 7. Next
 
 ## Recommended next experiment
-The next experiment should investigate **evaluation integrity**, not model quality.
+
+The next experiment should **not** attempt model improvement. It should first establish that evaluation produces a valid non-empty sample set.
 
 ### Immediate next step
-**Re-run the same smoke validation with explicit confirmation of non-zero task formation and execution.**
+**Re-run the smoke validation with explicit verification of evaluation execution and data plumbing.**
 
-This recommendation is directly supported by the analysis:
+### Required checks
+1. **Task discovery/loading**
+   - Confirm that the 5 representative bank variants each contribute discoverable tasks
+   - Log the number of tasks found before execution
+   - Fail fast if task count is zero
 
-> “Do not interpret the -0.91 delta as model regression yet. First verify evaluation integrity and run formation: total_tasks=0 means the current score is non-informative. Check for baseline_drift, empty eval shard selection, data loading/config errors, scorer aggregation bugs, or pipeline abort before task execution. Re-run the smoke validation with a confirmed non-zero task count, then reassess metric and failure slices.”
+2. **Execution start and completion**
+   - Verify that tasks are actually dispatched and completed
+   - Record per-task lifecycle states
 
-## Specific investigation checklist
-The next experiment should explicitly verify each of the following:
+3. **Scorer invocation**
+   - Confirm that scorers run on completed outputs
+   - Log scorer entry/exit counts
 
-1. **Task formation**
-   - Confirm the 5 representative bank variants actually expand into evaluation tasks.
-   - Log `total_tasks` before execution.
-   - Fail the run early if `total_tasks == 0`.
+4. **Result aggregation**
+   - Verify that completed task results are included in the final metric
+   - Add checks that prevent `score=0.0` from being emitted silently when `n=0`
 
-2. **Eval shard selection**
-   - Check for empty shard selection or filtering that drops all tasks.
-   - Confirm bank-variant inclusion logic matches expected dataset partitions.
-
-3. **Data loading / config integrity**
-   - Validate dataset paths, config keys, and variant mappings.
-   - Confirm all required assets are present at runtime.
-
-4. **Pipeline execution**
-   - Verify workers actually start and execute tasks.
-   - Inspect whether the run aborts before dispatch or result collection.
-
-5. **Scorer aggregation**
-   - Confirm the scorer does not silently collapse a no-task run into `0.0`.
-   - Distinguish “no data” from “all failed” in reporting.
-
-6. **Baseline comparability**
-   - Check whether the baseline was computed on the same task set, same scorer, and same data snapshot.
-   - Rule out baseline drift before drawing regression conclusions.
-
-7. **Reporting completeness**
-   - Add diagnostics for:
-     - formed task count
-     - started task count
+5. **Reporting integrity**
+   - Require the report to include:
+     - total task count
      - completed task count
+     - failed task count
      - skipped task count
-     - abort reason
-     - scorer input cardinality
+     - per-bank-variant counts
+   - Reject report generation if all analytical sections are empty
 
-## Proposed next experiment definition
-### Experiment goal
-Validate that the smoke pipeline produces a **non-zero executed task count** and a **traceable score** across the same 5 bank variants.
+## Concrete next experiment proposal
+
+### Experiment objective
+Validate that the smoke suite executes a **non-zero** number of tasks and yields a meaningful score.
 
 ### Success criteria
-- `total_tasks > 0`
-- Completed task count reported
-- Score computed from executed tasks, not default fallback
-- Slice breakdown available for at least the top-level bank-variant categories
-- If score remains below baseline after valid execution, only then evaluate real regression
+- **Task count > 0**
+- All 5 bank variants are represented
+- Scorer is invoked for completed tasks
+- Aggregated score is computed from actual samples
+- Per-category breakdown is populated when applicable
 
-### Decision rule for next run
-- If `total_tasks == 0`: classify as **infra/eval failure**
-- If `total_tasks > 0` and score is still materially below `0.91`: begin true regression analysis
-- If `total_tasks > 0` and score is near baseline: treat current run as invalid noise
+### Decision rule
+- If the rerun still yields `n=0`, investigate evaluation framework configuration rather than model behavior
+- If the rerun yields `n>0`, only then compare score against baseline `0.91`
+
+## Recommended sequencing
+1. Run a **task-discovery audit**
+2. Run a **single-variant smoke test** with verbose logging
+3. Run the full **5-variant smoke test**
+4. Reassess metric movement only after validated execution
 
 ---
 
 # Final Summary
 
 ## Hypothesis
-A no-change smoke test was run to validate end-to-end lifecycle plumbing across 5 representative bank variants.
+A baseline smoke-control run would validate end-to-end evaluation plumbing across 5 representative bank variants without any code changes.
 
 ## Modifications
-No code, config, or prompt changes were made beyond selecting the smoke-validation setup.
+No changes were made to code, configuration logic, or prompts; this was a control validation run.
 
 ## Results
-- Score: `0.00`
+- Current score: `0.00`
 - Baseline: `0.91`
 - Delta: `-0.91`
-- Per-category breakdown: unavailable because **0 tasks executed**
+- Executed tasks: `0`
+- Per-category breakdown: unavailable
 
 ## Verdict
-**REJECT** by gate, but this should be interpreted as **invalid run / non-informative measurement**, not confirmed model regression.
+**REJECT** formally, because the reported score dropped by `0.91`.  
+Scientifically, the result is **inconclusive** for model quality because the run executed **zero tasks**.
 
 ## Failure Analysis
-Primary issue is **evaluation integrity failure**:
-- zero tasks formed/executed
-- shallow reporting
-- possible baseline drift
-- possible premature pipeline abandonment
+The primary failure is **evaluation/plumbing failure**, not demonstrated model degradation. Evidence includes empty task execution, empty failure samples, empty slice analysis, and `signal_strength = noise`.
 
 ## Baseline Comparison
-The numerical regression is large, but it is **not credible evidence** of actual quality degradation because the run contains **no executed tasks**.
+The numerical regression is severe but **not interpretable**, because the current score is derived from `n=0`.
 
 ## Next
-Re-run the same smoke validation with strict checks for:
-- non-zero task count
-- correct shard selection
-- data/config integrity
-- scorer aggregation correctness
-- pipeline abort diagnostics
+Re-run the smoke evaluation with explicit validation of task discovery, execution, scorer invocation, and aggregation. Do not draw performance conclusions until the experiment completes with **non-zero task count**.
