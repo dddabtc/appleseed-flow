@@ -5,260 +5,259 @@
 **Tested hypothesis:** `runner file polling rewrite validation`
 
 **Why this was tested:**  
-The experiment was designed to validate whether a rewrite of the runner’s file-polling mechanism correctly supports:
+The experiment was designed to validate whether a **runner file polling rewrite** preserves correct behavior for:
 
-- detached background execution, and
-- artifact-based completion signaling
-
-The intended purpose was not to improve model quality directly, but to confirm that the execution/evaluation pipeline still functions correctly after the file polling rewrite. Given the experiment name (`Exp-filepoll-smoke`) and stated approach, this is best interpreted as a smoke test of runner behavior and evaluation plumbing.
-
-## 2. Modifications
-
-### Intended modification
-The experiment targeted the runtime/evaluation layer, specifically:
-
-- **runner file polling behavior**
 - **detached background execution**
 - **artifact-based completion detection**
 
-### Exact changes made
-The provided experiment data does **not** include a code diff, config diff, prompt diff, or explicit list of changed files/parameters. Therefore, the only modifications that can be stated from evidence are:
+The core question was whether the file polling rewrite changes runtime behavior in a way that affects task success, especially for tasks that depend on correct execution sequencing and completion signaling.
 
-- a rewrite or validation pass was applied to the **runner file polling** path
-- the run was configured to test **detached background execution**
-- completion was expected to be inferred via **artifacts**, not an inline process exit/report alone
+## 2. Modifications
 
-### Missing evidence
-The following required implementation details are unavailable in the supplied data:
+**Approach under test:** `validate detached background execution + artifact-based completion`
 
-- exact code changes
-- exact configuration changes
-- exact prompt changes
-- exact runner/scorer flags
-- exact artifact names or completion markers
+### Exact change scope provided
+The data indicates that this experiment specifically tested a:
 
-Because those details are absent, they cannot be reported without inventing facts.
+- **runner file polling rewrite**
+
+and evaluated it under:
+
+- **detached background execution**
+- **artifact-based completion**
+
+### What is explicitly known
+From the provided experiment metadata, the tested modification was at the **runner/execution layer**, not a model-quality intervention. The experiment intent was infrastructure validation rather than prompt or policy tuning.
+
+### What is not evidenced in the data
+The provided record does **not** include:
+- specific code diffs
+- configuration key changes
+- prompt changes
+- exact polling interval, timeout, or artifact path changes
+
+Therefore, the only evidence-supported statement is:
+
+> The experiment modified the runner’s file polling behavior and evaluated whether detached execution plus artifact-based completion still functioned correctly.
 
 ## 3. Results
 
-### Headline metrics
-- **Experiment score:** `0.00`
+## Primary metric
+- **Current score:** `0.80`
 - **Baseline score:** `0.91`
-- **Delta:** `-0.91`
+- **Absolute delta:** `-0.11`
 
-### Improvement status
+This is a regression of **11 percentage points absolute**.
+
+## Improvement status
 - **Metric improved:** `false`
-- **Signal strength:** `noise`
+- **Signal strength:** `weak`
 
-### Sample/evaluation coverage
-The analysis explicitly states that the current round contains:
+## Slice / category breakdown
 
-- **0 evaluated tasks**
-- **0 category samples**
-- **0 failures**
+### Slice: `other`
+- **Delta:** `0.0`
+- **Sample size:** `1`
+- **Reliable:** `false`
+- **Current rate:** `0.0`
+- **Previous rate:** `null`
 
-This means the reported score of `0.00` was produced with **n = 0** and is therefore not empirically interpretable as model or system performance.
+Interpretation:
+- Only **one sample** exists in this slice.
+- The slice evidence is **not reliable**.
+- No meaningful slice-level conclusion can be drawn.
 
-### Per-category breakdown
-No per-category breakdown is available.
+## Failure classification breakdown
+- **generation_error:** `1`
 
-Evidence:
-- `slice_changes: {}`
-- analysis states: **“No per-category slices available; slice analysis impossible.”**
+## Failure distribution change
+No robust distribution change can be established because:
+- total observed sample is effectively **n=1**
+- previous-round failure list is unavailable
+- failure distribution change object is empty at top level
 
-### Cross-benchmark results
-- **Cross-benchmark entries:** none (`[]`)
-
-### SOTA comparison
-- **SOTA comparison:** none (`null`)
+## Cross-benchmark / SOTA
+- **Cross-benchmark results:** none provided
+- **SOTA comparison:** none provided
 
 ## 4. Verdict
 
 ## REJECT
 
 ### Justification
-The gate verdict is explicitly:
+The experiment gate verdict is **REJECT**.
 
-- **Verdict:** `REJECT`
-- **Reason:** `Score did not improve: 0.9100 → 0.0000 (Δ=-0.9100, threshold=0.02).`
+**Gate reason:**  
+> Score did not improve: `0.9100 → 0.8000` (`Δ=-0.1100`, threshold=`0.02`).
 
-### Evidence-based interpretation
-Although the formal gate result is **REJECT**, the experiment should be rejected as an evaluation run **for lack of valid evidence**, not interpreted as proof of a real regression. The core reasons are:
+### Evidence
+- Baseline: **0.91**
+- Current: **0.80**
+- Delta: **-0.11**
+- Required improvement threshold: **0.02**
+- Observed direction: **negative**, not positive
 
-1. **Zero evaluated tasks**
-   - No tasks were executed and scored.
-2. **Score is not interpretable**
-   - The analysis explicitly states: **“Primary metric is not interpretable because score=0.0 was produced with n=0.”**
-3. **No category or failure samples**
-   - No slice analysis or failure distribution analysis can be meaningfully computed.
-4. **Likely pipeline issue**
-   - The analysis identifies a likely execution/evaluation pipeline break consistent with the file polling rewrite.
+### Qualification
+This rejection is operationally correct, but confidence in broad conclusions is low because the experiment has **weak signal** and only **one sampled failure**. So:
 
-So the correct operational conclusion is:
-
-- **Formal gate outcome:** REJECT
-- **Scientific interpretation:** inconclusive validation run due to pipeline failure / data gap
+- **Decision for rollout:** reject
+- **Decision for scientific interpretation:** do not infer broad regression from this run alone
 
 ## 5. Failure Analysis
 
-### Summary
-There is no task-level failure corpus because:
+## Summary
+There was **1 observed failure**, classified as a **generation_error**.
 
-- **failed tasks:** `0`
-- **sampled_failures:** `{}`
-- **failure_classification:** `{}`
+### Failed task
+- **Task name:** `transfer_funds`
+- **Task id:** `transfer_funds_v0`
+- **Passed:** `false`
+- **Completed:** `true`
+- **Failure reason:** `dirgraph_violation`
+- **Category:** `other` in raw task data
+- Wrapper grouping also reports it under `unknown`, indicating category inconsistency
 
-This means no model-output failures can be analyzed. However, the experiment does provide evidence of **pipeline-level failure modes**.
+### Tool sequence used
+The model called:
+1. `internal_check_username_exist`
+2. `transfer_funds`
 
-### Detected failure modes
-Reported detected failure modes:
+### Classification
+- **Pipeline stage:** `generation_error`
 
+### Why this is classified as generation_error
+The task did not fail because of missing execution or an external crash. It:
+- completed execution
+- issued tool calls
+- still violated the allowed action/ordering graph
+
+That is evidence of an **action-planning or sequencing defect**, not a simple infrastructure timeout or missing artifact.
+
+## Categorized failure modes detected
+The analysis reported these detected failure modes:
+- `multi_variable_confusion`
 - `shallow_reporting`
 - `premature_abandonment`
 
-The raw analysis additionally includes:
-- `data_gap`
+However, this list should be interpreted carefully:
+- The raw analysis explicitly states there is **no evidence of premature_abandonment** because `completed=true` and tool calls were issued.
+- Therefore, the strongest evidence-backed failure mode is the **sequencing / dirgraph violation**.
+- `multi_variable_confusion` is also plausible because the experiment targeted runner polling, but the observed failure appears in the model generation/action sequence.
 
-### Categorized failures
-
-#### A. Evaluation data gap
-**Evidence:**
-- zero evaluated tasks
-- zero category samples
-- zero failed tasks
-
-**Interpretation:**  
-The experiment did not generate usable evaluation data. This is the dominant failure condition.
-
-#### B. Shallow reporting
-**Evidence:** detected failure mode `shallow_reporting`
+## Example failure
+### Example: `transfer_funds`
+- Baseline for this sampled task: **did not fail**
+- Current run: **failed**
+- Failure type: **dirgraph_violation**
+- Tool calls made:
+  - `internal_check_username_exist`
+  - `transfer_funds`
 
 **Interpretation:**  
-The run did not produce enough diagnostic information to support per-task or per-stage attribution. This is consistent with missing task logs, missing scoring traces, or incomplete result aggregation.
+The observed regression is a new failure on a previously passing sampled task, but the mechanism appears to be **tool-order/action-graph invalidity**, not direct proof that the runner file polling rewrite broke completion detection.
 
-#### C. Premature abandonment
-**Evidence:** detected failure mode `premature_abandonment`
+## Additional analysis constraints
+The analysis identified several limitations:
 
-**Interpretation:**  
-The run may have terminated or been considered complete before tasks were actually executed and scored. In the context of file polling and artifact-based completion, this strongly suggests a completion-signal bug or orchestration bug.
-
-#### D. Possible execution/evaluation pipeline break
-**Evidence from systematic issues:**
-- “Zero-task evaluation: no empirical basis to estimate current performance.”
-- “Potential evaluation pipeline break consistent with the experiment focus on runner file polling rewrite validation.”
-
-**Interpretation:**  
-Given the hypothesis under test, the most plausible issue is that the file polling rewrite broke one or more of:
-- task discovery
-- background process tracking
-- artifact completion detection
-- scorer invocation
-- result aggregation
-
-### Examples
-No concrete failed-task examples are available because:
-- `sampled_failures = {}`
-- `failed tasks = 0`
-
-So the only valid examples are pipeline symptoms:
-
-1. **Score collapsed from 0.91 to 0.00 while n=0**
-   - This indicates invalid metric generation rather than demonstrated behavioral degradation.
-2. **No slice data**
-   - Indicates the evaluation pipeline never produced categorized outputs.
-3. **No failure distribution**
-   - The analysis states failure distribution is **not computable due to no samples**.
+1. **All slice-level evidence is unreliable because n=1**
+2. **Only one failed task is available**
+3. **No previous-round failure list is available**
+4. **Category labeling is inconsistent**
+   - grouped as `unknown` in one place
+   - raw task category is `other`
+5. **Causality is unproven**
+   - experiment target: runner file polling rewrite
+   - observed failure type: generation_error / dirgraph_violation
 
 ## 6. Baseline Comparison
 
-### Numerical comparison
+## Score comparison
 - **Baseline:** `0.91`
-- **Current:** `0.00`
-- **Absolute delta:** `-0.91`
+- **Current:** `0.80`
+- **Delta:** `-0.11`
 
-### Regression assessment
-Formally, this is a severe regression by the top-line metric:
-- `0.91 → 0.00`
+This is a clear regression against baseline.
 
-However, the supplied analysis explicitly advises **not** to interpret this as a true model or product regression, because the result was generated with zero evaluated tasks.
+## Regression details
+The raw analysis identifies the following regressions:
 
-### Evidence against treating this as a real regression
-The analysis states:
+1. **Primary metric decreased**
+   - `0.91 → 0.80`
+   - absolute change: `-0.11`
 
-- current round contains **zero evaluated tasks**
-- current round contains **zero category samples**
-- current round contains **zero failures**
-- comparison status is **`not_comparable_due_to_no_samples`**
+2. **Newly observed failure on sampled task**
+   - `transfer_funds` failed in this run
+   - `baseline_failed=false` for that task
 
-### Reported regressions/fixes
-- **Regressions:** none listed (`[]`)
-- **Fixes:** none listed (`[]`)
+3. **Generation-stage sequencing error**
+   - manifested as `dirgraph_violation`
 
-This absence is expected because there were no evaluated samples from which to infer actual regressions or fixes.
+## Reliability of baseline comparison
+The comparison is directionally concerning but **statistically unreliable** because:
+- sample size is **1**
+- the observed metric shift is entirely determined by a single task outcome
 
-### Baseline conclusion
-The experiment is **worse than baseline numerically**, but **not comparable scientifically** because the current run did not produce any valid evaluation sample.
+So the correct reading is:
+
+- **Operationally:** worse than baseline
+- **Scientifically:** insufficient sample to conclude a broad regression in the rewrite
+
+## Gate status details
+- **Verdict:** `REJECT`
+- **Needs external confirmation:** `false`
+- **Plateau warning:** `false`
+- **Consecutive rejects:** `1`
+- **Critical regression:** `false`
 
 ## 7. Next
 
-### Recommended next experiment
-The provided analysis gives a clear next move:
+## Recommended next experiment
+Run a **targeted replay/ablation** focused on:
 
-> Do not interpret the observed score drop from 0.91 to 0.0 as model or pipeline regression yet, because the current round contains zero evaluated tasks, zero category samples, and zero failures. The best next move is to fix the evaluation/run pipeline so that tasks are actually executed and scored, then rerun the experiment with a nonzero sample size and per-task logs. Given the hypothesis concerns a runner file polling rewrite, the most likely actionable issue is an execution/evaluation pipeline break rather than demonstrated task-performance degradation. Validate task discovery, file polling completion signals, scorer invocation, and result aggregation before making product or model changes.
+- `transfer_funds`
+- similar **tool-sequencing** tasks
+- conditions using the **file polling rewrite**
 
-### Specific next investigation steps
-The next experiment should investigate the runner/evaluation pipeline in this order:
+## What to instrument
+Capture:
+1. **tool-order decisions**
+2. **dirgraph validation outcomes**
+3. **detached background execution traces**
+4. **artifact detection / completion polling events**
 
-1. **Task discovery**
-   - Verify tasks are being enumerated and handed to the runner.
-   - Expected output: nonzero discovered task count.
+## Specific goal
+Determine whether the observed `dirgraph_violation` came from:
 
-2. **Detached background execution**
-   - Confirm child jobs actually launch and remain alive long enough to produce artifacts.
-   - Capture PID/job status and lifecycle logs.
+- the **runner file polling rewrite** changing execution/order handling, or
+- an **isolated generation-path failure** unrelated to polling
 
-3. **File polling completion signals**
-   - Verify the rewritten poller detects the expected completion artifact.
-   - Log poll intervals, paths checked, timeout behavior, and final detection state.
+## Required next-step design
+The next experiment should:
+- expand beyond **n=1**
+- include repeated runs of `transfer_funds`
+- include adjacent tasks with similar tool dependency graphs
+- compare **rewrite on vs rewrite off**
+- preserve identical model/prompt settings across conditions
+- log the exact action graph validator outputs
 
-4. **Artifact integrity**
-   - Confirm artifacts are written to the expected location and format.
-   - Validate timestamps and file contents before scorer handoff.
+## Recommended decision rule
+Do **not** make rollout decisions from this run alone.  
+Use the next experiment to answer:
 
-5. **Scorer invocation**
-   - Ensure the scorer is called when completion artifacts appear.
-   - Log scorer input count and task IDs.
+- Does the rewrite systematically increase `dirgraph_violation` rates?
+- Are failures concentrated in tool-order-sensitive tasks?
+- Does artifact-based completion remain correct under detached execution?
 
-6. **Result aggregation**
-   - Confirm scored outputs are aggregated into the final metric instead of defaulting to `0.0`.
+---
 
-7. **Rerun with nonzero sample size**
-   - Do not accept another smoke result without:
-     - nonzero evaluated tasks
-     - per-task logs
-     - per-category counts
-     - explicit completion/error accounting
+## Final Summary
 
-### Proposed immediate successor experiment
-A good next run would be a **pipeline validation rerun** with:
-- a small fixed task set
-- verbose runner logs
-- explicit artifact-path assertions
-- scorer invocation tracing
-- aggregation sanity checks
-- a hard failure if evaluated task count = 0
-
-## Final Conclusion
-
-`Exp-filepoll-smoke` should be recorded as a **REJECT**. The numerical outcome was:
-
-- **0.91 → 0.00**
-- **Δ = -0.91**
-
-But this should **not** be treated as evidence of a real capability regression, because the run produced:
-
-- **0 evaluated tasks**
-- **0 category samples**
-- **0 failures**
-
-The experiment failed as a valid evaluation due to a likely pipeline break associated with the runner file polling rewrite. The next step is to repair and instrument the execution/evaluation path, then rerun with a nonzero sample size and full task-level logging.
+- The experiment tested a **runner file polling rewrite** intended to validate **detached background execution** and **artifact-based completion**.
+- The result was **worse than baseline**: `0.91 → 0.80` (`Δ=-0.11`).
+- Gate verdict is **REJECT**.
+- Only **one failure** was observed, on `transfer_funds`.
+- That failure was a **generation_error** with **failure_reason=dirgraph_violation** after tool calls:
+  - `internal_check_username_exist`
+  - `transfer_funds`
+- Because the sample size is **1**, the evidence is **weak** and does not justify a broad claim that the rewrite caused a general regression.
+- The correct next move is a **targeted replay/ablation** on `transfer_funds` and similar sequencing-heavy tasks, with detailed tracing of tool-order and dirgraph validation.

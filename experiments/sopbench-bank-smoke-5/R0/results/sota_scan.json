@@ -1,0 +1,27 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "round_result": {
+    "smoke": 0.8
+  },
+  "gate_decision": "REJECT",
+  "failure_distribution": {
+    "success": 4,
+    "constraint_violation": 0,
+    "dag_violation": 1,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 0,
+    "unknown": 0
+  },
+  "fallback": {
+    "competitive_now": false,
+    "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+    "promising_external_adaptations": [],
+    "adapt_now": false,
+    "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available."
+  }
+}

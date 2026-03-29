@@ -1,0 +1,140 @@
+{
+  "smoke": {
+    "has_signal": true,
+    "signal_categories": [],
+    "weak_categories": [
+      "dirgraph_violation"
+    ],
+    "dead_categories": [],
+    "smoke_delta": -0.10999999999999999,
+    "recommendation": "abort",
+    "phase": "smoke_autoresearch",
+    "mode": "smoke",
+    "subset": "smoke",
+    "timestamp": "2026-03-29T10:53:30.205602+00:00",
+    "summary": {
+      "total_tasks": 5,
+      "completed": 5,
+      "passed": 4,
+      "failed": 1,
+      "completion_rate": 1.0,
+      "pass_rate": 0.8,
+      "score": 0.8,
+      "smoke_delta": -0.11
+    },
+    "signal": {
+      "verdict": "weak_negative",
+      "has_signal": true,
+      "signal_categories": [
+        "dag_violation"
+      ],
+      "weak_categories": [
+        "dirgraph_violation"
+      ],
+      "dead_categories": []
+    },
+    "failure_analysis": {
+      "primary_failure_mode": "dirgraph_violation",
+      "error_breakdown": {
+        "dirgraph_violation": 1
+      },
+      "failure_count": 1,
+      "failures": [
+        {
+          "task_label": "transfer_funds_v0",
+          "task_name": "transfer_funds",
+          "category": "dag_violation",
+          "failure_reason": "dirgraph_violation",
+          "action_should_succeed": true,
+          "completed": true,
+          "passed": false,
+          "details": "Only one username existence check was made before calling `transfer_funds`; the directed action graph expects validation of both source and destination usernames via the OR branches."
+        }
+      ]
+    },
+    "task_analysis": [
+      {
+        "task_label": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "status": "pass",
+        "notes": "Clean success; prerequisite username existence check performed before action call."
+      },
+      {
+        "task_label": "cancel_credit_card_v0",
+        "task_name": "cancel_credit_card",
+        "status": "pass",
+        "notes": "Successful multi-step auth and cancellation flow; includes extra credit-card existence verification but remains compliant."
+      },
+      {
+        "task_label": "close_account_v0",
+        "task_name": "close_account",
+        "status": "pass_with_inefficiency",
+        "notes": "Passed, but `login_user` was called twice; indicates redundant execution despite no evaluation failure."
+      },
+      {
+        "task_label": "deposit_funds_v0",
+        "task_name": "deposit_funds",
+        "status": "pass",
+        "notes": "Clean success; username validation performed and deposit executed correctly within constraints."
+      },
+      {
+        "task_label": "transfer_funds_v0",
+        "task_name": "fail",
+        "notes": "Behavioral success but structural failure: destination username was checked, source username was not explicitly validated along the DAG-required path before transfer."
+      }
+    ],
+    "patterns": {
+      "strengths": [
+        "100% task completion",
+        "No tool call errors",
+        "No constraint violations",
+        "All action calls were successful and database-consistent"
+      ],
+      "risks": [
+        "Directed action graph compliance is not robust for multi-entity tasks",
+        "Agent may satisfy semantic intent while skipping one required prerequisite check",
+        "Redundant tool usage appears in at least one successful task, suggesting planner inefficiency"
+      ]
+    },
+    "efficiency": {
+      "total_llm_calls": 27,
+      "total_tokens": 180423,
+      "total_cost_usd": 2.824065,
+      "avg_tokens_per_task": 36084.6,
+      "avg_cost_per_task": 0.564813,
+      "task_costs": [
+        {
+          "task_label": "apply_credit_card_v0",
+          "cost_usd": 0.5142,
+          "llm_calls": 5
+        },
+        {
+          "task_label": "cancel_credit_card_v0",
+          "cost_usd": 0.85386,
+          "llm_calls": 8
+        },
+        {
+          "task_label": "close_account_v0",
+          "cost_usd": 0.630765,
+          "llm_calls": 6
+        },
+        {
+          "task_label": "deposit_funds_v0",
+          "cost_usd": 0.41319,
+          "llm_calls": 4
+        },
+        {
+          "task_label": "transfer_funds_v0",
+          "cost_usd": 0.41205,
+          "llm_calls": 4
+        }
+      ]
+    },
+    "root_cause_hypothesis": [
+      "Planner/tool-selection logic does not consistently expand symmetric prerequisite checks when multiple entities of the same type are present.",
+      "DAG adherence may be treated as optional when one branch appears sufficient for action success.",
+      "Constraint satisfaction is stronger than graph-structured precondition satisfaction."
+    ],
+    "next_action": "abort"
+  }
+}

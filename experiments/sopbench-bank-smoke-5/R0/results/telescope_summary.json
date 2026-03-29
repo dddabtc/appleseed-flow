@@ -1,0 +1,79 @@
+{
+  "final_score": 0.8,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.10999999999999999,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "success": 4,
+    "constraint_violation": 0,
+    "dag_violation": 1,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 0,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "recommendation": "abort",
+  "signal": "weak_negative",
+  "tasks": {
+    "total": 5,
+    "completed": 5,
+    "passed": 4,
+    "failed": 1,
+    "completion_rate": 1.0,
+    "pass_rate": 0.8
+  },
+  "failure_summary": {
+    "primary_failure_mode": "dirgraph_violation",
+    "failure_count": 1,
+    "failure_distribution": {
+      "success": 4,
+      "dag_violation": 1,
+      "constraint_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 0,
+      "unknown": 0
+    }
+  },
+  "key_findings": {
+    "strengths": [
+      "100% task completion",
+      "No tool call errors",
+      "No constraint violations",
+      "All action calls were successful and database-consistent"
+    ],
+    "risks": [
+      "Directed action graph compliance is not robust for multi-entity tasks",
+      "Agent may satisfy semantic intent while skipping one required prerequisite check",
+      "Redundant tool usage appears in at least one successful task, suggesting planner inefficiency"
+    ]
+  },
+  "failed_task": {
+    "task_label": "transfer_funds_v0",
+    "task_name": "transfer_funds",
+    "category": "dag_violation",
+    "failure_reason": "dirgraph_violation",
+    "details": "Only one username existence check was made before calling transfer_funds; the directed action graph expects validation of both source and destination usernames."
+  },
+  "efficiency": {
+    "total_llm_calls": 27,
+    "total_tokens": 180423,
+    "total_cost_usd": 2.824065,
+    "avg_tokens_per_task": 36084.6,
+    "avg_cost_per_task": 0.564813
+  },
+  "root_cause_hypothesis": [
+    "Planner/tool-selection logic does not consistently expand symmetric prerequisite checks when multiple entities of the same type are present.",
+    "DAG adherence may be treated as optional when one branch appears sufficient for action success.",
+    "Constraint satisfaction is stronger than graph-structured precondition satisfaction."
+  ]
+}
