@@ -10,3 +10,8 @@ runs/
 data/bank_tasks.json
 *.log
 ledger.jsonl
+
+# Large file prevention
+*.patch
+experiments/**/code/*.patch
+experiments/**/logs/*.log
