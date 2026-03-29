@@ -1,22 +1,23 @@
 ### Post-experiment reflections: `mcpv2-smoke5`
 
 **1. Initial expectation**  
-The expectation was modest and operational: with no code changes, this smoke run should simply confirm that the end-to-end evaluation plumbing still worked across 5 representative bank variants. Given the 0.91 baseline, I expected a roughly similar result and mainly wanted a sanity check on lifecycle integrity rather than a meaningful metric shift.
+This was meant to be a low-risk control run: no code changes, just a smoke validation of end-to-end lifecycle plumbing across five representative bank variants. The expectation was that the score would stay roughly in line with baseline (~0.91) and mainly confirm that the evaluation path was healthy.
 
 **2. What actually happened**  
-The run came back with a score of **0.0** versus a **0.91 baseline** (`Δ=-0.91`), which triggered a reject. But the more important fact is that this appears to be a **non-result rather than a true regression**: the analysis indicates **total_tasks=0**, no slice changes, no sampled failures, and no empirical basis for the score. So the experiment failed as a validation exercise because it did not actually exercise the benchmark.
+The run came back with a score of **0.0** versus a **0.91 baseline** (`Δ=-0.91`), which triggered a rejection. But the key detail is that **total_tasks=0**. That means the run did not produce a meaningful measurement at all. There were no executed tasks, no failure slices, and no task-level evidence supporting the apparent drop. So the result looks like an evaluation integrity problem, not a model behavior change.
 
 **3. What was surprising or unexpected?**  
-The most surprising part was not the reject itself, but that the system produced a definitive-looking score and gate verdict despite **zero executed tasks**. That creates the appearance of a catastrophic model regression when the evidence points to a **pipeline/configuration problem** instead. I also expected a smoke run to fail loudly if task selection was empty; instead, reporting seems to have degraded into a shallow default.
+The biggest surprise was how severe the reported regression looked despite there being **no underlying task execution**. A complete collapse to 0.0 would normally suggest a major system break, but here it appears to be shallow reporting or run formation failure rather than an actual performance event. It’s a good reminder that aggregate metrics can be misleading when accounting breaks upstream.
 
 **4. What would I do differently?**  
-I would treat this less like a model experiment and more like an evaluation infrastructure check. Before rerunning, I’d verify:
-- dataset selection and filtering logic,
-- task loader health,
-- whether the scorer short-circuits on empty input,
-- whether reporting defaults map missing results to `0.0`.
+I would add explicit preconditions to the smoke workflow so the run is marked invalid, not scored, when task count is zero. Before trusting the metric, I’d verify:
+- shard selection is non-empty,
+- data/config loading succeeded,
+- the pipeline did not abort before execution,
+- scorer aggregation handles empty runs safely,
+- baseline and current run are formed comparably.
 
-I’d also add a hard guardrail: **runs with `n=0` should be marked invalid, not scored**. That would prevent false regression signals and save review time.
+In practice, I’d re-run only after confirming non-zero task formation in logs.
 
 **5. What insight carries forward to the next experiment?**  
-The main takeaway is that **smoke validations need stronger execution-level assertions than metric-level interpretation**. For the next experiment, the first success criterion should be “did we run a nonzero number of tasks?” Only after that should I look at score movement. In short: validate observability and run integrity before drawing any model-level conclusion.
+The main takeaway is that **evaluation health checks need to precede metric interpretation**. For smoke tests especially, “did tasks actually run?” is more important than the headline score. The next experiment should focus first on run integrity and observability; only once execution is confirmed should we use the score to reason about regression or improvement.
