@@ -81,6 +81,7 @@ def main() -> None:
     )
 
     project_dir = Path(args.project_dir).resolve()
+    repo_root = Path(__file__).resolve().parents[2]
     ledger_path = Path(args.ledger) if args.ledger else project_dir / "ledger.jsonl"
 
     benchmark_name = args.benchmark_name
@@ -110,7 +111,7 @@ def main() -> None:
     eval_fn = make_evaluate_fn(
         llm_url=args.api_base,
         llm_model=llm_model,
-        tasks_path=str(project_dir / args.tasks_path),
+        tasks_path=str(Path(args.tasks_path).resolve() if Path(args.tasks_path).is_absolute() else (repo_root / args.tasks_path).resolve()),
         project_dir=str(project_dir),
         think=args.think,
         compile_mode="agent_loop",
@@ -143,7 +144,7 @@ def main() -> None:
     register_builtins()
     register_autoresearch_tools(runtime)
 
-    flow_path = project_dir / "flows" / "autoresearch-loop.yaml"
+    flow_path = repo_root / "flows" / "autoresearch-loop.yaml"
     if not flow_path.exists():
         raise FileNotFoundError(f"Autoresearch flow not found: {flow_path}")
 

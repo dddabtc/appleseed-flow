@@ -25,7 +25,9 @@ def init_experiment_dir(
     """
     config = config or {}
     project_dir = Path(config.get("project_dir", ".")).resolve()
-    base_dir = project_dir / "experiments" / _slug(benchmark or "default")
+    # project_dir is already the intended artifact root when called from experiment-mcp.
+    # Do not add another experiments/<benchmark> nesting layer here.
+    base_dir = project_dir
     exp_dir = base_dir / f"R{round_id}"
 
     # If a finalized round_result.json already exists, create a new dir with timestamp

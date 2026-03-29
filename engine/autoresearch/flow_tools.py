@@ -440,10 +440,13 @@ class AutoresearchRuntime:
         return 'other'
 
     def _load_baseline_results(self) -> dict[str, Any]:
-        benchmark_dir = self.project_dir / 'experiments' / self.benchmark_name
+        benchmark_dir = self.project_dir
+        legacy_benchmark_dir = self.project_dir / 'experiments' / self.benchmark_name
         candidates = [
             benchmark_dir / 'R7v2' / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
             benchmark_dir / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
+            legacy_benchmark_dir / 'R7v2' / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
+            legacy_benchmark_dir / 'results' / 'full134-dag-engine-gpt54-r7v2.json',
         ]
         for candidate in candidates:
             if candidate.exists():
