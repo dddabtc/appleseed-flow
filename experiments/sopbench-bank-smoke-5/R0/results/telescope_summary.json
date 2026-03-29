@@ -1,10 +1,9 @@
 {
   "final_score": 0.8,
   "phases_completed": [
-    "smoke",
-    "poc"
+    "smoke"
   ],
-  "stopped_at": "poc",
+  "stopped_at": "smoke",
   "primary_delta": -0.10999999999999999,
   "metric_improved": false,
   "signal_strength": "noise",
@@ -22,46 +21,37 @@
     "poc": 20,
     "full": 7
   },
-  "overall_recommendation": "iterate_poc",
-  "viable_for_scale": false,
-  "summary": "The evaluation is promising but not scale-ready: both smoke and POC scored 0.8 with 4/5 tasks passing, and the only failure was a DAG compliance issue in `transfer_funds_v0`. The agent executed tasks reliably and maintained correct database outcomes, but it skipped one required prerequisite branch by validating only the destination username before calling `transfer_funds`. This points to a narrow planner/workflow defect around repeated-tool AND-branch coverage rather than a general execution or constraint problem.",
-  "strengths": [
-    "100% task completion",
-    "No runtime or tool-call errors",
-    "Correct action execution and database outcomes on successful tasks",
-    "Reliable authentication and multi-step account flows"
+  "score": 0.8,
+  "phase": "smoke",
+  "recommendation": "proceed_with_caution",
+  "signal": "usable_but_weak",
+  "verdict": "Strong action execution quality with one clear planner/DAG compliance failure in smoke.",
+  "key_points": [
+    "5/5 tasks completed, 4/5 passed.",
+    "Only failure was a DAG/dirgraph violation in `transfer_funds`.",
+    "Failure was structural, not semantic: action was called correctly and succeeded, but prerequisites were incompletely satisfied.",
+    "Risk is concentrated in flows with multiple independent prerequisite checks; simple linear flows look robust."
   ],
-  "primary_issue": {
-    "category": "dag_violation",
-    "task": "transfer_funds_v0",
-    "severity": "high",
-    "description": "The agent checked only `alice_smith` before transferring funds, but the DAG required validation of both source (`john_doe`) and destination usernames, or equivalent database-backed checks, before the action call."
+  "failure_summary": {
+    "primary_failure_mode": "dirgraph_violation",
+    "failed_task": "transfer_funds_v0",
+    "root_cause": "Agent checked only destination username before transfer and skipped the required source-username validation or equivalent database-check branch."
   },
-  "root_cause_hypothesis": "The planner likely collapses similar prerequisite branches when the same validation tool is reused with different arguments, causing incomplete AND-branch satisfaction.",
-  "failure_distribution": {
-    "success": 4,
-    "dag_violation": 1,
-    "constraint_violation": 0,
-    "ordering_violation": 0,
-    "action_call_error": 0,
-    "missing_action": 0,
-    "unknown": 0
+  "metrics": {
+    "completion_rate": 1.0,
+    "pass_rate": 0.8,
+    "avg_elapsed_seconds": 13.4,
+    "avg_steps_taken": 5.2,
+    "avg_function_calls": 2.8,
+    "cost_usd": 2.700165
   },
-  "key_metrics": {
-    "smoke_score": 0.8,
-    "poc_score": 0.8,
-    "smoke_delta": -0.11,
-    "poc_delta": -0.11,
-    "smoke_confidence": "high",
-    "poc_mean_elapsed_seconds": 15.378,
-    "poc_total_tokens": 166620,
-    "poc_cost_usd": 2.60514
-  },
-  "next_actions": [
-    "Add branch-completion tracking keyed by tool name plus bound arguments or role labels.",
-    "Run a final DAG satisfaction check before any mutation/action call.",
-    "Add regression tests for repeated-tool DAGs requiring validation of multiple entities.",
-    "Re-run smoke/POC after fixing transfer DAG compliance.",
-    "Review token efficiency before scaling."
-  ]
+  "recommended_actions": [
+    "Enforce traversal of every required AND branch before action execution.",
+    "Add a planner checklist to mark each prerequisite as satisfied by a tool call or allowed alternative.",
+    "Add regression tests for multi-branch prerequisite validation, especially source vs destination entity checks."
+  ],
+  "risk": {
+    "severity": "low_to_moderate",
+    "expected_generalization_risk": "Elevated on multi-branch DAG tasks; lower on simple single-constraint or auth-linear tasks."
+  }
 }

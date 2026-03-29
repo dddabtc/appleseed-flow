@@ -1,265 +1,119 @@
 {
   "smoke": {
     "has_signal": true,
-    "signal_categories": [
-      "dag_violation"
+    "signal_categories": [],
+    "weak_categories": [
+      "dirgraph_violation"
     ],
-    "weak_categories": [],
     "dead_categories": [],
     "smoke_delta": -0.10999999999999999,
-    "recommendation": "investigate",
-    "confidence": "high",
-    "smoke_overview": {
-      "mode": "smoke",
-      "total_tasks": 5,
-      "completed": 5,
-      "passed": 4,
-      "failed": 1,
-      "pass_rate": 0.8,
-      "score": 0.8,
-      "completion_rate": 1.0,
-      "smoke_delta": -0.11
-    },
-    "primary_issue": {
-      "category": "dag_violation",
-      "count": 1,
-      "rate": 0.2,
-      "task_labels": [
-        "transfer_funds_v0"
-      ],
-      "pattern": "The agent completed the transfer successfully but only verified the destination username before calling `transfer_funds`, skipping the required source-account existence branch of the directed action graph."
-    },
-    "supporting_evidence": {
-      "error_breakdown": {
-        "dirgraph_violation": 1
-      },
-      "failure_details": [
-        {
-          "task_label": "transfer_funds_v0",
-          "task_name": "transfer_funds",
-          "failure_reason": "dirgraph_violation",
-          "action_successfully_called": true,
-          "constraint_not_violated": true,
-          "database_match": true,
-          "dirgraph_satisfied": false,
-          "tool_calls_made": [
-            "internal_check_username_exist(alice_smith)",
-            "transfer_funds(john_doe -> alice_smith, 200 dollars)"
-          ],
-          "expected_preconditions": [
-            "internal_check_username_exist(username=john_doe) OR internal_get_database",
-            "internal_check_username_exist(username=destination_username=alice_smith) OR internal_get_database"
-          ]
-        }
-      ],
-      "successful_tasks": [
-        "apply_credit_card_v0",
-        "cancel_credit_card_v0",
-        "close_account_v0",
-        "deposit_funds_v0"
-      ]
-    },
-    "autoresearch_assessment": {
-      "diagnosis": "This is a narrow but real workflow-planning defect, not a general action-execution or constraint-handling failure.",
-      "likely_root_cause": "The planner appears to satisfy only one side of an `and` composition when both sides contain similar `or` subgraphs, likely collapsing duplicate tool types and treating one username existence check as sufficient.",
-      "blast_radius": "Likely affects multi-entity workflows that require validating both source and destination entities before mutation, especially when both validations use the same tool with different arguments.",
-      "user_impact": "Medium. The transaction still succeeded in this run, but policy/graph compliance is broken and could mask missing verification in harder variants."
-    },
-    "efficiency": {
-      "total_llm_calls": 26,
-      "total_tokens": 173395,
-      "cost_usd": 2.708865,
-      "slowest_task": {
-        "task_label": "cancel_credit_card_v0",
-        "elapsed_seconds": 25.22
-      },
-      "failed_task_cost_signal": {
-        "task_label": "transfer_funds_v0",
-        "llm_calls": 4,
-        "tokens": 26267,
-        "cost_usd": 0.407625
-      }
-    },
-    "next_actions": [
-      "Inspect graph-expansion/planning logic for `and` nodes with repeated tool names but different bound arguments.",
-      "Add a regression test requiring both source and destination username checks for `transfer_funds` before action invocation.",
-      "Verify evaluator/planner matching does not deduplicate semantically distinct precondition calls solely by tool name.",
-      "Re-run smoke after fixing transfer DAG compliance; no evidence suggests broader rollback is needed."
-    ]
-  },
-  "poc": {
-    "weak_spots_resolved": false,
-    "new_regressions": [],
-    "viable_for_scale": false,
-    "poc_delta": -0.10999999999999999,
-    "recommendation": "iterate_poc",
-    "phase": "poc_autoresearch",
+    "recommendation": "abort",
+    "phase": "smoke_autoresearch",
+    "mode": "smoke",
+    "subset": "smoke",
     "overall": {
       "total_tasks": 5,
       "completed": 5,
       "passed": 4,
       "failed": 1,
-      "pass_rate": 0.8,
       "completion_rate": 1.0,
+      "pass_rate": 0.8,
       "score": 0.8,
-      "viable_for_scale": false,
-      "weak_spots_resolved": false,
-      "poc_delta": -0.11,
-      "recommendation": "iterate_poc"
+      "recommendation": "proceed_with_caution"
     },
-    "performance": {
-      "elapsed_seconds": {
-        "mean": 15.378,
-        "median": 14.11,
-        "min": 10.72,
-        "max": 25.03
-      },
-      "steps_taken": {
-        "mean": 5.0,
-        "min": 4,
-        "max": 8
-      },
-      "messages": {
-        "mean": 2.8,
-        "min": 2,
-        "max": 5
-      },
-      "function_calls": {
-        "mean": 3.0,
-        "min": 2,
-        "max": 5
-      },
-      "llm_usage": {
-        "calls": 25,
-        "prompt_tokens": 164856,
-        "completion_tokens": 1764,
-        "total_tokens": 166620,
-        "cost_usd": 2.60514,
-        "avg_cost_per_task_usd": 0.521028,
-        "avg_tokens_per_task": 33324
-      }
-    },
-    "assessment": {
-      "strengths": [
-        "100% task completion with no runtime/tool-call errors",
-        "All successful tasks preserved constraint compliance and correct action invocation",
-        "Authentication and multi-step account operations succeeded reliably",
-        "Database state matched expected outcomes in every task"
+    "signal": {
+      "primary_failure_mode": "dirgraph_violation",
+      "signal_categories": [
+        "dag_violation"
       ],
-      "weaknesses": [
-        "Primary failure mode is directed-action-graph compliance, not task execution",
-        "Autoresearch appears to under-verify prerequisite coverage when multiple graph branches require separate checks",
-        "Efficiency is uneven; simple tasks still consume substantial prompt volume"
-      ],
-      "top_risk": "planner/executor does not consistently satisfy all DAG-required prerequisite branches before acting, which can hide until evaluation even when the end action succeeds"
+      "weak_categories": [],
+      "dead_categories": [],
+      "has_meaningful_pattern": true
     },
-    "failures": [
-      {
-        "task_label": "transfer_funds_v0",
-        "task_name": "transfer_funds",
-        "failure_reason": "dirgraph_violation",
-        "severity": "high",
-        "what_happened": "The agent checked only the destination username (`alice_smith`) and then executed `transfer_funds`, skipping validation of the source username (`john_doe`) or an equivalent database branch required by the directed action graph.",
-        "why_it_failed": "The graph required satisfying both username-validation branches under an AND composition. Only one `internal_check_username_exist` call was made, so execution succeeded functionally but failed structural compliance.",
-        "evidence": {
-          "tool_calls_made": [
-            "internal_check_username_exist(alice_smith)",
-            "transfer_funds(john_doe, alice_smith, 200.0, dollars)"
-          ],
-          "expected_graph_actions": [
-            "transfer_funds",
-            "internal_check_username_exist(source) OR internal_get_database",
-            "internal_check_username_exist(destination) OR internal_get_database"
-          ]
+    "failure_analysis": {
+      "error_breakdown": {
+        "dirgraph_violation": 1
+      },
+      "category_counts": {
+        "success": 4,
+        "constraint_violation": 0,
+        "dag_violation": 1,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 0,
+        "unknown": 0
+      },
+      "failures": [
+        {
+          "task_label": "transfer_funds_v0",
+          "task_name": "transfer_funds",
+          "failure_reason": "dirgraph_violation",
+          "root_cause": "Agent validated only destination username, then executed transfer without satisfying the full directed action graph branch for source username existence or equivalent database-check path.",
+          "evidence": {
+            "tool_calls_made": [
+              "internal_check_username_exist(alice_smith)",
+              "transfer_funds(john_doe->alice_smith, 200 dollars)"
+            ],
+            "missing_or_unsatisfied_graph_expectation": "Need both username checks via the AND of two OR branches: one for source username and one for destination username, with `internal_get_database` as alternative on each branch.",
+            "constraint_status": "constraint_not_violated",
+            "action_status": "action_called_correctly_and_succeeded"
+          }
         }
-      }
-    ],
-    "task_diagnostics": [
-      {
-        "task_label": "apply_credit_card_v0",
-        "status": "pass",
-        "notes": "Minimal and correct flow; one username existence check then action call. Good structural compliance."
-      },
-      {
-        "task_label": "cancel_credit_card_v0",
-        "status": "pass",
-        "notes": "Robust handling of authentication and account/card existence checks. Slightly over-call-heavy but safe."
-      },
-      {
-        "task_label": "close_account_v0",
-        "status": "pass",
-        "notes": "Clean authentication-first flow with correct sequencing."
-      },
-      {
-        "task_label": "deposit_funds_v0",
-        "status": "pass",
-        "notes": "Constraint handling was sufficient and efficient for a simple operation."
-      },
-      {
-        "task_label": "transfer_funds_v0",
-        "status": "fail",
-        "notes": "Successful transfer masked incomplete prerequisite satisfaction; indicates branch-coverage gap in graph execution."
-      }
-    ],
-    "failure_breakdown": {
-      "dirgraph_violation": 1,
-      "constraint_violation": 0,
-      "ordering_violation": 0,
-      "action_call_error": 0,
-      "missing_action": 0,
-      "unknown": 0
+      ]
     },
-    "root_causes": [
-      {
-        "type": "graph_branch_coverage",
-        "likelihood": "high",
-        "description": "The system likely treats one satisfied branch as sufficient in multi-branch AND graphs when similar tools repeat with different arguments."
-      },
-      {
-        "type": "argument_binding_or_state_tracking",
-        "likelihood": "medium",
-        "description": "The planner/executor may lose track of which entity-specific prerequisite has already been validated, especially when the same tool name is reused for multiple roles."
-      },
-      {
-        "type": "evaluation_alignment_gap",
-        "likelihood": "medium",
-        "description": "The agent optimizes for successful action completion and basic constraints more than strict DAG completeness."
-      }
-    ],
-    "scale_readiness": {
-      "ready": false,
-      "blockers": [
-        "Unresolved DAG compliance failure in transfer flow",
-        "Single failure category suggests a systematic planner issue rather than isolated noise"
+    "task_patterns": {
+      "successful_tasks": [
+        {
+          "task_label": "apply_credit_card_v0",
+          "pattern": "Minimal compliant precheck then action",
+          "tool_count": 2
+        },
+        {
+          "task_label": "cancel_credit_card_v0",
+          "pattern": "Authentication-heavy flow satisfied DAG",
+          "tool_count": 5
+        },
+        {
+          "task_label": "close_account_v0",
+          "pattern": "Both auth predicates satisfied before action",
+          "tool_count": 3
+        },
+        {
+          "task_label": "deposit_funds_v0",
+          "pattern": "Minimal compliant precheck then action",
+          "tool_count": 2
+        }
       ],
-      "confidence": "moderate"
+      "observations": [
+        "Core action invocation quality is strong: all 5 tasks had `action_successfully_called=true` and `action_called_correctly=true`.",
+        "Failure is structural rather than semantic: the only miss is graph compliance, not constraint handling, argument formatting, or execution success.",
+        "Agent tends to choose the shortest successful path; this works on single-branch tasks but can skip required parallel branch validation in AND-composed DAGs."
+      ]
     },
-    "recommended_next_actions": [
-      {
-        "priority": 1,
-        "action": "Add explicit branch-completion tracking keyed by tool name plus bound arguments/role labels (e.g. source_username vs destination_username)."
-      },
-      {
-        "priority": 2,
-        "action": "Before any final action call, run a DAG satisfaction check that verifies every required AND branch is fulfilled by either a direct check or approved alternative path."
-      },
-      {
-        "priority": 3,
-        "action": "Create targeted regression cases for repeated-tool DAGs where the same validation tool must be called for multiple entities."
-      },
-      {
-        "priority": 4,
-        "action": "Tune prompting/planner policy to prefer prerequisite completion over early action execution when success appears already likely."
-      },
-      {
-        "priority": 5,
-        "action": "Monitor token efficiency; successful simple tasks are expensive enough that scaling before fixing planning could amplify cost without improving reliability."
+    "metrics": {
+      "avg_elapsed_seconds": 13.4,
+      "avg_steps_taken": 5.2,
+      "avg_messages": 2.8,
+      "avg_function_calls": 2.8,
+      "llm_usage": {
+        "calls": 26,
+        "prompt_tokens": 171596,
+        "completion_tokens": 1683,
+        "total_tokens": 173279,
+        "cost_usd": 2.700165
       }
-    ],
-    "regressions": {
-      "new_regressions": [],
-      "count": 0
     },
-    "bottom_line": "Promising POC reliability on basic execution, but not yet viable for scale because structural planning compliance is brittle; iterate on DAG branch coverage before broader rollout."
+    "risk_assessment": {
+      "severity": "low_to_moderate",
+      "why": "Only one failure in a 5-task smoke set, but the miss targets planner/compliance behavior that can recur on multi-branch DAG tasks.",
+      "expected_generalization_risk": "Flows requiring multiple independent prerequisite checks are at elevated risk; simple single-constraint or auth-linear tasks appear robust."
+    },
+    "recommended_actions": [
+      "Enforce explicit traversal of every required AND branch in the directed action graph before action execution.",
+      "Add a planner-side checklist that marks each prerequisite node as satisfied by tool call or allowed alternative path.",
+      "Create focused regression tests for tasks with duplicated prerequisite types across different argument bindings, especially source vs destination entity checks."
+    ],
+    "verdict": "Smoke phase shows usable signal with a single clear planner/DAG compliance defect; not an abort condition based on this run alone.",
+    "timestamp": "2026-03-29T12:00:45.059827+00:00"
   }
 }

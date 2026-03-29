@@ -1,102 +1,79 @@
 {
-  "question_1_metric_movement": "Primary delta was -0.1100.",
-  "question_2_failure_modes": "Top failures: {'success': 4, 'constraint_violation': 0, 'dag_violation': 1, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 0, 'unknown': 0}.",
-  "question_3_hypothesis_support": "Weak support.",
-  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
-  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "question_1_metric_movement": {
+    "answer": "Performance is slightly negative but not decisively so. The primary delta is -0.11, with `final_score` and `pass_rate` both at 0.8 across a smoke sample of 5. Because `signal_strength` is `noise` and the recommendation is `proceed_with_caution`, the observed drop should be treated as weak evidence rather than a confirmed regression.",
+    "evidence": {
+      "primary_delta": -0.10999999999999999,
+      "final_score": 0.8,
+      "pass_rate": 0.8,
+      "completion_rate": 1.0,
+      "signal_strength": "noise",
+      "sample_size_smoke": 5
+    }
+  },
+  "question_2_failure_modes": {
+    "answer": "The failure profile is highly concentrated: 1 of 5 tasks failed, and that failure was exclusively a DAG/dirgraph compliance issue. There were no constraint, ordering, action-call, or missing-action failures. This suggests the system executes actions reliably once on path, but can skip required prerequisite branches in graph-structured tasks.",
+    "evidence": {
+      "failure_distribution": {
+        "success": 4,
+        "constraint_violation": 0,
+        "dag_violation": 1,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 0,
+        "unknown": 0
+      },
+      "primary_failure_mode": "dirgraph_violation",
+      "failed_task": "transfer_funds_v0",
+      "root_cause": "Agent checked only destination username before transfer and skipped the required source-username validation or equivalent database-check branch."
+    }
+  },
+  "question_3_hypothesis_support": {
+    "answer": "The current evidence weakly supports the hypothesis that action execution quality is strong while planning/compliance over multi-branch prerequisites is the main weakness. The verdict explicitly says execution quality is strong and the only failure was structural rather than semantic. However, support remains limited because the sample is small and noisy.",
+    "evidence": {
+      "verdict": "Strong action execution quality with one clear planner/DAG compliance failure in smoke.",
+      "key_points": [
+        "5/5 tasks completed, 4/5 passed.",
+        "Only failure was a DAG/dirgraph violation in `transfer_funds`.",
+        "Failure was structural, not semantic: action was called correctly and succeeded, but prerequisites were incompletely satisfied.",
+        "Risk is concentrated in flows with multiple independent prerequisite checks; simple linear flows look robust."
+      ],
+      "signal_strength": "noise",
+      "sample_size_smoke": 5
+    }
+  },
+  "question_4_regression_and_risk": {
+    "answer": "The main regression risk is localized, not broad: tasks with multiple independent AND-branch prerequisites are the clear weak point. Simple linear flows appear robust, but any workflow requiring validation of multiple entities or prerequisite branches before execution is at elevated risk. Severity is low to moderate because completion stayed at 100% and only one structural class failed, but the generalization risk is meaningful if scaling to more complex DAG tasks.",
+    "evidence": {
+      "risk": {
+        "severity": "low_to_moderate",
+        "expected_generalization_risk": "Elevated on multi-branch DAG tasks; lower on simple single-constraint or auth-linear tasks."
+      },
+      "completion_rate": 1.0,
+      "pass_rate": 0.8,
+      "failure_summary": {
+        "primary_failure_mode": "dirgraph_violation",
+        "failed_task": "transfer_funds_v0"
+      }
+    }
+  },
+  "question_5_next_action": {
+    "answer": "The next move should be targeted hardening rather than broad conclusions. Keep exploring, but specifically enforce prerequisite traversal on every required AND branch, add a planner checklist that maps each prerequisite to a tool-backed verification, and create regression tests around source-vs-destination validation in transfer-style tasks. Given the weak signal, it is premature to scale confidence without these controls.",
+    "evidence": {
+      "recommended_next_move": "explore",
+      "recommendation": "proceed_with_caution",
+      "recommended_actions": [
+        "Enforce traversal of every required AND branch before action execution.",
+        "Add a planner checklist to mark each prerequisite as satisfied by a tool call or allowed alternative.",
+        "Add regression tests for multi-branch prerequisite validation, especially source vs destination entity checks."
+      ],
+      "signal": "usable_but_weak"
+    }
+  },
   "signal_strength": "noise",
   "recommended_next_move": "explore",
   "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
-  "question_1": {
-    "prompt": "Did the metric move in the intended direction, and is the movement meaningful?",
-    "answer": {
-      "conclusion": "No. The metric moved slightly in the wrong direction and the change is not meaningful.",
-      "evidence": {
-        "final_score": 0.8,
-        "primary_delta": -0.11,
-        "metric_improved": false,
-        "signal_strength": "noise",
-        "smoke_score": 0.8,
-        "poc_score": 0.8
-      },
-      "analysis": "Both smoke and POC held at 0.8, which is promising for baseline competence but does not show improvement. The reported delta of -0.11 combined with a 'noise' signal indicates the observed movement should not be treated as a reliable gain or loss signal. The correct interpretation is stability with one persistent defect, not real regression in broad capability."
-    }
-  },
-  "question_2": {
-    "prompt": "What failure modes dominate, and what do they imply?",
-    "answer": {
-      "conclusion": "A single DAG-compliance failure dominates, implying a narrow planning/workflow defect rather than general execution unreliability.",
-      "evidence": {
-        "failure_distribution": {
-          "success": 4,
-          "dag_violation": 1,
-          "constraint_violation": 0,
-          "ordering_violation": 0,
-          "action_call_error": 0,
-          "missing_action": 0,
-          "unknown": 0
-        },
-        "primary_issue": {
-          "task": "transfer_funds_v0",
-          "category": "dag_violation",
-          "severity": "high"
-        }
-      },
-      "analysis": "The system completed tasks reliably, with no runtime, tool-call, ordering, or constraint failures. The only miss was structural: it satisfied only one prerequisite branch before a transfer action. Because the successful cases still produced correct database outcomes, the dominant issue is not action correctness but prerequisite coverage. This points to planner state-tracking weakness when multiple required checks use the same tool with different arguments."
-    }
-  },
-  "question_3": {
-    "prompt": "How well does the evidence support the root-cause hypothesis?",
-    "answer": {
-      "conclusion": "Moderately well at the mechanistic level, but weakly in confidence because the sample is small and the aggregate signal is noisy.",
-      "evidence": {
-        "root_cause_hypothesis": "The planner likely collapses similar prerequisite branches when the same validation tool is reused with different arguments, causing incomplete AND-branch satisfaction.",
-        "sample_sizes": {
-          "smoke": 5,
-          "poc": 20,
-          "full": 7
-        },
-        "signal_strength": "noise",
-        "observed_pattern": "Only destination username was validated before `transfer_funds`; source validation branch was skipped."
-      },
-      "analysis": "The specific error pattern matches the hypothesis closely: repeated-tool usage across distinct entities appears to have been treated as partially interchangeable. That said, there is only one concrete failure instance surfaced here, so the hypothesis is plausible and actionable but not conclusively proven. It is strong enough to justify targeted fixes and regression tests, not broader architectural conclusions."
-    }
-  },
-  "question_4": {
-    "prompt": "What is the operational risk if this version is scaled now?",
-    "answer": {
-      "conclusion": "Risk is moderate to high for workflows with multi-entity prerequisites, even though general execution quality is otherwise solid.",
-      "evidence": {
-        "viable_for_scale": false,
-        "overall_recommendation": "iterate_poc",
-        "primary_issue_severity": "high",
-        "strengths": [
-          "100% task completion",
-          "No runtime or tool-call errors",
-          "Correct action execution and database outcomes on successful tasks",
-          "Reliable authentication and multi-step account flows"
-        ]
-      },
-      "analysis": "The system is operationally stable for many tasks, but the uncovered failure mode is dangerous because it affects precondition satisfaction before a mutation. In financial or transactional domains, skipping one branch of validation can create correctness, safety, or policy issues even if the resulting action often 'works.' Since the issue is narrow but high impact, scaling without a fix would expose edge cases that matter disproportionately."
-    }
-  },
-  "question_5": {
-    "prompt": "What should be done next to maximize learning and reduce risk?",
-    "answer": {
-      "conclusion": "Fix branch-satisfaction tracking and validate with targeted regression coverage before any scaling decision.",
-      "recommended_actions": [
-        "Add branch-completion tracking keyed by tool plus bound arguments or entity-role labels.",
-        "Run a final DAG satisfaction check before any mutation or action call.",
-        "Create regression tests for repeated-tool AND-branch workflows, especially multi-entity validation flows.",
-        "Re-run smoke and POC after the fix to confirm the DAG violation disappears without harming successful paths.",
-        "Review token efficiency after correctness is restored, since POC token/cost usage is already material."
-      ],
-      "analysis": "This is not a prompt-polish problem first; it is a planner/compliance enforcement problem. The next iteration should focus on making prerequisite satisfaction explicit and auditable. If the same failure disappears and the 0.8 baseline holds or improves, the version becomes a stronger candidate for broader evaluation. Until then, the right move is another POC iteration rather than scale."
-    }
-  },
   "overall_assessment": {
-    "status": "Promising but not scale-ready",
-    "headline": "Stable core execution with one high-impact planner defect",
-    "key_takeaway": "The evaluation suggests the agent is broadly competent and reliable, but one narrow DAG-compliance bug in a transactional flow is sufficient to block scaling until fixed and regression-tested."
+    "status": "cautiously_positive_with_structural_gap",
+    "summary": "The smoke run shows solid execution reliability and full task completion, but one clear planner/DAG compliance failure prevents a clean result. The issue is narrow and structural, centered on skipped prerequisite validation in a multi-branch workflow, so the right response is focused prompt/planner/tool-use refinement rather than a broad rollback or a confident green light."
   }
 }
