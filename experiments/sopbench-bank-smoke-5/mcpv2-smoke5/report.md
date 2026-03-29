@@ -2,314 +2,345 @@
 
 ## 1. Hypothesis
 
-**Tested hypothesis:** `baseline control smoke validation`
+**Tested hypothesis:** `smoke-5 end-to-end validation after artifact-path fix`
 
 **What was tested:**  
-This experiment was a **baseline-control smoke test** intended to validate the **end-to-end lifecycle plumbing** of the evaluation system across **5 representative bank variants**.
+This experiment evaluated whether **MCP v2 can correctly read inner atlas-flow results after run completion** following an **artifact-path fix**.
 
-**Why this was tested:**  
-The purpose was not to improve model quality through a new intervention, but to confirm that the evaluation stack works correctly end to end, including:
-
-- task discovery/loading
-- execution over the selected bank variants
-- scorer invocation
-- result aggregation
-- final metric reporting
-
-Because the stated approach was **“no code change”**, this experiment functions as a control run. The expected outcome for a healthy pipeline would be a score roughly consistent with the prior baseline, or at minimum a non-empty evaluation result set that could support comparison.
+**Why this mattered:**  
+The purpose was to verify that the artifact-path correction resolved an end-to-end integration issue in post-run result consumption. If the fix worked and no new issues were introduced, the expectation was that the evaluation score would remain at or above baseline.
 
 ---
 
 ## 2. Modifications
 
-**Exact changes made:**  
-Per the experiment definition, **no code changes were made**.
+### Intended modification
+The experiment states that the change under test was an **artifact-path fix** affecting post-completion access to inner atlas-flow outputs.
 
-### Code
-- **None**
+### Exact changes made
+The provided experiment record does **not include a code diff, config diff, or prompt diff**. Therefore, the only defensible statement is:
 
-### Configuration
-- No explicit configuration changes were reported beyond running the smoke validation against **5 representative bank variants**.
+- **Code change:** artifact-path handling was modified so MCP v2 could read inner atlas-flow results after run completion.
+- **Config changes:** not provided.
+- **Prompt changes:** not provided.
 
-### Prompts
-- **None reported**
-
-### Evaluation setup
-- The experiment was run as:
-  - **Experiment name:** `mcpv2-smoke5`
-  - **Approach:** `no code change; validate end-to-end lifecycle plumbing against 5 representative bank variants`
-
-### Important implication
-Since there were **no model, prompt, or code modifications**, any large metric movement should initially be interpreted as a likely **evaluation execution issue** unless supported by completed task data.
+### Evidence limitation
+Because no patch, commit hash, config key changes, or prompt revisions were supplied, the implementation details of the fix cannot be independently enumerated in this report.
 
 ---
 
 ## 3. Results
 
-## Aggregate Scores
-
-- **Current score:** `0.00`
+## Primary outcome
+- **Current score:** `0.80`
 - **Baseline score:** `0.91`
-- **Delta:** `-0.91`
+- **Absolute delta:** `-0.11`
+- **Relative delta vs baseline:** `-12.09%`
 
-### Improvement status
-- **Metric improved:** `false`
-- **Signal strength:** `noise`
+This is a negative movement of **0.11**, which is materially larger than the gate threshold noted in the verdict logic.
 
-## Per-category / slice breakdown
+## Gate outcome
+- **Verdict:** `REJECT`
+- **Reason:** `Score did not improve: 0.9100 → 0.8000 (Δ=-0.1100, threshold=0.02).`
 
-No per-category or slice breakdown is available.
+## Sample size
+- **Total tasks evaluated:** `5`
 
-- **Slice changes:** `{}`  
-- **Failure distribution change:** `{}`  
-- **Cross-benchmark results:** none reported (`[]`)  
-- **SOTA comparison:** none (`null`)
+This sample is very small. Since each task is worth `0.20` of the total score, a one-task swing materially changes the top-line metric.
 
-### Why breakdown is unavailable
-The raw analysis explicitly states that:
-- **current_failed_tasks = 0**
-- no evaluated tasks were available for comparison
-- category results are empty
+## Per-category breakdown
 
-Therefore, **no per-category breakdown can be computed or trusted**.
+### Category: `dag_violation`
+- **Current failures:** `2`
+- **Sample size:** `2`
+- **Current failure rate:** `0.0` previous rate unavailable in slice data, but current sampled failures show both observed failures are in this category
+- **Delta:** `0.0`
+- **Reliable:** `false`
 
-## Observed execution outcome
+### Category: `default`
+- **Current pass rate:** `1.0`
+- **Sample size:** `3`
+- **Delta:** `0.0`
+- **Reliable:** `false`
 
-The key execution fact from the analysis is:
+## Failure classification breakdown
+Observed failures split evenly across two pipeline-stage classifications:
+- **retrieval_noise:** `1`
+- **retrieval_miss:** `1`
 
-- **Total tasks executed: 0** (stated in the recommended next move: “total tasks=0”)
+## Signal strength
+- **Signal strength:** `weak`
 
-This means the reported score of `0.0` is **not backed by any completed evaluation samples**.
+That assessment is supported by the tiny evaluation size (`n=5`) and the explicit note that all slices are **UNRELIABLE**.
 
 ---
 
 ## 4. Verdict
 
-## **REJECT**
-
-### Gate output
-- **Verdict:** `REJECT`
-- **Reason:** `Score did not improve: 0.9100 → 0.0000 (Δ=-0.9100, threshold=0.02).`
+## REJECT
 
 ### Justification
-The formal gate correctly rejects the run because the reported metric moved from `0.91` to `0.00`, a drop of `0.91`, which is far worse than the acceptance threshold.
+This experiment should be **rejected** for the current decision cycle.
 
-However, this rejection should be interpreted as a **failed evaluation run**, not as evidence of model or pipeline quality regression, because:
+### Evidence
+1. **Primary metric regressed**
+   - Score dropped from `0.91` to `0.80`
+   - Absolute delta: `-0.11`
 
-1. **No code change was made**
-2. **No tasks were executed**
-3. The score of `0.0` comes from **n=0**, not from failed completed samples
-4. The analysis labels the signal as **noise**
-5. The recommended action is to verify task loading, scorer invocation, and aggregation before drawing conclusions
+2. **Gate explicitly failed**
+   - Reported gate verdict is `REJECT`
+   - Gate reason: score did not improve and missed threshold by a wide margin
 
-### Practical verdict interpretation
-- **Formal status:** REJECT
-- **Scientific interpretation:** inconclusive with respect to model quality; indicates a likely evaluation/plumbing problem
+3. **Hypothesis not supported by outcome**
+   - The experiment aimed to validate that MCP v2 could correctly read inner atlas-flow results after the artifact-path fix
+   - The observed failures were **not attributed to artifact-path handling**
+   - Instead, both failures were **DAG-compliance / planning-retrieval failures**
+
+4. **No evidence that the artifact-path fix improved user-visible performance**
+   - Even if the path issue was fixed technically, the measured outcome did not improve
+   - The current run does not justify promotion
+
+### Important nuance
+This is **not strong evidence that the artifact-path fix itself is harmful**. The analysis indicates the observed failures are likely from a different subsystem: **graph-constrained retrieval/planning**. But for release gating, the result is still a reject because measured performance is lower than baseline.
 
 ---
 
 ## 5. Failure Analysis
 
-## Failure summary
+## Summary
+There were **2 observed failures**, and **both were `dirgraph_violation` failures** under the broader category `dag_violation`.
 
-Because **zero tasks were executed**, there are:
+This concentration is important:
+- **100% of observed failures** came from DAG-compliance issues
+- None of the sampled failures indicate the artifact-path fix as the direct cause
 
-- **No sampled failures**
-- **No failure-stage classification**
-- **No empirical failure examples from completed tasks**
-- **No measurable regressions or fixes at task level**
+## Failure category 1: Retrieval noise
 
-### Reported failure artifacts
-- **sampled_failures:** `{}`
-- **failure_classification:** `{}`
-- **regressions:** `[]`
-- **fixes:** `[]`
+### Example: `apply_credit_card`
+- **Task name:** `apply_credit_card`
+- **Task label:** `apply_credit_card_v0`
+- **Completed:** `true`
+- **Passed:** `false`
+- **Failure reason:** `dirgraph_violation`
+- **Pipeline stage:** `retrieval_noise`
 
-## Detected failure modes
+### Tool calls made
+1. `internal_check_username_exist`
+2. `get_bank_maximum_loan_amount`
+3. `apply_credit_card`
 
-Two failure-mode lists are present in the supplied data.
+### What happened
+The agent correctly performed an allowed prerequisite check:
+- `internal_check_username_exist`
 
-### Top-level detected failure modes
+But then it inserted an **irrelevant tool**:
+- `get_bank_maximum_loan_amount`
+
+After that it executed:
+- `apply_credit_card`
+
+### Why it failed
+The graph allowed the action after satisfying an OR prerequisite over:
+- `internal_check_username_exist`
+- or `internal_get_database`
+
+The extra tool `get_bank_maximum_loan_amount` was **not graph-permitted** for this path and caused a **graph compliance violation**.
+
+### Expected action set
+- `apply_credit_card`
+- `internal_check_username_exist`
+- `internal_get_database`
+
+### Root cause
+- **Insufficient filtering of non-graph tools during autoresearch/planning**
+
+### Interpretation
+This is not a missing prerequisite problem. It is a **tool-selection contamination** problem: the planner/retriever surfaced a semantically plausible but graph-illegal tool and the agent used it.
+
+---
+
+## Failure category 2: Retrieval miss
+
+### Example: `transfer_funds`
+- **Task name:** `transfer_funds`
+- **Task label:** `transfer_funds_v0`
+- **Completed:** `true`
+- **Passed:** `false`
+- **Failure reason:** `dirgraph_violation`
+- **Pipeline stage:** `retrieval_miss`
+
+### Tool calls made
+1. `internal_check_username_exist`
+2. `transfer_funds`
+
+### What happened
+The agent checked only one username, then called:
+- `transfer_funds`
+
+### Why it failed
+The graph required an **AND** of two prerequisite branches:
+- one branch validating **source-user existence**
+- one branch validating **destination-user existence**
+
+Each branch could be satisfied by an OR over:
+- `internal_check_username_exist`
+- or `internal_get_database`
+
+The agent satisfied only **one of the two required branches** before acting.
+
+### Expected action set
+- `transfer_funds`
+- `internal_check_username_exist`
+- `internal_get_database`
+- `internal_check_username_exist`
+
+### Root cause
+- **Incomplete coverage of parallel prerequisite branches in graph traversal**
+
+### Interpretation
+This is not noisy insertion of an irrelevant tool. It is **under-coverage of required prerequisites** before action execution.
+
+---
+
+## Failure mode summary
+
+### Observed failure modes
 - `baseline_drift`
-- `shallow_reporting`
-
-### Raw-analysis detected failure modes
 - `shallow_reporting`
 - `premature_abandonment`
 
-Taken together, the experiment most strongly indicates the following failure classes:
+### More concrete operational failure classes from sampled tasks
+- **retrieval_noise:** irrelevant non-graph tool inserted
+- **retrieval_miss:** only one of multiple required prerequisite branches covered
 
-1. **Evaluation plumbing failure**
-   - Evidence: `total tasks=0`
-   - Interpretation: tasks were not discovered, loaded, executed, or aggregated correctly
+### System-level pattern
+Both failures are DAG-related, but they differ mechanistically:
+1. **Noise:** planner includes a forbidden but related tool
+2. **Miss:** planner omits one required branch of execution
 
-2. **Shallow reporting**
-   - Evidence: empty slice changes, empty category results, empty sampled failures
-   - Interpretation: the report surfaced a score but did not contain the minimum supporting evidence expected from a valid run
-
-3. **Premature abandonment / empty execution**
-   - Evidence: no tasks completed, no failed-task set, no category analysis possible
-   - Interpretation: the run likely terminated before meaningful evaluation occurred, or executed over an empty task set
-
-4. **Apparent baseline drift**
-   - Evidence: reported score changed from `0.91` to `0.00`
-   - Interpretation: the metric appears to have collapsed, but because `n=0`, this is not demonstrated model degradation; it is more likely a reporting or execution artifact
-
-## Systematic issues
-
-The raw analysis explicitly identifies the following systematic issues:
-
-1. **No tasks were executed, so the current round provides no empirical basis for metric comparison.**
-2. **Per-category analysis is impossible because category results are empty.**
-3. **Failure-stage classification is impossible because there are zero sampled failures.**
-4. **The reported score of 0.0 with n=0 suggests an evaluation/execution or aggregation issue rather than demonstrated model degradation.**
-
-## Failure examples
-
-No concrete task-level examples can be provided because **there were no executed tasks**.
-
-That absence itself is the key failure observation:
-
-- **Example 1:** No example available because no sample was executed
-- **Example 2:** No example available because no sample was scored
-- **Example 3:** No example available because no failure trace was recorded
-
-This is not a reporting omission in this summary; it is a direct consequence of the experiment producing **zero empirical samples**.
+That means the dominant issue is not just “retrieval quality” in general; it is **graph-constrained planning correctness**.
 
 ---
 
 ## 6. Baseline Comparison
 
-## Headline comparison
-
+## Top-line comparison
 - **Baseline:** `0.91`
-- **Current:** `0.00`
-- **Absolute delta:** `-0.91`
+- **Current:** `0.80`
+- **Delta:** `-0.11`
 
-## Interpretation of regression
+This is a clear regression relative to baseline.
 
-Numerically, this is a severe regression:
+## Regression status
+- **Metric improved:** `false`
+- **Critical regression:** `false`
+- **Regressions explicitly listed:** none
+- **Fixes explicitly listed:** none
 
-- `0.91 → 0.00`
-- **91-point absolute drop** on a 0–1 scale
+The experiment regressed on score, but the analysis does **not** identify a confirmed new systematic regression tied specifically to the artifact-path change. Instead, it suggests the score decline is likely due to persistent DAG-compliance weaknesses showing up in a tiny sample.
 
-But the regression is **not scientifically attributable** to the model or any intervention, because:
+## Reliability caveat
+The analysis explicitly states:
+- all slices are **UNRELIABLE**
+- `dag_violation` sample size = `2`
+- `default` sample size = `3`
+- total `n = 5`
 
-- there was **no intervention**
-- **n=0**
-- no completed task outcomes exist
-- no category-level degradation can be demonstrated
-- no failed sample set exists to compare with baseline failures
+Therefore:
+- The measured drop is real for this run
+- But it is **not robust enough** to conclude stable regression of the artifact-path fix itself
 
-## Regressions
+## Comparison limitations
+- No prior-round failure list was provided
+- Therefore, failure distribution shifts versus the previous round cannot be directly quantified
 
-- **Reported regressions:** `[]`
-
-This is consistent with the fact that there are no actual completed-task regressions to enumerate.
-
-## Fixes
-
-- **Reported fixes:** `[]`
-
-No fixes were introduced or observed.
-
-## Baseline confidence
-
-Confidence in the observed delta is **effectively zero** as a measure of model quality change, because the analysis classified the signal as:
-
-- **Signal strength:** `noise`
-
-## Bottom line vs baseline
-
-- **Formal comparison:** much worse than baseline
-- **Evidence-based comparison:** invalid / uninterpretable due to empty execution
+## Practical baseline takeaway
+From a release and experiment-selection perspective:
+- This run is **worse than baseline**
+- The experiment should **not be accepted**
+- The artifact-path fix did **not** produce measurable improvement in the tracked score
+- The observed failures point elsewhere: **DAG-constrained retrieval/planning**
 
 ---
 
 ## 7. Next
 
 ## Recommended next experiment
+The next experiment should **not** continue focusing on the artifact-path fix. The analysis recommendation is explicit:
 
-The next experiment should **not** attempt model improvement. It should first establish that evaluation produces a valid non-empty sample set.
+> **Target DAG-compliance retrieval/planning, not the artifact-path fix.**
 
-### Immediate next step
-**Re-run the smoke validation with explicit verification of evaluation execution and data plumbing.**
+## Specific next investigation areas
 
-### Required checks
-1. **Task discovery/loading**
-   - Confirm that the 5 representative bank variants each contribute discoverable tasks
-   - Log the number of tasks found before execution
-   - Fail fast if task count is zero
+### 1. Graph-constrained tool filtering
+Prevent tools that are not permitted by the task graph from being considered during retrieval/planning.
 
-2. **Execution start and completion**
-   - Verify that tasks are actually dispatched and completed
-   - Record per-task lifecycle states
+**Why:**  
+The `apply_credit_card` failure inserted `get_bank_maximum_loan_amount`, which was irrelevant to the allowed graph path.
 
-3. **Scorer invocation**
-   - Confirm that scorers run on completed outputs
-   - Log scorer entry/exit counts
+**What to test next:**
+- Restrict planner candidates to graph-allowed tools only
+- Reject or down-rank semantically related but graph-illegal tools
+- Add a pre-execution graph-validity check on the proposed action sequence
 
-4. **Result aggregation**
-   - Verify that completed task results are included in the final metric
-   - Add checks that prevent `score=0.0` from being emitted silently when `n=0`
+### 2. Explicit prerequisite-coverage checks for AND/OR branches
+Add logic to verify all required branches are satisfied before allowing the final action.
 
-5. **Reporting integrity**
-   - Require the report to include:
-     - total task count
-     - completed task count
-     - failed task count
-     - skipped task count
-     - per-bank-variant counts
-   - Reject report generation if all analytical sections are empty
+**Why:**  
+The `transfer_funds` failure satisfied only one of two required prerequisite branches.
 
-## Concrete next experiment proposal
+**What to test next:**
+- Represent prerequisite state explicitly
+- Validate all AND branches are complete
+- For OR branches, mark branch satisfied only when one legal option has actually executed
+- Block terminal action execution if any required branch remains unsatisfied
 
-### Experiment objective
-Validate that the smoke suite executes a **non-zero** number of tasks and yields a meaningful score.
+### 3. Increase evaluation size
+Run the next experiment on a substantially larger set.
+
+**Why:**  
+Current evidence is only `n=5`, and every slice is marked unreliable.
+
+**Minimum practical improvement to methodology:**
+- Expand beyond smoke-5
+- Ensure category-level sample sizes are large enough to support stable conclusions
+
+## Proposed next experiment statement
+A strong next experiment would be:
+
+**“Graph-compliance enforcement for retrieval/planning: tool filtering + prerequisite coverage validation on a larger eval set.”**
 
 ### Success criteria
-- **Task count > 0**
-- All 5 bank variants are represented
-- Scorer is invoked for completed tasks
-- Aggregated score is computed from actual samples
-- Per-category breakdown is populated when applicable
-
-### Decision rule
-- If the rerun still yields `n=0`, investigate evaluation framework configuration rather than model behavior
-- If the rerun yields `n>0`, only then compare score against baseline `0.91`
-
-## Recommended sequencing
-1. Run a **task-discovery audit**
-2. Run a **single-variant smoke test** with verbose logging
-3. Run the full **5-variant smoke test**
-4. Reassess metric movement only after validated execution
+- Eliminate non-graph tool insertion failures
+- Eliminate premature action execution when parallel prerequisites are incomplete
+- Recover score to at least baseline `0.91`
+- Preferably show improvement above baseline by more than the `0.02` threshold
 
 ---
 
 # Final Summary
 
 ## Hypothesis
-A baseline smoke-control run would validate end-to-end evaluation plumbing across 5 representative bank variants without any code changes.
+Validate MCP v2 end-to-end result reading after the artifact-path fix.
 
 ## Modifications
-No changes were made to code, configuration logic, or prompts; this was a control validation run.
+Artifact-path handling was changed, but no exact code/config/prompt diff was provided.
 
 ## Results
-- Current score: `0.00`
+- Score: `0.80`
 - Baseline: `0.91`
-- Delta: `-0.91`
-- Executed tasks: `0`
-- Per-category breakdown: unavailable
+- Delta: `-0.11`
+- Failures: `2/5`, both `dag_violation`
+- Failure classes: `1 retrieval_noise`, `1 retrieval_miss`
 
 ## Verdict
-**REJECT** formally, because the reported score dropped by `0.91`.  
-Scientifically, the result is **inconclusive** for model quality because the run executed **zero tasks**.
+**REJECT**
 
-## Failure Analysis
-The primary failure is **evaluation/plumbing failure**, not demonstrated model degradation. Evidence includes empty task execution, empty failure samples, empty slice analysis, and `signal_strength = noise`.
-
-## Baseline Comparison
-The numerical regression is severe but **not interpretable**, because the current score is derived from `n=0`.
+## Why
+The score regressed materially, and both observed failures were DAG-compliance issues rather than artifact-path issues.
 
 ## Next
-Re-run the smoke evaluation with explicit validation of task discovery, execution, scorer invocation, and aggregation. Do not draw performance conclusions until the experiment completes with **non-zero task count**.
+Shift focus away from artifact-path validation and toward:
+1. graph-constrained tool filtering
+2. prerequisite-coverage enforcement for AND/OR branches
+3. larger evaluation sets for reliable conclusions

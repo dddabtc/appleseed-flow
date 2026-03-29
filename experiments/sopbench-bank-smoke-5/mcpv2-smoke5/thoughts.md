@@ -1,22 +1,32 @@
 ### Post-experiment reflections: `mcpv2-smoke5`
 
 **1. Initial expectation**  
-The expectation was modest: since there were **no code changes**, this run was meant to confirm that the end-to-end evaluation lifecycle still worked across **5 representative bank variants**. I expected a near-baseline result and, more importantly, evidence that task discovery, execution, scoring, and aggregation were all functioning.
+I expected this run to validate the artifact-path fix end-to-end: after completion, MCP v2 should correctly read inner atlas-flow results, and the smoke-5 score should at least hold steady relative to baseline. This was meant to be a sanity check, not a search for new failure modes.
 
 **2. What actually happened**  
-The run reported a **score of 0.0** against a **0.91 baseline** (`Δ=-0.91`), which would normally look like a severe regression. But the key detail is that **total tasks executed was 0**. That means the score is not supported by any completed evaluations, so this was not a meaningful model result. In practice, the experiment validated very little beyond the fact that the reporting path can emit a rejection even when no samples ran.
+The run completed, but the outcome did not support the hypothesis. Score dropped from **0.91 to 0.80** (`Δ = -0.11`), so the gate correctly rejected it. More importantly, the observed failures were **not about artifact-path handling**. Both failures were **DAG compliance violations**:
+
+- **`apply_credit_card`**: the agent inserted an irrelevant tool (`get_bank_maximum_loan_amount`) between a valid prerequisite check and the final action.  
+- **`transfer_funds`**: the agent acted after satisfying only one of two required prerequisite branches.
+
+So the dominant issue appears to be retrieval/planning behavior around graph compliance, not the path fix itself.
 
 **3. What was surprising or unexpected?**  
-The most surprising part was not the bad score itself, but how **cleanly an empty evaluation propagated into a hard reject**. That points to a gap in the evaluation plumbing or guardrails: the system allowed a numerically catastrophic outcome to be surfaced without making it obvious that **n=0 invalidates the comparison**. I also expected at least some slice or failure detail from five variants, but there was none because nothing actually executed.
+The biggest surprise was that the artifact-path fix was essentially not the story here. I went in expecting either confirmation that the fix worked or a direct failure of result reading; instead, the run exposed **two different manifestations of the same underlying DAG-traversal weakness**:
+
+- **retrieval noise**: adding a non-graph tool that should never have been considered
+- **retrieval miss**: failing to cover all required prerequisite branches before acting
+
+That convergence is useful. Even with only **n=5** and weak signal, both failures pointing at graph compliance is more informative than a random mix of unrelated errors.
 
 **4. What would I do differently?**  
-I would treat this kind of smoke test as a **pipeline validation first, metric check second**. Concretely:
-- add a precondition that fails fast if **task count is zero**,
-- log task discovery/loading counts per bank variant,
-- verify scorer invocation and result aggregation before looking at top-line metrics,
-- make `n=0` produce an **invalid run** rather than a score of `0.0`.
+I would stop treating the artifact-path fix as the main lever and instead tighten the planner/retriever around graph constraints:
 
-That would have turned this from a misleading regression signal into a clear execution issue immediately.
+- **Filter candidate tools by the active DAG** so unrelated tools cannot be inserted.
+- **Add explicit prerequisite-coverage checks** for AND/OR structures before action execution.
+- **Rerun on a larger eval set**, because with 5 tasks every miss is oversized and all slice conclusions are unreliable.
 
-**5. What insight carries forward to the next experiment?**  
-The main takeaway is that **execution validity has to be established before performance can be interpreted**. This run does not say anything about model quality or true regression; it says the smoke harness needs stronger checks around task discovery and reporting. The next experiment should be a rerun with a confirmed non-empty task set, and only after that should I look at score deltas or failure categories.
+I’d also separate concerns more cleanly: if the goal is validating artifact-path correctness, I should use instrumentation or a narrower test that isolates result-reading from planning quality.
+
+**5. What insight carries forward?**  
+The key takeaway is that **successful run completion is not the same as correct graph-grounded execution**. The artifact-path fix may be fine, but it is currently masked by a more important weakness: MCP v2 still lacks robust enforcement of DAG-constrained action selection and prerequisite completion. The next experiment should focus on **graph-constrained retrieval/planning**, then revisit end-to-end validation once that layer is stable.

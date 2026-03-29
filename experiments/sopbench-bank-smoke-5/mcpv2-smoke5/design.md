@@ -1,7 +1,7 @@
 # mcpv2-smoke5 Design
 
 ## Hypothesis
-baseline control smoke validation
+smoke-5 end-to-end validation after artifact-path fix
 
 ## Approach
-no code change; validate end-to-end lifecycle plumbing against 5 representative bank variants
+Verify MCP v2 can read inner atlas-flow results correctly after run completion.

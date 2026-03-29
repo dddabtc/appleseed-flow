@@ -2,7 +2,7 @@
 
 - Phase: finalized
 - Verdict: REJECT
-- Score: 0.0
-- Delta: -0.91
-- Timestamp: 2026-03-29T05:34:34Z
+- Score: 0.8
+- Delta: -0.10999999999999999
+- Timestamp: 2026-03-29T06:00:03Z
 - Analysis done: true
