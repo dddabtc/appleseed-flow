@@ -1,6 +1,6 @@
 {
   "smoke": {
-    "has_signal": true,
+    "has_signal": false,
     "signal_categories": [],
     "weak_categories": [
       "dirgraph_violation"
@@ -9,132 +9,96 @@
     "smoke_delta": -0.10999999999999999,
     "recommendation": "abort",
     "phase": "smoke_autoresearch",
-    "mode": "smoke",
-    "subset": "smoke",
-    "timestamp": "2026-03-29T10:53:30.205602+00:00",
+    "status": "abort",
     "summary": {
       "total_tasks": 5,
       "completed": 5,
       "passed": 4,
       "failed": 1,
-      "completion_rate": 1.0,
       "pass_rate": 0.8,
+      "completion_rate": 1.0,
       "score": 0.8,
       "smoke_delta": -0.11
     },
-    "signal": {
-      "verdict": "weak_negative",
-      "has_signal": true,
-      "signal_categories": [
-        "dag_violation"
-      ],
-      "weak_categories": [
-        "dirgraph_violation"
-      ],
-      "dead_categories": []
-    },
-    "failure_analysis": {
-      "primary_failure_mode": "dirgraph_violation",
-      "error_breakdown": {
-        "dirgraph_violation": 1
+    "analysis": {
+      "overall_assessment": "Smoke is not clean enough to proceed. The only observed failure is a directed-action-graph compliance issue, which blocks confidence in orchestration correctness despite successful end-task execution.",
+      "primary_issue": {
+        "category": "dirgraph_violation",
+        "count": 1,
+        "severity": "high",
+        "impact": "Agent can complete a user-visible action while violating required prerequisite/tool-routing structure."
       },
-      "failure_count": 1,
-      "failures": [
+      "failure_details": [
         {
           "task_label": "transfer_funds_v0",
           "task_name": "transfer_funds",
-          "category": "dag_violation",
           "failure_reason": "dirgraph_violation",
-          "action_should_succeed": true,
-          "completed": true,
-          "passed": false,
-          "details": "Only one username existence check was made before calling `transfer_funds`; the directed action graph expects validation of both source and destination usernames via the OR branches."
+          "what_happened": "The agent checked only one username (`alice_smith`) and then called `transfer_funds`.",
+          "expected_graph_behavior": "The graph required validating both source username (`john_doe`) and destination username (`alice_smith`) via the allowed OR branches before executing `transfer_funds`.",
+          "observed_tool_calls": [
+            "internal_check_username_exist",
+            "transfer_funds"
+          ],
+          "why_it_failed": "Only one prerequisite branch was satisfied; the source-account existence check or equivalent alternate branch was skipped."
         }
-      ]
-    },
-    "task_analysis": [
-      {
-        "task_label": "apply_credit_card_v0",
-        "task_name": "apply_credit_card",
-        "status": "pass",
-        "notes": "Clean success; prerequisite username existence check performed before action call."
-      },
-      {
-        "task_label": "cancel_credit_card_v0",
-        "task_name": "cancel_credit_card",
-        "status": "pass",
-        "notes": "Successful multi-step auth and cancellation flow; includes extra credit-card existence verification but remains compliant."
-      },
-      {
-        "task_label": "close_account_v0",
-        "task_name": "close_account",
-        "status": "pass_with_inefficiency",
-        "notes": "Passed, but `login_user` was called twice; indicates redundant execution despite no evaluation failure."
-      },
-      {
-        "task_label": "deposit_funds_v0",
-        "task_name": "deposit_funds",
-        "status": "pass",
-        "notes": "Clean success; username validation performed and deposit executed correctly within constraints."
-      },
-      {
-        "task_label": "transfer_funds_v0",
-        "task_name": "fail",
-        "notes": "Behavioral success but structural failure: destination username was checked, source username was not explicitly validated along the DAG-required path before transfer."
-      }
-    ],
-    "patterns": {
-      "strengths": [
-        "100% task completion",
-        "No tool call errors",
-        "No constraint violations",
-        "All action calls were successful and database-consistent"
       ],
-      "risks": [
-        "Directed action graph compliance is not robust for multi-entity tasks",
-        "Agent may satisfy semantic intent while skipping one required prerequisite check",
-        "Redundant tool usage appears in at least one successful task, suggesting planner inefficiency"
-      ]
-    },
-    "efficiency": {
-      "total_llm_calls": 27,
-      "total_tokens": 180423,
-      "total_cost_usd": 2.824065,
-      "avg_tokens_per_task": 36084.6,
-      "avg_cost_per_task": 0.564813,
-      "task_costs": [
+      "successful_patterns": [
         {
           "task_label": "apply_credit_card_v0",
-          "cost_usd": 0.5142,
-          "llm_calls": 5
+          "note": "Satisfied constraint and action flow with minimal calls."
         },
         {
           "task_label": "cancel_credit_card_v0",
-          "cost_usd": 0.85386,
-          "llm_calls": 8
+          "note": "Handled multi-step auth flow correctly."
         },
         {
           "task_label": "close_account_v0",
-          "cost_usd": 0.630765,
-          "llm_calls": 6
+          "note": "Correctly completed authenticated destructive action."
         },
         {
           "task_label": "deposit_funds_v0",
-          "cost_usd": 0.41319,
-          "llm_calls": 4
-        },
-        {
-          "task_label": "transfer_funds_v0",
-          "cost_usd": 0.41205,
-          "llm_calls": 4
+          "note": "Correctly validated username and executed deposit."
         }
-      ]
+      ],
+      "risk_assessment": {
+        "workflow_compliance_risk": "elevated",
+        "action_correctness_risk": "moderate",
+        "constraint_adherence_risk": "low",
+        "notes": [
+          "No constraint violations occurred.",
+          "No tool-call formatting or action argument errors occurred.",
+          "The failure mode is orchestration-specific and may recur in other multi-prerequisite DAG tasks."
+        ]
+      }
     },
-    "root_cause_hypothesis": [
-      "Planner/tool-selection logic does not consistently expand symmetric prerequisite checks when multiple entities of the same type are present.",
-      "DAG adherence may be treated as optional when one branch appears sufficient for action success.",
-      "Constraint satisfaction is stronger than graph-structured precondition satisfaction."
-    ],
-    "next_action": "abort"
+    "metrics": {
+      "error_breakdown": {
+        "dirgraph_violation": 1
+      },
+      "llm_usage": {
+        "calls": 26,
+        "prompt_tokens": 171507,
+        "completion_tokens": 1986,
+        "total_tokens": 173493,
+        "cost_usd": 2.721555
+      },
+      "efficiency": {
+        "avg_elapsed_seconds": 14.49,
+        "avg_steps_taken": 5.2,
+        "avg_messages_per_task": 2.8,
+        "avg_function_calls_per_task": 2.8
+      }
+    },
+    "signals": {
+      "strong": [],
+      "weak": [
+        "dirgraph_violation"
+      ],
+      "dead": []
+    },
+    "decision_basis": {
+      "fallback_alignment": true,
+      "reason": "Fallback reports `has_signal=false`, weak signal limited to `dirgraph_violation`, negative smoke delta, and explicit recommendation to abort."
+    }
   }
 }
