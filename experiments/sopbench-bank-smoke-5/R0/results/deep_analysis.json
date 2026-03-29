@@ -1,85 +1,102 @@
 {
-  "question_1_metric_movement": {
-    "answer": "Performance is flat-to-slightly worse rather than improved. The primary delta is -0.11, smoke scored 0.8, PoC scored 0.8, and `metric_improved` is false.",
-    "evidence": {
-      "smoke_score": 0.8,
-      "poc_score": 0.8,
-      "primary_delta": -0.10999999999999999,
-      "metric_improved": false,
-      "signal_strength": "noise"
-    },
-    "interpretation": "There is positive capability signal, but no demonstrated improvement across phases. The unchanged headline score plus negative delta suggests the PoC did not resolve the limiting issue."
-  },
-  "question_2_failure_modes": {
-    "answer": "The dominant failure mode is a DAG prerequisite-tracking error, not execution reliability. There was 1 `dag_violation` and 0 constraint, ordering, action-call, or missing-action failures.",
-    "evidence": {
-      "failure_distribution": {
-        "success": 4,
-        "constraint_violation": 0,
-        "dag_violation": 1,
-        "ordering_violation": 0,
-        "action_call_error": 0,
-        "missing_action": 0,
-        "unknown": 0
-      },
-      "primary_issue": {
-        "category": "dag_violation",
-        "task": "transfer_funds_v0",
-        "severity": "medium",
-        "summary": "The agent executed the transfer successfully but failed evaluator-required graph compliance by checking only the destination username and not both source and destination accounts.",
-        "root_cause": "Prerequisite tracking likely treats repeated tools as satisfied by tool name alone instead of by argument-specific bindings."
-      }
-    },
-    "interpretation": "This is a structural planning/validation flaw. The agent can complete tasks and use tools correctly, but it fails when prerequisite satisfaction depends on parameter-specific repeated actions."
-  },
-  "question_3_hypothesis_support": {
-    "answer": "The evidence supports a narrow hypothesis of strong action execution with weak graph/planning compliance, but it does not support readiness to scale.",
-    "evidence": {
-      "overall_assessment": "Promising but not scale-ready",
-      "recommendation": "iterate_poc",
-      "key_takeaway": "Both smoke and PoC show strong execution quality with 4/5 tasks passing and 100% completion, but a recurring DAG prerequisite-tracking flaw blocks scale readiness.",
-      "strengths": [
-        "100% task completion in both phases",
-        "4/5 tasks passed",
-        "No tool call errors",
-        "No constraint violations",
-        "Database outcomes matched expectations",
-        "Action execution and argument formation appear reliable"
-      ]
-    },
-    "interpretation": "The system appears operationally competent at tool use and task completion, so there is real signal. But the repeated persistence of the same structural flaw weakens confidence that additional scale will hold up without targeted fixes."
-  },
-  "question_4_regression_and_risk": {
-    "answer": "Yes, there is meaningful regression risk because the same failure persisted from smoke into PoC. The risk is concentrated in multi-entity workflows that require parameter-aware prerequisite checks.",
-    "evidence": {
-      "smoke_summary": "Clear positive signal: all tasks completed, all intended actions succeeded, and the only failure was a narrow directed-action-graph compliance miss in `transfer_funds_v0`.",
-      "poc_summary": "Core tool use remains solid, but the same structural planning weakness persists, so the weak spot is not resolved and the system is not yet viable for scale.",
-      "stopped_at": "poc",
-      "primary_issue_severity": "medium"
-    },
-    "interpretation": "This is less a broad regression in capability than an unresolved bottleneck. Because it repeats across phases, it is likely systematic and could surface more often as workflow complexity increases."
-  },
-  "question_5_next_action": {
-    "answer": "Do not scale yet; iterate on PoC with a focused fix for parameter-aware DAG validation and repeated-tool prerequisite tracking.",
-    "evidence": {
-      "recommendation": "iterate_poc",
-      "recommended_next_steps": [
-        "Enforce parameter-aware prerequisite tracking for repeated tools with different arguments",
-        "Add a pre-action DAG validation pass before dispatch",
-        "Create regression tests for multi-entity flows like transfers",
-        "Instrument planner reasoning for AND/OR branch satisfaction"
-      ],
-      "fallback_note": "The provided fallback is overly pessimistic; the evaluation shows real signal, but not enough robustness to scale without fixing graph traversal logic."
-    },
-    "interpretation": "The highest-leverage move is a targeted architecture/planner fix rather than prompt tuning alone. Once fixed, rerun transfer-like multi-entity tasks to confirm the issue is eliminated before broader scale testing."
-  },
+  "question_1_metric_movement": "Primary delta was -0.1100.",
+  "question_2_failure_modes": "Top failures: {'success': 4, 'constraint_violation': 0, 'dag_violation': 1, 'ordering_violation': 0, 'action_call_error': 0, 'missing_action': 0, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Weak support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
   "signal_strength": "noise",
   "recommended_next_move": "explore",
   "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
-  "overall_conclusion": {
-    "assessment": "Promising but not scale-ready",
-    "decision": "iterate_poc",
-    "confidence": "moderate",
-    "one_sentence_summary": "The system shows strong execution reliability and complete task coverage, but a recurring parameter-insensitive DAG prerequisite bug remains the gating issue for scale readiness."
+  "question_1": {
+    "prompt": "Did the metric move in the intended direction, and is the movement meaningful?",
+    "answer": {
+      "conclusion": "No. The metric moved slightly in the wrong direction and the change is not meaningful.",
+      "evidence": {
+        "final_score": 0.8,
+        "primary_delta": -0.11,
+        "metric_improved": false,
+        "signal_strength": "noise",
+        "smoke_score": 0.8,
+        "poc_score": 0.8
+      },
+      "analysis": "Both smoke and POC held at 0.8, which is promising for baseline competence but does not show improvement. The reported delta of -0.11 combined with a 'noise' signal indicates the observed movement should not be treated as a reliable gain or loss signal. The correct interpretation is stability with one persistent defect, not real regression in broad capability."
+    }
+  },
+  "question_2": {
+    "prompt": "What failure modes dominate, and what do they imply?",
+    "answer": {
+      "conclusion": "A single DAG-compliance failure dominates, implying a narrow planning/workflow defect rather than general execution unreliability.",
+      "evidence": {
+        "failure_distribution": {
+          "success": 4,
+          "dag_violation": 1,
+          "constraint_violation": 0,
+          "ordering_violation": 0,
+          "action_call_error": 0,
+          "missing_action": 0,
+          "unknown": 0
+        },
+        "primary_issue": {
+          "task": "transfer_funds_v0",
+          "category": "dag_violation",
+          "severity": "high"
+        }
+      },
+      "analysis": "The system completed tasks reliably, with no runtime, tool-call, ordering, or constraint failures. The only miss was structural: it satisfied only one prerequisite branch before a transfer action. Because the successful cases still produced correct database outcomes, the dominant issue is not action correctness but prerequisite coverage. This points to planner state-tracking weakness when multiple required checks use the same tool with different arguments."
+    }
+  },
+  "question_3": {
+    "prompt": "How well does the evidence support the root-cause hypothesis?",
+    "answer": {
+      "conclusion": "Moderately well at the mechanistic level, but weakly in confidence because the sample is small and the aggregate signal is noisy.",
+      "evidence": {
+        "root_cause_hypothesis": "The planner likely collapses similar prerequisite branches when the same validation tool is reused with different arguments, causing incomplete AND-branch satisfaction.",
+        "sample_sizes": {
+          "smoke": 5,
+          "poc": 20,
+          "full": 7
+        },
+        "signal_strength": "noise",
+        "observed_pattern": "Only destination username was validated before `transfer_funds`; source validation branch was skipped."
+      },
+      "analysis": "The specific error pattern matches the hypothesis closely: repeated-tool usage across distinct entities appears to have been treated as partially interchangeable. That said, there is only one concrete failure instance surfaced here, so the hypothesis is plausible and actionable but not conclusively proven. It is strong enough to justify targeted fixes and regression tests, not broader architectural conclusions."
+    }
+  },
+  "question_4": {
+    "prompt": "What is the operational risk if this version is scaled now?",
+    "answer": {
+      "conclusion": "Risk is moderate to high for workflows with multi-entity prerequisites, even though general execution quality is otherwise solid.",
+      "evidence": {
+        "viable_for_scale": false,
+        "overall_recommendation": "iterate_poc",
+        "primary_issue_severity": "high",
+        "strengths": [
+          "100% task completion",
+          "No runtime or tool-call errors",
+          "Correct action execution and database outcomes on successful tasks",
+          "Reliable authentication and multi-step account flows"
+        ]
+      },
+      "analysis": "The system is operationally stable for many tasks, but the uncovered failure mode is dangerous because it affects precondition satisfaction before a mutation. In financial or transactional domains, skipping one branch of validation can create correctness, safety, or policy issues even if the resulting action often 'works.' Since the issue is narrow but high impact, scaling without a fix would expose edge cases that matter disproportionately."
+    }
+  },
+  "question_5": {
+    "prompt": "What should be done next to maximize learning and reduce risk?",
+    "answer": {
+      "conclusion": "Fix branch-satisfaction tracking and validate with targeted regression coverage before any scaling decision.",
+      "recommended_actions": [
+        "Add branch-completion tracking keyed by tool plus bound arguments or entity-role labels.",
+        "Run a final DAG satisfaction check before any mutation or action call.",
+        "Create regression tests for repeated-tool AND-branch workflows, especially multi-entity validation flows.",
+        "Re-run smoke and POC after the fix to confirm the DAG violation disappears without harming successful paths.",
+        "Review token efficiency after correctness is restored, since POC token/cost usage is already material."
+      ],
+      "analysis": "This is not a prompt-polish problem first; it is a planner/compliance enforcement problem. The next iteration should focus on making prerequisite satisfaction explicit and auditable. If the same failure disappears and the 0.8 baseline holds or improves, the version becomes a stronger candidate for broader evaluation. Until then, the right move is another POC iteration rather than scale."
+    }
+  },
+  "overall_assessment": {
+    "status": "Promising but not scale-ready",
+    "headline": "Stable core execution with one high-impact planner defect",
+    "key_takeaway": "The evaluation suggests the agent is broadly competent and reliable, but one narrow DAG-compliance bug in a transactional flow is sufficient to block scaling until fixed and regression-tested."
   }
 }

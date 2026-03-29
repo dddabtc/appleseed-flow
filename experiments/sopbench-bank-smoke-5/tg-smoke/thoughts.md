@@ -1,16 +1,22 @@
 ### Post-experiment reflections: `tg-smoke`
 
 **1. Initial expectation**  
-The expectation was straightforward: increasing `per_task_timeout_seconds` from 60s to 120s on the 5-task smoke benchmark would reduce false negatives caused by startup latency, MCP/tool handshake delays, or slow initialization. The hoped-for outcome was a modest pass-rate gain by giving borderline tasks enough time to complete without changing any other behavior.
+The expectation was straightforward: increasing the per-task timeout to 120 seconds for the 5-task smoke benchmark would reduce avoidable timeout-driven failures and modestly improve pass rate, especially for tasks sensitive to startup or tool latency. I expected either a small positive gain or, at worst, a neutral result with slightly longer runtimes.
 
 **2. What actually happened**  
-The result went in the opposite direction: score dropped from **0.91 to 0.80** (`Δ = -0.11`), and the run was rejected. More importantly, the single observed failure was **not timeout-related**. It was a **generation-time dirgraph/policy violation** in `transfer_funds`: the agent checked username existence for `alice_smith` but skipped the required analogous check for `john_doe` before calling `transfer_funds`. So this experiment did not produce evidence that timeout was the limiting factor.
+The run did not produce usable evidence about the timeout hypothesis. The reported score fell from **0.91 to 0.00**, but the key detail is that the experiment appears to have executed or recorded **zero tasks**. With `total_tasks=0`, empty slice results, and no actual failures logged, this was not an interpretable benchmark regression—it was effectively a measurement or pipeline failure. So the result is a rejection operationally, but not scientifically meaningful for the timeout change itself.
 
 **3. What was surprising or unexpected?**  
-The biggest surprise was not the regression itself, but that the only failure mode observed was completely orthogonal to the hypothesis. I expected either fewer timeout failures or at least some evidence that tasks were previously dying near the 60s boundary. Instead, the failure surfaced a structural planning/compliance issue. Also, with effectively **n=1**, the score movement looks large numerically but carries weak inferential value; the experiment mostly revealed that the current sample was too small to validate a timeout hypothesis.
+The biggest surprise was not a behavioral regression, but a **silent collapse in evaluability**. I expected to learn whether longer timeouts helped borderline tasks; instead, the pipeline produced a score artifact with no underlying task data. The combination of a hard score drop and no executed tasks is especially misleading because it looks like a severe product regression when it is really a reporting/scheduling/scoring gap.
 
 **4. What would I do differently?**  
-I would not keep tuning timeout on the basis of this round. I’d either **revert or hold** the 120s change and rerun under a controlled setup with a larger sample and identical conditions except timeout. I’d also add instrumentation to log whether any tasks are actually approaching or exceeding 60s, so timeout changes are tied to observed runtime behavior rather than intuition. In parallel, I’d prioritize fixing the **prerequisite-check enforcement** for `transfer_funds`, since that is a concrete failure mode we actually saw.
+I would put more emphasis on **preflight validation of the evaluation path** before treating any metric delta as real. Specifically:
+- confirm the benchmark still materializes the intended 5 tasks,
+- verify the runner logs the effective benchmark config,
+- check that results artifacts contain task-level records before comparing scores,
+- add an explicit guard that marks `n=0` runs as invalid rather than scoring them as 0.0.
+
+In hindsight, the config change itself was low risk; the weak point was trusting the benchmark output without first validating that the benchmark actually ran.
 
 **5. What insight carries forward to the next experiment?**  
-The main takeaway is that **not all smoke failures that look flaky are timeout failures**. Before optimizing runtime thresholds, I need stronger evidence that tasks are failing at the deadline rather than failing structurally during generation. The next experiment should isolate one variable, increase sample size, and pair outcome metrics with failure-mode attribution. Right now, planning/policy compliance looks like a more actionable lever than timeout.
+The main takeaway is that **experiment validity comes before metric interpretation**. For the next round, I would first verify scheduling, task materialization, and scorer ingestion end-to-end, then rerun the timeout test unchanged. Until the smoke benchmark reliably executes all 5 tasks and records them, we cannot say anything useful about whether the 120-second timeout helps.

@@ -4,19 +4,26 @@
   "promising_external_adaptations": [],
   "adapt_now": false,
   "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
-  "round_result": {
-    "smoke": 0.8,
-    "poc": 0.8
+  "verdict": "not competitive for SOPBench SOTA bar",
+  "evidence": {
+    "round_result": {
+      "smoke": 0.8,
+      "poc": 0.8
+    },
+    "gate_decision": "REJECT",
+    "failure_distribution": {
+      "success": 4,
+      "constraint_violation": 0,
+      "dag_violation": 1,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 0,
+      "unknown": 0
+    }
   },
-  "gate_decision": "REJECT",
-  "failure_distribution": {
-    "success": 4,
-    "constraint_violation": 0,
-    "dag_violation": 1,
-    "ordering_violation": 0,
-    "action_call_error": 0,
-    "missing_action": 0,
-    "unknown": 0
+  "assessment": {
+    "primary_gap": "avoidable DAG-violation failure concentration remains",
+    "interpretation": "With 0.8 on both smoke and poc plus a reject gate, the setup does not appear SOTA-competitive yet."
   },
   "fallback": {
     "competitive_now": false,

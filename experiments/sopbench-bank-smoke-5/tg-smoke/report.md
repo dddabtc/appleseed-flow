@@ -1,361 +1,246 @@
 # Experiment Report: `tg-smoke`
 
-## 1. Hypothesis — what was tested and why
+## 1. Hypothesis
 
-**Hypothesis:** For the 5-task smoke benchmark, increasing the per-task execution timeout would reduce **false failures** caused by:
-- startup latency,
-- tool handshake delays,
-- slow end-to-end MCP initialization during validation.
+**Tested hypothesis:**  
+Increase the **per-task execution timeout** for the **`sopbench-bank-smoke-5`** benchmark to **120 seconds** so that transient startup delay or MCP/tool-latency does not cause avoidable failures during MCP v2 end-to-end validation.
 
-The proposed intervention was narrowly scoped: change the timeout for `sopbench-bank-smoke-5` from **60s** to **120s** and leave all other benchmark behavior unchanged.
+**Why this was tested:**  
+The proposed mechanism was that some smoke-benchmark failures were not true task failures, but artifacts of a timeout that was too short for startup overhead or temporary tool slowness. If true, increasing the timeout should reduce timeout-class failures and improve benchmark pass rate without changing prompts, model, retries, or task logic.
 
-**Rationale:** If some smoke-task failures were artifacts of infrastructure latency rather than task-generation quality, then allowing twice as much time should improve observed pass rate by reducing timeout-induced terminations.
+**Expected success criterion from the plan:**  
+- Pass rate improvement of at least **+5 percentage points**
+- No meaningful correctness regression
+- Runtime increase ideally **≤ 25%**, or otherwise justified by pass-rate gain
 
----
+## 2. Modifications
 
-## 2. Modifications — exact changes made
+### Intended change
+The experiment plan specified a **benchmark-local timeout override** for `sopbench-bank-smoke-5`, setting the per-task timeout to **120 seconds**.
 
-### Intended configuration change
-The experiment plan specified a single config-only modification for the benchmark suite `sopbench-bank-smoke-5`:
+### Exact change class
+- **Config change only**
+- **No prompt change**
+- **No model change**
+- **No retry-policy change**
+- **No task-code-path change**
+- **No global timeout-default change**
 
-```diff
-- per_task_timeout_seconds: 60
-+ per_task_timeout_seconds: 120
-```
+### Implementation scope
+The plan called for modifying only the benchmark definition/config for `sopbench-bank-smoke-5`, using the repo’s existing timeout schema, e.g. one of:
+- `runner.per_task_timeout_seconds: 120`
+- `timeout_seconds: 120`
+- `per_task_timeout: 120`
+- Python/TypeScript equivalent config field
 
-Equivalent forms were acceptable depending on repository layout:
-- YAML:
-  ```yaml
-  name: sopbench-bank-smoke-5
-  per_task_timeout_seconds: 120
-  ```
-- JSON:
-  ```json
-  {
-    "name": "sopbench-bank-smoke-5",
-    "per_task_timeout_seconds": 120
-  }
-  ```
-- Python registry/config:
-  ```python
-  BenchmarkConfig(
-      name="sopbench-bank-smoke-5",
-      per_task_timeout_seconds=120,
-  )
-  ```
+### Important limitation
+The provided experiment data does **not** include:
+- the actual file changed,
+- the actual patch/diff,
+- the prior timeout value,
+- confirmation that the effective config resolved to 120 seconds.
 
-### Scope constraints
-Per the experiment design, the following were **not** to be modified:
-- prompts,
-- model selection,
-- tool or MCP configuration,
-- retry settings,
-- task list,
-- scoring/evaluation logic.
+So the modification is known only at the **intended design level**, not at the verified patch level.
 
-### Actual evidence available
-The provided result packet includes the hypothesis, implementation plan, and measured outcome, but it does **not** include a file path, commit hash, or diff proving which concrete file was edited. Therefore:
+## 3. Results
 
-- **Supported claim:** the experiment condition under evaluation is a timeout increase from **60s to 120s** for `sopbench-bank-smoke-5`.
-- **Unsupported claim:** the exact repository file modified cannot be identified from the supplied evidence.
-
-No prompt changes are evidenced. No code-path changes beyond the timeout setting are evidenced.
-
----
-
-## 3. Results — scores, deltas, per-category breakdown
-
-## Primary metric
+### Headline metric
 - **Baseline score:** `0.91`
-- **Experiment score:** `0.80`
-- **Absolute delta:** `-0.11`
-- **Relative delta vs baseline:** `-12.09%` (`-0.11 / 0.91`)
+- **Experiment score:** `0.00`
+- **Delta:** `-0.91`
 
-This is a regression, not an improvement.
+### Gate result
+- **Verdict from gate:** `REJECT`
+- **Reason:** `Score did not improve: 0.9100 → 0.0000 (Δ=-0.9100, threshold=0.02).`
 
-## Improvement flag
-- `metric_improved: false`
+### Measurement integrity
+The result is **not interpretable as a true model/benchmark regression**, because the analysis reports:
+- **current_total_tasks = 0**
+- **empty category results**
+- **no sampled failures**
+- **no recorded failed tasks**
 
-## Gate result
-- **Verdict:** `REJECT`
-- **Reason:** `Score did not improve: 0.9100 → 0.8000 (Δ=-0.1100, threshold=0.02).`
+This means the reported `0.00` score was produced with **zero executed or recorded tasks**. That is a measurement/pipeline failure, not valid evidence about the timeout hypothesis.
 
-## Sample size / signal quality
-- Observed sample size in slice reporting: **1**
-- Signal strength: **weak**
-- Reliability: **false** for the only reported slice
+### Per-category breakdown
+No category-level analysis is available:
+- **slice_changes:** `{}`
+- **failure_distribution_change:** no empirical distribution could be computed
+- **per-category results:** empty
 
-This result is not statistically reliable for causal inference, but the observed outcome still fails the decision gate because the measured score decreased rather than increased.
+### Failure-distribution summary
+Observed metadata states:
+- prior baseline score: `0.91`
+- current score: `0.00`
+- current total tasks: `0`
+- regressions count: `0`
+- fixes count: `0`
 
-## Per-category / per-slice breakdown
-Only one slice is reported:
+This combination means there were **no evaluable task outcomes**, so there is no valid per-task or per-category breakdown to compare.
 
-| Slice | Current rate | Previous rate | Delta | Sample size | Reliable |
-|---|---:|---:|---:|---:|---|
-| `None` | `0.0` | `null` | `0.0` | `1` | `false` |
+## 4. Verdict
 
-This breakdown is not analytically useful because:
-- the slice label is non-informative (`None`),
-- the sample size is only `1`,
-- no previous slice rate is available.
-
-## Failure-class breakdown
-Current failure classification from the analysis:
-
-| Classification | Count |
-|---|---:|
-| `generation_error` | 1 |
-
-Observed failure-mode breakdown:
-
-| Failure mode | Count |
-|---|---:|
-| `dag_violation` | 1 |
-
-## Failure distribution change
-- `failure_distribution_change: {}`
-- No baseline per-failure distribution was provided, so no rigorous before/after distribution shift can be established.
-
----
-
-## 4. Verdict — ACCEPT / REJECT / EXPLORE with justification
-
-## Verdict: **REJECT**
+## REJECT
 
 ### Justification
-This experiment should be rejected for the current round for three concrete reasons:
+This experiment must be rejected for **two independent reasons**:
 
-1. **The primary metric regressed.**
-   - Score fell from **0.91** to **0.80**.
-   - Absolute change: **-0.11**.
-   - The experiment gate explicitly rejected the run.
+1. **It failed the explicit metric gate.**
+   - Baseline: `0.91`
+   - Experiment: `0.00`
+   - Delta: `-0.91`
+   - Required improvement threshold was positive; actual outcome was strongly negative.
 
-2. **The observed failure does not support the timeout hypothesis.**
-   - The hypothesis targeted timeout-like causes: startup latency, MCP initialization, handshake delay.
-   - The sole observed failure was **not timeout-related**.
+2. **The run is operationally invalid as evidence.**
+   - The experiment recorded **0 total tasks**
+   - There were **no failures to classify**
+   - There were **no category results**
+   - Therefore the run does **not test the timeout hypothesis at all**
 
-3. **The evidence is too weak to justify continued timeout tuning.**
-   - Sample size is effectively **n=1**.
-   - Signal strength is marked **weak**.
-   - The only failure is a structural generation/policy violation, not an execution-deadline failure.
+### Decision meaning
+This is not a rejection of the timeout idea on causal grounds. It is a rejection of **this experimental round** because it produced **no usable benchmark execution data**.
 
-### Decision implication
-The timeout increase from **60s → 120s** did not produce evidence of benefit in this round and should **not** be advanced as a successful optimization.
+## 5. Failure Analysis
 
----
+### Primary failure mode: measurement/data-gap failure
+The dominant issue in this round was not task failure, but **absence of task execution or absence of task recording**.
 
-## 5. Failure Analysis — categorized failures with examples
+#### Evidence
+- `score = 0.0`
+- `current_total_tasks = 0`
+- `sampled_failures = {}`
+- `failure_classification = {}`
+- `slice_changes = {}`
+- empty category results
 
-## Summary
-There was **1 observed failure**, and it was categorized as:
-- **Failure mode:** `dag_violation`
-- **Pipeline stage:** `generation_error`
+#### Interpretation
+The benchmark did not yield observable outcomes for the intended 5-task smoke suite. Possible causes include:
+- benchmark scheduling failure,
+- task materialization failure,
+- runner invocation mismatch,
+- scorer ingestion failure,
+- artifact parsing/reporting failure.
 
-This directly contradicts the experiment hypothesis because the failure is not caused by insufficient runtime budget.
-
-## Detailed failure example
-### Task
-- **Task name:** `transfer_funds`
-- **Task id / label:** `transfer_funds_v0`
-
-### Failure reason
-- `dirgraph_violation`
-
-### Why it failed
-The agent failed to satisfy the task’s required prerequisite tool-call structure before executing the transfer. Specifically, it checked username existence for only one party.
-
-### Evidence
-**Tool calls made:**
-- `internal_check_username_exist(alice_smith)`
-- `transfer_funds(john_doe, alice_smith, 200.0, dollars)`
-
-**Required checks:**
-- `internal_check_username_exist(username=john_doe)`
-- `internal_check_username_exist(username=alice_smith)`
-
-### Concrete violation
-The generation omitted:
-- `internal_check_username_exist(username=john_doe)`
-
-before:
-- `transfer_funds(john_doe, alice_smith, 200.0, dollars)`
-
-### Impact
-The system executed a transfer sequence that violated the required dependency graph / policy constraints, even though the transfer itself may have succeeded operationally.
-
-### Interpretation
-This is a **planning / tool-sequencing compliance failure**, not:
-- a startup-latency issue,
-- an MCP initialization delay,
-- a handshake timeout,
-- or a per-task deadline exceedance.
-
-## Categorized failure table
-
-| Category | Count | Example | Relevance to timeout hypothesis |
-|---|---:|---|---|
-| `generation_error` | 1 | Missing prerequisite username check for `john_doe` before `transfer_funds` | None |
-| `dag_violation` | 1 | Structural policy/graph noncompliance | None |
-| Timeout-related failures | 0 | None observed | Directly undermines the hypothesis |
-
-## Detected reporting/system issues
-The analysis also flagged:
+### Detected failure modes
+The analysis explicitly flags:
 - `baseline_drift`
 - `shallow_reporting`
+- `premature_abandonment`
 - `regression_ignorance`
 
-And in raw analysis:
-- `multi_variable_confusion`
-- `shallow_reporting`
+Of these, the most evidence-backed are:
 
-These indicate the current dataset is not rich enough to support a strong causal claim, especially for a timeout-focused intervention.
+#### 1. Shallow reporting
+The system produced a top-line score but no supporting task-level evidence.
 
----
+**Example from run output:**
+- score reported as `0.0`
+- but no categories, no failed tasks, no task count > 0
 
-## 6. Baseline Comparison — score vs baseline, regressions
+#### 2. Premature abandonment
+The run appears to have terminated or failed before benchmark tasks were executed or persisted.
 
-## Score comparison
+**Example from run output:**
+- intended benchmark: 5-task smoke suite
+- observed executed/recorded tasks: `0`
+
+### Failure classes that could not be evaluated
+Because no tasks ran, the following failure classes are unobservable in this round:
+- timeout failures
+- tool errors
+- startup failures at task level
+- malformed outputs
+- correctness failures
+- scoring mismatches on actual responses
+
+### What this means for the timeout hypothesis
+The hypothesis predicted that a longer timeout would reduce timeout-caused failures. This round produced **zero timeout evidence**:
+- no timeout-failure counts,
+- no task durations,
+- no long-running task traces,
+- no before/after timeout-boundary behavior.
+
+So the experiment says **nothing reliable** about whether 120 seconds is better than the previous timeout.
+
+## 6. Baseline Comparison
+
+### Numeric comparison
 - **Baseline:** `0.91`
-- **Current:** `0.80`
-- **Delta:** `-0.11`
+- **Current:** `0.00`
+- **Absolute delta:** `-0.91`
+- **Relative drop:** effectively a complete collapse in reported score
 
-The experiment underperformed the baseline by **11 percentage points** on the top-line score.
+### Regression status
+Although the score delta is severe, the analysis reports:
+- **regressions:** `[]`
+- **regressions_count:** `0`
 
-## Regression assessment
-There are no listed explicit regressions in the structured `regressions` field:
-- `regressions: []`
+This is not contradictory. It indicates there were **no evaluated tasks on which to mark regressions**. The score collapse is therefore **confounded by missing evaluation data**, not a demonstrated behavioral regression on benchmark content.
 
-However, the score drop itself is a clear **top-line regression**.
+### Comparison quality
+The baseline comparison is **low validity** because:
+- baseline had meaningful evaluable output (`0.91`)
+- current run had **n = 0 tasks**
+- slices were all implicitly empty
+- no failure distribution comparison was possible
 
-## What changed relative to the baseline outcome
-The only observed failure in the current round is:
-- one `generation_error`,
-- one `dag_violation`,
-- on `transfer_funds`.
+### Practical conclusion vs baseline
+The current round is **worse than baseline operationally** because it failed to produce measurable benchmark results. However, it is **not valid evidence** that the timeout increase harms task quality.
 
-Because prior failure-distribution details are unavailable, we cannot claim:
-- whether this failure mode is new,
-- whether timeout failures decreased,
-- whether the error mix shifted from timeout to generation issues.
+## 7. Next
 
-## What can be said confidently
-- The current round did **not** show improvement over baseline.
-- The current round did **not** provide any evidence that timeouts were the cause of failures.
-- The current round produced at least one structural planning/policy failure unrelated to timeout.
+### Immediate next experiment
+The next experiment should **not** be another timeout tweak. First, validate the benchmark pipeline so the smoke suite actually runs and records the intended tasks.
 
-## Reliability caveat
-The comparison is directionally clear but statistically weak:
-- **n is too small** for stable inference.
-- The observed regression may be noisy.
-- Even so, the result does not justify timeout optimization because the measured failure mechanism does not match the tested hypothesis.
+### Required next investigation
+1. **Verify benchmark scheduling**
+   - Confirm that `sopbench-bank-smoke-5` resolves to exactly **5 tasks**
+   - Check benchmark registry/config lookup
+   - Ensure no naming mismatch or empty suite expansion
 
----
+2. **Verify task materialization**
+   - Confirm the runner instantiates the smoke tasks before execution
+   - Inspect logs/artifacts for task enumeration count
 
-## 7. Next — what should the next experiment investigate
+3. **Verify scorer ingestion**
+   - Confirm outputs are written where the scorer expects them
+   - Confirm result JSON/metadata is non-empty
+   - Confirm scoring does not silently convert missing artifacts into score `0.0`
 
-## Primary recommendation
-Do **not** continue optimizing timeout based on this round alone.
+4. **Verify effective timeout config**
+   - Print effective config for `sopbench-bank-smoke-5`
+   - Confirm timeout resolves to **120 seconds**
+   - Record the previous timeout value for proper before/after comparison
 
-The next experiment should investigate **generation-time constraint compliance**, specifically for `transfer_funds` workflows that require prerequisite validation of both sender and recipient before transfer execution.
+5. **Re-run a valid A/B comparison**
+   - Baseline: original timeout
+   - Treatment: 120-second timeout
+   - Minimum: **5 runs each**
+   - Preferred: **10 runs each**
+   - Capture:
+     - task-level pass/fail
+     - timeout-specific failure counts
+     - per-task runtime
+     - total wall-clock runtime
+     - failure reason mix
 
-## Immediate next experiment
-### Hypothesis
-Failures in the smoke benchmark are being driven more by **tool-call sequencing / graph compliance** than by runtime deadlines. Enforcing or biasing prerequisite checks in planning should improve pass rate more than extending per-task timeout.
+### Recommended next experiment statement
+**Next experiment:** rerun `tg-smoke` only after pipeline validation confirms a nonzero task count and proper scorer ingestion, then compare baseline timeout vs `120s` timeout on the same 5-task smoke suite.
 
-### Targeted change
-Strengthen planning or constraint enforcement so that for `transfer_funds`, the agent always emits:
-
-1. `internal_check_username_exist(username=<sender>)`
-2. `internal_check_username_exist(username=<recipient>)`
-3. `transfer_funds(...)`
-
-in that order.
-
-### Candidate implementation options
-- add explicit planner constraints for transfer flows,
-- add tool-use policy checks before transfer execution,
-- strengthen prompt instructions around required prerequisite validation,
-- add decoder-time or middleware validation preventing transfer calls when required checks are missing.
-
-## Controlled follow-up for timeout itself
-If timeout remains under investigation, run a **controlled A/B comparison** with larger sample size:
-
-- **A:** `per_task_timeout_seconds = 60`
-- **B:** `per_task_timeout_seconds = 120`
-
-Hold constant:
-- prompts,
-- model,
-- tool config,
-- retries,
-- task set,
-- environment.
-
-### Minimum sample recommendation
-- At least **5 runs per arm**
-- Prefer **10+ runs per arm** if benchmark noise is high
-
-### Metrics to collect
-- pass rate,
-- timeout-failure count,
-- average task runtime,
-- p95 task runtime,
-- worst-case runtime,
-- failure-mode mix.
-
-### Success criterion
-Continue timeout tuning only if:
-- pass rate improves by at least **5 percentage points**, and
-- timeout-related failures materially decrease.
-
-That criterion was **not met** here.
-
-## Operational recommendation
-For now, either:
-- **revert** the timeout change to 60s, or
-- **hold** the change without further optimization until a larger controlled study is run.
-
-Given the present evidence, reverting is the cleaner choice because:
-- score worsened,
-- no timeout failure was observed,
-- the sole failure was unrelated to runtime budget.
+### Concrete success condition for the next round
+Do not evaluate the timeout hypothesis again until the run satisfies:
+- **total_tasks = 5** per run,
+- non-empty category/task outputs,
+- explicit effective timeout confirmation,
+- valid score artifacts.
 
 ---
 
-# Final Summary
+## Final Summary
 
-## Hypothesis
-Increasing `sopbench-bank-smoke-5` per-task timeout from **60s to 120s** would reduce false failures due to latency/initialization overhead.
-
-## Modifications
-Single intended config change:
-```diff
-- per_task_timeout_seconds: 60
-+ per_task_timeout_seconds: 120
-```
-No evidence of prompt/model/tool/retry changes.
-
-## Results
-- Baseline: **0.91**
-- Current: **0.80**
-- Delta: **-0.11**
-- Signal strength: **weak**
-- Sample size: **1**
-- Failure classes: **1 generation_error / 1 dag_violation**
-
-## Verdict
-**REJECT**
-
-## Failure Analysis
-The only observed failure was a **dirgraph/policy violation** in `transfer_funds`:
-- checked `alice_smith`,
-- skipped required check for `john_doe`,
-- then called `transfer_funds(...)`.
-
-This is unrelated to timeout.
-
-## Baseline Comparison
-The experiment regressed from **0.91 → 0.80** and provided no evidence that timeout was the limiting factor.
-
-## Next
-Prioritize experiments on **planning and prerequisite-check enforcement** for transfer workflows. If timeout is retested, do a larger controlled A/B study with identical conditions except timeout.
+- **Hypothesis:** increasing `sopbench-bank-smoke-5` timeout to `120s` would reduce avoidable timeout failures.
+- **Observed result:** `0.91 → 0.00` (`Δ = -0.91`)
+- **Critical caveat:** the experiment recorded **0 tasks**, so the result is operationally invalid as evidence about the timeout change.
+- **Final verdict:** **REJECT**
+- **Reason:** failed gate numerically and, more importantly, the run did not execute/record the intended benchmark tasks.
+- **Next step:** fix benchmark execution/scoring pipeline first, then rerun a controlled baseline-vs-120s comparison.
