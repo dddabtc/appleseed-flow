@@ -1,0 +1,12 @@
+{
+  "smoke": {
+    "has_signal": false,
+    "signal_categories": [],
+    "weak_categories": [
+      "agent_did_not_complete"
+    ],
+    "dead_categories": [],
+    "smoke_delta": -0.91,
+    "recommendation": "abort"
+  }
+}
