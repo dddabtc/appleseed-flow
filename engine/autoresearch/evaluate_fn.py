@@ -727,6 +727,12 @@ class EvaluateFn:
                 outcome["passed"] = (state.status == "completed")
                 outcome["completed"] = (state.status == "completed")
 
+            # Propagate LLM-level errors (DNS, 503, etc.) that are swallowed by
+            # agent_loop's inner try/except. These are invisible at the state level
+            # (state.error=None) but cause agent_did_not_complete with elapsed<1s.
+            llm_error = agent_result.get("llm_error")
+            task_error = state.error or llm_error
+
             return {
                 "label": label,
                 "task_name": task_name,
@@ -737,7 +743,7 @@ class EvaluateFn:
                 "failure_reason": outcome.get("failure_reason"),
                 "outcome": outcome,
                 "final_state": None,  # SOPBench evaluator creates its own ground truth
-                "error": state.error,
+                "error": task_error,
                 "error_type": state.error_type,
                 "elapsed_seconds": round(elapsed, 2),
                 "steps_taken": agent_result.get("steps_taken", 0),

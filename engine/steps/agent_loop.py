@@ -608,6 +608,7 @@ def execute_agent_loop(
     steps_taken = 0
     task_complete = False
     final_response = ""
+    last_llm_error: str | None = None  # Track last LLM call exception for diagnostics
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
     premature_termination_count = 0  # Track consecutive premature termination attempts
     empty_args_retries: dict[str, int] = {}  # R2: Track empty-arg retries per tool per iteration
@@ -689,6 +690,7 @@ def execute_agent_loop(
             llm_response = llm_fn(llm_input)
         except Exception as exc:
             logger.error("LLM call failed at step %d: %s", steps_taken, exc)
+            last_llm_error = f"{type(exc).__name__}: {exc}"
             conversation_history.append({
                 "role": "assistant",
                 "content": f"[ERROR: LLM call failed: {exc}]",
@@ -1151,6 +1153,7 @@ def execute_agent_loop(
             "steps_taken": steps_taken,
             "tool_calls_count": tool_calls_count,
             "task_complete": task_complete,
+            "llm_error": last_llm_error,
         },
         "conversation_history": conversation_history,
         "tool_calls_made": tool_calls_made,
@@ -1158,6 +1161,7 @@ def execute_agent_loop(
         "tool_calls_count": tool_calls_count,
         "task_complete": task_complete,
         "final_response": final_response,
+        "llm_error": last_llm_error,
     }
 
 
