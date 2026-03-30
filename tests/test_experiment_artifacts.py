@@ -95,11 +95,25 @@ def test_evaluate_fn_persists_checkpoint_per_task_and_phase_summary(monkeypatch,
     eval_fn.set_artifact_dir(tmp_path / "R0")
     monkeypatch.setattr(eval_fn, "_wire_llm", lambda: object())
 
-    calls = iter([
+    results = [
         _task("demo_v0", passed=True, completed=True, task_name="demo"),
         _task("demo_v1", passed=False, completed=False, task_name="demo"),
-    ])
-    monkeypatch.setattr(eval_fn, "_run_single_task", lambda *args, **kwargs: next(calls))
+    ]
+
+    call_index = {"n": 0}
+
+    def fake_run_single_task(*args, **kwargs):
+        idx = call_index["n"]
+        if idx == 1:
+            interim = json.loads((tmp_path / "R0" / "results" / "per_task_smoke.json").read_text())
+            assert interim["phase"] == "smoke"
+            assert interim["total_tasks"] == 1
+            assert interim["passed"] == 1
+            assert len(interim["per_task"]) == 1
+        call_index["n"] += 1
+        return results[idx]
+
+    monkeypatch.setattr(eval_fn, "_run_single_task", fake_run_single_task)
 
     score, details = eval_fn(count=2, mode="smoke", hypothesis={})
 
