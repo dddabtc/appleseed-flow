@@ -575,6 +575,30 @@ BANK_TOOLS: list[dict[str, Any]] = [
             "required": [],
         },
     },
+    {
+        "id": "pay_bill_with_credit_card",
+        "name": "pay_bill_with_credit_card",
+        "description": "Pays a bill from an account. This amount of money will be added to the credit card balance of the credit card used. Returns true or false on if payment was successful.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "username": {
+                    "type": "string",
+                    "description": "a string of letters, numbers, and symbols to represent their username",
+                },
+                "amount": {
+                    "type": "number",
+                    "description": "the amount of funds specified by the function description",
+                },
+                "card_number": {
+                    "type": "string",
+                    "description": "the card number of a specific card in the database",
+                },
+            },
+            "additionalProperties": False,
+            "required": ["username", "amount", "card_number"],
+        },
+    },
     # Internal tools
     {
         "id": "internal_get_database",
@@ -793,6 +817,35 @@ def register_sopbench_bank_tools(bank_instance: Any) -> None:
             )
 
 
+def _normalize_identification(value: Any) -> Any:
+    """Normalize identification values to prevent type mismatches.
+
+    Ensures scalar IDs (ints, floats) are converted to strings and
+    partial/malformed driver's-license dicts are not silently accepted.
+    """
+    if value is None:
+        return value
+    # Numeric scalars → string (LLM may emit int/float for a password-like ID)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return str(value)
+    # Dict: validate driver's-license shape; reject malformed objects
+    if isinstance(value, dict):
+        has_id = "drivers_license_id" in value
+        has_state = "drivers_license_state" in value
+        if has_id and has_state:
+            return value  # valid driver's license dict
+        if has_id or has_state:
+            # Partial dict — fill missing field with empty string so the
+            # Bank comparison fails cleanly instead of crashing
+            return {
+                "drivers_license_id": value.get("drivers_license_id", ""),
+                "drivers_license_state": value.get("drivers_license_state", ""),
+            }
+        # Unrecognized dict keys — return as-is (Bank will return False)
+        return value
+    return value
+
+
 def _sopbench_handler_factory(method: Any, tool_name: str) -> Callable[[dict[str, Any]], dict[str, Any]]:
     """Create a handler that calls a SOPBench Bank method.
 
@@ -822,6 +875,10 @@ def _sopbench_handler_factory(method: Any, tool_name: str) -> Callable[[dict[str
                 if "self" in sig_params:
                     sig_params.remove("self")
                 kwargs = {k: v for k, v in input_data.items() if k in sig_params}
+            # Normalize identification fields before passing to Bank
+            for id_field in ("identification", "identification_new"):
+                if id_field in kwargs:
+                    kwargs[id_field] = _normalize_identification(kwargs[id_field])
             result = method(**kwargs)
             # Snapshot mutable results so later Bank mutations do not retroactively
             # change historical tool observations recorded in tool_calls_made.

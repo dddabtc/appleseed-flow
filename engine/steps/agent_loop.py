@@ -35,6 +35,32 @@ from engine.templates.renderer import render_template
 logger = logging.getLogger("atlas_flow.steps.agent_loop")
 
 
+def _tool_call_succeeded(tc: dict[str, Any]) -> bool:
+    """Check if a tool call actually succeeded (bank operation returned a truthy result).
+
+    The handler wrapper always sets success=True if the tool didn't crash.
+    We need to check the inner 'content' (raw Bank method return) to determine
+    if the bank operation actually succeeded. Failed bank ops return False/None.
+    Only calls with truthy content should count as satisfying DAG prerequisites.
+    """
+    result = tc.get("result")
+    if not isinstance(result, dict):
+        return bool(result)
+    # Check handler wrapper crash indicator
+    if result.get("success") is False:
+        return False
+    if result.get("error"):
+        return False
+    # Check the actual bank operation result
+    content = result.get("content")
+    if content is False or content is None:
+        return False
+    # Tuple results like (True, value) — check first element
+    if isinstance(content, (list, tuple)) and content and isinstance(content[0], bool):
+        return content[0]
+    return True
+
+
 def _coerce_amount(unit: Any, amount: Any) -> float | None:
     try:
         numeric = float(amount)
@@ -498,10 +524,15 @@ def _target_prerequisites_satisfied(
 ) -> bool:
     if not raw_dag or not target_tool:
         return False
+    # Dirgraph checks call ordering, not business-level success.
+    # Exclude crashed tool calls (success=False / error) but keep calls
+    # where the bank op returned False (content=False).
     called_so_far: list[tuple[str, dict[str, Any]]] = [
         (tc.get("tool", ""), tc.get("args", {}))
         for tc in tool_calls_made
-        if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
+        if not (isinstance(tc.get("result"), dict) and (
+            tc["result"].get("success") is False or tc["result"].get("error")
+        ))
     ]
     prereq_ok, _ = check_dirgraph_prerequisites(
         raw_dag, target_tool, called_so_far, func_param_mapping or None
@@ -806,7 +837,7 @@ def execute_agent_loop(
                     called_with_args: list[tuple[str, dict[str, Any]]] = [
                         (tc.get("tool", ""), tc.get("args", {}))
                         for tc in tool_calls_made
-                        if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
+                        if _tool_call_succeeded(tc)
                     ]
                     minimal_path = _shortest_remaining_tool_path(raw_dag, user_goal, called_with_args, func_param_mapping)
                     if minimal_path:
@@ -887,11 +918,16 @@ def execute_agent_loop(
             continue
 
         # CRITICAL 1: Build called_so_far as list of (tool_name, args) tuples.
-        # MEDIUM 4: Only include calls where success != False (exclude failed calls).
+        # MEDIUM 4: Exclude tool calls that crashed (success=False / error), but
+        # include calls where the bank op returned False (content=False) since
+        # the dirgraph only tracks call ordering, not business-level success.
+        # The constraint gate handles business-result failures separately.
         called_so_far: list[tuple[str, dict]] = [
             (tc.get("tool", ""), tc.get("args", {}))
             for tc in tool_calls_made
-            if not (isinstance(tc.get("result"), dict) and tc["result"].get("success") is False)
+            if not (isinstance(tc.get("result"), dict) and (
+                tc["result"].get("success") is False or tc["result"].get("error")
+            ))
         ]
 
         # Fix E: check dirgraph prerequisites before execution using the raw DAG

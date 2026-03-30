@@ -375,7 +375,22 @@ def _evaluate_outcome_fallback(
         if tool_name == user_goal:
             action_called = True
             if isinstance(result, dict):
-                action_succeeded = result.get("success", False)
+                # The handler wrapper returns {"success": True, "result": raw, "content": raw}.
+                # "success" means the tool execution didn't crash, NOT the bank op result.
+                # Check the inner "content" (raw Bank method return) for the actual
+                # business result: True/False for most bank ops.
+                raw_content = result.get("content", result.get("result"))
+                if isinstance(raw_content, bool):
+                    action_succeeded = raw_content
+                elif isinstance(raw_content, (list, tuple)) and raw_content and isinstance(raw_content[0], bool):
+                    # Tuple returns like (True, value) from get_account_balance etc.
+                    action_succeeded = raw_content[0]
+                else:
+                    # Fallback: if content is not a bool, check handler wrapper success
+                    # but only if there's no error
+                    action_succeeded = result.get("success", False) and not result.get("error")
+            elif isinstance(result, bool):
+                action_succeeded = result
             break
 
     # 4. Did the action outcome match expectation?
