@@ -526,50 +526,6 @@ class EvaluateFn:
             encoding="utf-8",
         )
 
-    def _build_phase_details_snapshot(
-        self,
-        mode: str,
-        task_results: list[dict[str, Any]],
-        started_at: float,
-    ) -> dict[str, Any]:
-        passed = sum(1 for tr in task_results if tr.get("passed"))
-        failed = sum(1 for tr in task_results if not tr.get("passed"))
-        completed_count = sum(1 for tr in task_results if tr.get("completed", False))
-        error_breakdown: dict[str, int] = {}
-        failures = []
-        for tr in task_results:
-            if not tr.get("passed"):
-                reason = tr.get("failure_reason") or tr.get("error_type", "unknown")
-                error_breakdown[reason] = error_breakdown.get(reason, 0) + 1
-                failures.append({
-                    "task_label": tr.get("label"),
-                    "task_name": tr.get("task_name"),
-                    "variant": tr.get("variant"),
-                    "completed": tr.get("completed", False),
-                    "passed": False,
-                    "failure_reason": tr.get("failure_reason", "unknown"),
-                    "error": tr.get("error"),
-                    "error_type": tr.get("error_type"),
-                    "outcome": tr.get("outcome", {}),
-                })
-        total = len(task_results)
-        return {
-            "task_results": task_results,
-            "total_tasks": total,
-            "passed": passed,
-            "failed": failed,
-            "completed": completed_count,
-            "completion_rate": completed_count / total if total > 0 else 0.0,
-            "error_breakdown": error_breakdown,
-            "failures": failures,
-            "failure_classification": {},
-            "mode": mode,
-            "subset": mode,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "elapsed_seconds": time.time() - started_at,
-            "llm_usage": None,
-        }
-
     def _persist_phase_results(self, mode: str, details: dict[str, Any]) -> None:
         results_dir = self._results_dir()
         if not results_dir:
@@ -652,10 +608,6 @@ class EvaluateFn:
                 failed += 1
 
             self._persist_checkpoint(mode, task_results)
-            self._persist_phase_results(
-                mode,
-                self._build_phase_details_snapshot(mode, task_results, started_at),
-            )
 
             completed = i + 1
             should_report = False

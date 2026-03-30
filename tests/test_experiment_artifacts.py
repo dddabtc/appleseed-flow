@@ -105,11 +105,9 @@ def test_evaluate_fn_persists_checkpoint_per_task_and_phase_summary(monkeypatch,
     def fake_run_single_task(*args, **kwargs):
         idx = call_index["n"]
         if idx == 1:
-            interim = json.loads((tmp_path / "R0" / "results" / "per_task_smoke.json").read_text())
-            assert interim["phase"] == "smoke"
-            assert interim["total_tasks"] == 1
-            assert interim["passed"] == 1
-            assert len(interim["per_task"]) == 1
+            checkpoint_only = json.loads((tmp_path / "R0" / "results" / "checkpoint_smoke.json").read_text())
+            assert set(checkpoint_only.keys()) == {"demo_v0"}
+            assert not (tmp_path / "R0" / "results" / "per_task_smoke.json").exists()
         call_index["n"] += 1
         return results[idx]
 
