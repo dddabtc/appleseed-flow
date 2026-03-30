@@ -462,6 +462,7 @@ class EvaluateFn:
         self.pricing = pricing or LLMPricing()
         self.progress_callback = progress_callback
         self.task_ids = set(task_ids or [])
+        self.artifact_dir: Path | None = None
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
@@ -480,6 +481,73 @@ class EvaluateFn:
             "EvaluateFn initialized: %d task names, %d variants",
             len(self._all_tasks),
             len(self._flat_tasks),
+        )
+
+    def set_artifact_dir(self, artifact_dir: str | Path | None) -> None:
+        """Set the active round artifact directory for incremental persistence."""
+        self.artifact_dir = Path(artifact_dir).resolve() if artifact_dir else None
+
+    def _results_dir(self) -> Path | None:
+        if not self.artifact_dir:
+            return None
+        results_dir = self.artifact_dir / "results"
+        results_dir.mkdir(parents=True, exist_ok=True)
+        return results_dir
+
+    def _compact_task_result(self, task_result: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "task_id": task_result.get("label"),
+            "label": task_result.get("label"),
+            "task_name": task_result.get("task_name"),
+            "variant": task_result.get("variant"),
+            "passed": task_result.get("passed", False),
+            "completed": task_result.get("completed", False),
+            "failure_reason": task_result.get("failure_reason"),
+            "error": task_result.get("error"),
+            "error_type": task_result.get("error_type"),
+            "elapsed_seconds": task_result.get("elapsed_seconds"),
+            "steps_taken": task_result.get("steps_taken"),
+            "status": task_result.get("status"),
+            "llm_usage": task_result.get("llm_usage"),
+            "outcome": task_result.get("outcome"),
+        }
+
+    def _persist_checkpoint(self, mode: str, task_results: list[dict[str, Any]]) -> None:
+        results_dir = self._results_dir()
+        if not results_dir:
+            return
+        compact = [self._compact_task_result(tr) for tr in task_results]
+        checkpoint = {
+            tr.get("task_id") or tr.get("label") or f"{mode}_{idx}": tr
+            for idx, tr in enumerate(compact)
+        }
+        (results_dir / f"checkpoint_{mode}.json").write_text(
+            json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def _persist_phase_results(self, mode: str, details: dict[str, Any]) -> None:
+        results_dir = self._results_dir()
+        if not results_dir:
+            return
+        compact = [self._compact_task_result(tr) for tr in details.get("task_results", [])]
+        payload = {
+            "phase": mode,
+            "score": details.get("score"),
+            "elapsed_seconds": details.get("elapsed_seconds"),
+            "total_tasks": details.get("total_tasks", len(compact)),
+            "passed": details.get("passed", sum(1 for tr in compact if tr.get("passed"))),
+            "failed": details.get("failed", sum(1 for tr in compact if not tr.get("passed"))),
+            "completed": details.get("completed", sum(1 for tr in compact if tr.get("completed"))),
+            "completion_rate": details.get("completion_rate"),
+            "error_breakdown": details.get("error_breakdown", {}),
+            "failure_classification": details.get("failure_classification", {}),
+            "timestamp": details.get("timestamp"),
+            "per_task": compact,
+        }
+        (results_dir / f"per_task_{mode}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
         )
 
     def __call__(
@@ -538,6 +606,8 @@ class EvaluateFn:
                 passed += 1
             else:
                 failed += 1
+
+            self._persist_checkpoint(mode, task_results)
 
             completed = i + 1
             should_report = False
@@ -622,12 +692,15 @@ class EvaluateFn:
             "mode": mode,
             "subset": mode,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "elapsed_seconds": time.time() - started_at,
             "llm_usage": usage_delta(
                 eval_usage_before,
                 snapshot_usage(adapter),
                 pricing=self.pricing,
             ).to_dict(),
         }
+
+        self._persist_phase_results(mode, details)
 
         logger.info(
             "evaluate_fn done: mode=%s, pass_rate=%.4f (%d/%d), completion_rate=%.4f (%d/%d)",

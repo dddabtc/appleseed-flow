@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from engine.autoresearch.experiment_artifacts import finalize_experiment_dir
+from engine.autoresearch.evaluate_fn import EvaluateFn
 
 
 def _task(label: str, *, passed: bool, completed: bool, task_name: str = "demo_task") -> dict:
@@ -79,3 +80,36 @@ def test_finalize_writes_per_task_and_checkpoint_artifacts(tmp_path: Path):
 
     assert "phase_details" not in round_result
     assert round_result["phase_scores"]["full"] == 0.5
+
+
+def test_evaluate_fn_persists_checkpoint_per_task_and_phase_summary(monkeypatch, tmp_path: Path):
+    fake_tasks = [
+        {"task_name": "demo", "variant_index": 0},
+        {"task_name": "demo", "variant_index": 1},
+    ]
+
+    monkeypatch.setattr("engine.autoresearch.evaluate_fn.load_bank_tasks", lambda path: {"demo": fake_tasks})
+    monkeypatch.setattr("engine.autoresearch.evaluate_fn.flatten_tasks", lambda tasks: fake_tasks)
+
+    eval_fn = EvaluateFn(tasks_path=str(tmp_path / "tasks.json"), project_dir=str(tmp_path))
+    eval_fn.set_artifact_dir(tmp_path / "R0")
+    monkeypatch.setattr(eval_fn, "_wire_llm", lambda: object())
+
+    calls = iter([
+        _task("demo_v0", passed=True, completed=True, task_name="demo"),
+        _task("demo_v1", passed=False, completed=False, task_name="demo"),
+    ])
+    monkeypatch.setattr(eval_fn, "_run_single_task", lambda *args, **kwargs: next(calls))
+
+    score, details = eval_fn(count=2, mode="smoke", hypothesis={})
+
+    checkpoint = json.loads((tmp_path / "R0" / "results" / "checkpoint_smoke.json").read_text())
+    per_task = json.loads((tmp_path / "R0" / "results" / "per_task_smoke.json").read_text())
+
+    assert score == 0.5
+    assert details["passed"] == 1
+    assert set(checkpoint.keys()) == {"demo_v0", "demo_v1"}
+    assert per_task["phase"] == "smoke"
+    assert per_task["passed"] == 1
+    assert per_task["failed"] == 1
+    assert len(per_task["per_task"]) == 2

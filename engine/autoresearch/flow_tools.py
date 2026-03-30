@@ -855,6 +855,8 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         if hasattr(runtime.evaluate_fn, "progress_callback"):
             runtime.evaluate_fn.progress_callback = runtime.report_progress
         try:
+            if hasattr(runtime.evaluate_fn, "set_artifact_dir"):
+                runtime.evaluate_fn.set_artifact_dir(current_round.details.get("experiment_dir"))
             score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
         except Exception as exc:
             message = f"[ALERT] {phase.upper()} evaluation crashed — {exc}"

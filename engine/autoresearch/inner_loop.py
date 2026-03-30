@@ -131,6 +131,8 @@ class InnerLoop:
         )
         result.details["experiment_dir"] = str(experiment_dir)
         result.details["artifact_config"] = artifact_config
+        if hasattr(evaluate_fn, "set_artifact_dir"):
+            evaluate_fn.set_artifact_dir(experiment_dir)
 
         selection_usage = ((hypothesis or {}).get("selection_metadata") or {}).get("usage", {})
         self._add_usage(result, selection_usage)
