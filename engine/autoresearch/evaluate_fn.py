@@ -444,12 +444,16 @@ class EvaluateFn:
         agent_max_tool_calls: int = 10,
         pricing: LLMPricing | None = None,
         api_key: str = "",
+        fallback_llm_url: str = "",
+        fallback_api_key: str = "",
         progress_callback: Callable[[dict[str, Any]], None] | None = None,
         task_ids: list[str] | None = None,
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
         self.api_key = api_key
+        self.fallback_llm_url = fallback_llm_url
+        self.fallback_api_key = fallback_api_key
         self.tasks_path = Path(tasks_path)
         self.project_dir = Path(project_dir)
         self.think = think
@@ -869,6 +873,8 @@ class EvaluateFn:
                 api_base=self.llm_url,
                 api_key=self.api_key,
                 timeout=int(self.timeout_per_task),
+                fallback_api_base=self.fallback_llm_url,
+                fallback_api_key=self.fallback_api_key,
             )
         from engine.llm_ollama import wire_ollama
         return wire_ollama(
@@ -926,6 +932,8 @@ def make_evaluate_fn(
     agent_max_tool_calls: int = 10,
     pricing: LLMPricing | None = None,
     api_key: str = "",
+    fallback_llm_url: str = "",
+    fallback_api_key: str = "",
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     task_ids: list[str] | None = None,
 ) -> EvaluateFn:
@@ -953,6 +961,8 @@ def make_evaluate_fn(
         agent_max_tool_calls=agent_max_tool_calls,
         pricing=pricing,
         api_key=api_key,
+        fallback_llm_url=fallback_llm_url,
+        fallback_api_key=fallback_api_key,
         progress_callback=progress_callback,
         task_ids=task_ids,
     )

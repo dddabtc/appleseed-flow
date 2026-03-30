@@ -47,6 +47,8 @@ def main() -> None:
     parser.add_argument("--model", default="qwen3.5:9b", help="Model name")
     parser.add_argument("--api-base", default="http://192.168.1.136:11434", help="LLM API base URL")
     parser.add_argument("--api-key", default="", help="API key for OpenAI-compatible endpoints")
+    parser.add_argument("--fallback-api-base", default="", help="Fallback OpenAI-compatible API base URL")
+    parser.add_argument("--fallback-api-key", default="", help="Fallback API key for OpenAI-compatible endpoint")
     parser.add_argument("--tasks-path", default="data/bank_tasks.json", help="Bank tasks JSON path")
     parser.add_argument("--task-ids", default="", help="Comma-separated task_name filters (e.g. open_account,deposit_funds)")
     parser.add_argument("--benchmark-name", default=None,
@@ -99,8 +101,18 @@ def main() -> None:
 
     if api_key:
         from engine.llm_openai_compat import wire_openai_compat
-        wire_openai_compat(model=llm_model, api_base=llm_url, api_key=api_key, timeout=300)
-        print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url}")
+        wire_openai_compat(
+            model=llm_model,
+            api_base=llm_url,
+            api_key=api_key,
+            timeout=300,
+            fallback_api_base=args.fallback_api_base,
+            fallback_api_key=args.fallback_api_key,
+        )
+        if args.fallback_api_base:
+            print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url} (fallback: {args.fallback_api_base})")
+        else:
+            print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url}")
     else:
         from engine.llm_ollama import wire_ollama
         wire_ollama(model=llm_model, api_base=llm_url, think=args.think)
@@ -119,6 +131,8 @@ def main() -> None:
         agent_max_tool_calls=10,
         pricing=pricing,
         api_key=api_key,
+        fallback_llm_url=args.fallback_api_base,
+        fallback_api_key=args.fallback_api_key,
         task_ids=task_ids,
     )
 
