@@ -292,6 +292,11 @@ class InnerLoop:
             "deep_analysis": result.details.get("deep_analysis", {}),
             "sota_scan": result.details.get("sota_scan", {}),
             "failure_distribution": result.failure_distribution,
+            "phase_details": {
+                "smoke": result.details.get("smoke", {}),
+                "poc": result.details.get("poc", {}),
+                "full": result.details.get("full", {}),
+            },
             "smoke_score": result.smoke_score,
             "poc_score": result.poc_score,
             "full_score": result.full_score,

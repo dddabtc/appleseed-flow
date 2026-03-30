@@ -80,9 +80,69 @@ def finalize_experiment_dir(
     return exp_dir
 
 
+def _compact_task_result(task_result: dict[str, Any]) -> dict[str, Any]:
+    """Return a compact per-task artifact payload without huge trace blobs."""
+    return {
+        "task_id": task_result.get("label"),
+        "label": task_result.get("label"),
+        "task_name": task_result.get("task_name"),
+        "variant": task_result.get("variant"),
+        "passed": task_result.get("passed", False),
+        "completed": task_result.get("completed", False),
+        "failure_reason": task_result.get("failure_reason"),
+        "error": task_result.get("error"),
+        "error_type": task_result.get("error_type"),
+        "elapsed_seconds": task_result.get("elapsed_seconds"),
+        "steps_taken": task_result.get("steps_taken"),
+        "status": task_result.get("status"),
+        "llm_usage": task_result.get("llm_usage"),
+        "outcome": task_result.get("outcome"),
+    }
+
+
+
+def _materialize_phase_task_results(exp_dir: Path, phase_details: dict[str, Any]) -> None:
+    """Write per-phase per-task artifacts for downstream audit and monitoring."""
+    results_dir = exp_dir / "results"
+    for phase in ("smoke", "poc", "full"):
+        details = phase_details.get(phase) or {}
+        task_results = details.get("task_results") or []
+        if not task_results:
+            continue
+
+        compact_results = [_compact_task_result(tr) for tr in task_results]
+        per_task_payload = {
+            "phase": phase,
+            "score": details.get("score"),
+            "elapsed_seconds": details.get("elapsed_seconds"),
+            "total_tasks": details.get("total_tasks", len(compact_results)),
+            "passed": details.get("passed", sum(1 for tr in compact_results if tr.get("passed"))),
+            "failed": details.get("failed", sum(1 for tr in compact_results if not tr.get("passed"))),
+            "completed": details.get("completed", sum(1 for tr in compact_results if tr.get("completed"))),
+            "completion_rate": details.get("completion_rate"),
+            "error_breakdown": details.get("error_breakdown", {}),
+            "failure_classification": details.get("failure_classification", {}),
+            "timestamp": details.get("timestamp"),
+            "per_task": compact_results,
+        }
+        checkpoint_payload = {
+            tr.get("task_id") or tr.get("label") or f"{phase}_{idx}": tr
+            for idx, tr in enumerate(compact_results)
+        }
+
+        per_task_target = results_dir / f"per_task_{phase}.json"
+        checkpoint_target = results_dir / f"checkpoint_{phase}.json"
+        if not per_task_target.exists():
+            per_task_target.write_text(json.dumps(per_task_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if not checkpoint_target.exists():
+            checkpoint_target.write_text(json.dumps(checkpoint_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+
 def _materialize_results(exp_dir: Path, results: dict[str, Any]) -> None:
+    round_result_payload = {k: v for k, v in results.items() if k != "phase_details"}
     payloads = {
-        "round_result.json": results,
+        "round_result.json": round_result_payload,
         "phase_scores.json": results.get("phase_scores", {}),
         "phase_analyses.json": results.get("phase_analyses", {}),
         "telescope_summary.json": results.get("telescope_summary", {}),
@@ -93,6 +153,7 @@ def _materialize_results(exp_dir: Path, results: dict[str, Any]) -> None:
         target = exp_dir / "results" / filename
         if not target.exists():
             target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _materialize_phase_task_results(exp_dir, results.get("phase_details", {}))
 
 
 def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: dict[str, Any]) -> None:

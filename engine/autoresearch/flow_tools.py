@@ -1101,6 +1101,11 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "post_round_analysis": current_round.details.get("post_round_analysis", {}),
             "sota_scan": current_round.details.get("sota_scan", {}),
             "failure_distribution": current_round.failure_distribution,
+            "phase_details": {
+                "smoke": current_round.details.get("smoke", {}),
+                "poc": current_round.details.get("poc", {}),
+                "full": current_round.details.get("full", {}),
+            },
             "smoke_score": current_round.smoke_score,
             "poc_score": current_round.poc_score,
             "full_score": current_round.full_score,
