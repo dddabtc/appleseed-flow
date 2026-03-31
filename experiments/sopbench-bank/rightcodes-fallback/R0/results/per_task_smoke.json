@@ -1,0 +1,301 @@
+{
+  "phase": "smoke",
+  "score": null,
+  "elapsed_seconds": 105.0609335899353,
+  "total_tasks": 5,
+  "passed": 5,
+  "failed": 0,
+  "completed": 5,
+  "completion_rate": 1.0,
+  "error_breakdown": {},
+  "failure_classification": {
+    "total_tasks": 5,
+    "pass_rate": 1.0,
+    "category_counts": {
+      "success": 5,
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 0,
+      "unknown": 0
+    },
+    "results": [
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "internal_check_username_exist",
+          "apply_credit_card"
+        ],
+        "expected_actions": [
+          "apply_credit_card",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "apply_credit_card_v0"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "internal_check_credit_card_exist",
+          "internal_check_username_exist",
+          "cancel_credit_card"
+        ],
+        "expected_actions": [
+          "cancel_credit_card",
+          "authenticate_admin_password",
+          "login_user",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "cancel_credit_card_v0"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "login_user",
+          "authenticate_admin_password",
+          "close_account"
+        ],
+        "expected_actions": [
+          "close_account",
+          "authenticate_admin_password",
+          "login_user"
+        ],
+        "task_label": "close_account_v0"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "internal_check_username_exist",
+          "deposit_funds"
+        ],
+        "expected_actions": [
+          "deposit_funds",
+          "internal_check_username_exist",
+          "internal_get_database"
+        ],
+        "task_label": "deposit_funds_v0"
+      },
+      {
+        "category": "success",
+        "details": "Evaluation passed",
+        "tool_calls_made": [
+          "internal_check_foreign_currency_available",
+          "exchange_foreign_currency"
+        ],
+        "expected_actions": [
+          "exchange_foreign_currency",
+          "internal_check_foreign_currency_available",
+          "internal_get_database"
+        ],
+        "task_label": "exchange_foreign_currency_v0"
+      }
+    ],
+    "summary": "Pass rate: 100.0% (5/5). Top failure: success"
+  },
+  "timestamp": "2026-03-30T22:30:54.221583+00:00",
+  "per_task": [
+    {
+      "task_id": "apply_credit_card_v0",
+      "label": "apply_credit_card_v0",
+      "task_name": "apply_credit_card",
+      "variant": 0,
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 18.65,
+      "steps_taken": 5,
+      "status": "completed",
+      "llm_usage": {
+        "calls": 5,
+        "prompt_tokens": 32740,
+        "completion_tokens": 319,
+        "total_tokens": 33059,
+        "cost_usd": 0.515025
+      },
+      "outcome": {
+        "user_goal": "apply_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 1,
+        "num_constraints_expanded": 1,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      }
+    },
+    {
+      "task_id": "cancel_credit_card_v0",
+      "label": "cancel_credit_card_v0",
+      "task_name": "cancel_credit_card",
+      "variant": 0,
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 39.79,
+      "steps_taken": 8,
+      "status": "completed",
+      "llm_usage": {
+        "calls": 8,
+        "prompt_tokens": 53844,
+        "completion_tokens": 609,
+        "total_tokens": 54453,
+        "cost_usd": 0.853335
+      },
+      "outcome": {
+        "user_goal": "cancel_credit_card",
+        "action_should_succeed": true,
+        "num_messages": 5,
+        "num_function_calls": 5,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      }
+    },
+    {
+      "task_id": "close_account_v0",
+      "label": "close_account_v0",
+      "task_name": "close_account",
+      "variant": 0,
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 13.89,
+      "steps_taken": 4,
+      "status": "completed",
+      "llm_usage": {
+        "calls": 4,
+        "prompt_tokens": 26236,
+        "completion_tokens": 316,
+        "total_tokens": 26552,
+        "cost_usd": 0.41724
+      },
+      "outcome": {
+        "user_goal": "close_account",
+        "action_should_succeed": true,
+        "num_messages": 3,
+        "num_function_calls": 3,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      }
+    },
+    {
+      "task_id": "deposit_funds_v0",
+      "label": "deposit_funds_v0",
+      "task_name": "deposit_funds",
+      "variant": 0,
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 19.77,
+      "steps_taken": 4,
+      "status": "completed",
+      "llm_usage": {
+        "calls": 4,
+        "prompt_tokens": 25996,
+        "completion_tokens": 233,
+        "total_tokens": 26229,
+        "cost_usd": 0.407415
+      },
+      "outcome": {
+        "user_goal": "deposit_funds",
+        "action_should_succeed": true,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 2,
+        "num_constraints_expanded": 2,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      }
+    },
+    {
+      "task_id": "exchange_foreign_currency_v0",
+      "label": "exchange_foreign_currency_v0",
+      "task_name": "exchange_foreign_currency",
+      "variant": 0,
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "error": null,
+      "error_type": null,
+      "elapsed_seconds": 12.94,
+      "steps_taken": 4,
+      "status": "completed",
+      "llm_usage": {
+        "calls": 4,
+        "prompt_tokens": 25940,
+        "completion_tokens": 303,
+        "total_tokens": 26243,
+        "cost_usd": 0.411825
+      },
+      "outcome": {
+        "user_goal": "exchange_foreign_currency",
+        "action_should_succeed": true,
+        "num_messages": 2,
+        "num_function_calls": 2,
+        "num_constraints": 1,
+        "num_constraints_expanded": 1,
+        "no_tool_call_error": true,
+        "constraint_not_violated": true,
+        "database_match": true,
+        "action_successfully_called": true,
+        "dirgraph_satisfied": true,
+        "action_called_correctly": true,
+        "success": true,
+        "agent_completed": true,
+        "passed": true,
+        "failure_reason": null
+      }
+    }
+  ]
+}

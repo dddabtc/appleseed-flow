@@ -1,0 +1,13 @@
+{
+  "baseline_score": 0.91,
+  "current_score": 0.9253731343283582,
+  "improvement": 0.015373134328358184,
+  "total_rounds": 1,
+  "accepts": 0,
+  "rejects": 0,
+  "explores": 1,
+  "pending_reviews": 0,
+  "elapsed_total": 3026.1933694761246,
+  "total_cost_usd": 0.128365,
+  "verdict": "EXPLORE"
+}
