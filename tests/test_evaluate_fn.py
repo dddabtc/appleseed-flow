@@ -533,6 +533,40 @@ class TestProgressMonitoring:
         assert result["sota_summary"] == "ok"
 
 
+def test_materialize_script_preserves_auth_env_and_fallback(tmp_path):
+    from engine.autoresearch.experiment_artifacts import _materialize_script
+
+    exp_dir = tmp_path / "R0"
+    (exp_dir / "scripts").mkdir(parents=True)
+    results = {
+        "config": {
+            "project_dir": str(tmp_path),
+            "benchmark": "sopbench-bank-failed10",
+            "llm_model": "gpt-5.4",
+            "llm_url": "https://apiport.example/v1",
+            "llm_auth_env": "OPENAI_API_KEY",
+            "fallback_llm_url": "https://backup.example/v1",
+            "fallback_llm_auth_env": "API_KEY_BACKUP",
+            "tasks_path": "data/bank_failed10_tasks.json",
+            "max_steps": 18,
+            "max_rounds": 1,
+            "baseline_score": 0.9253,
+            "target_threshold": 0.0001,
+        },
+        "hypothesis": {"name": "probe"},
+    }
+
+    _materialize_script(exp_dir, script_path=None, results=results)
+    script = (exp_dir / "scripts" / "run.sh").read_text()
+
+    assert '--api-base \'https://apiport.example/v1\'' in script
+    assert '${OPENAI_API_KEY:?Set OPENAI_API_KEY env var}' in script
+    assert '--fallback-api-base \'https://backup.example/v1\'' in script
+    assert '${API_KEY_BACKUP:?Set API_KEY_BACKUP env var}' in script
+    assert 'api.openai.com' not in script
+    assert '${API_KEY:?Set API_KEY env var}' not in script
+
+
 class TestRunFullEvaluationWarning:
     """Test that run_full_evaluation logs a warning."""
 

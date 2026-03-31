@@ -40,6 +40,7 @@ class AutoresearchRuntime:
     phase_sizes: dict[str, int | None]
     stop_after_phase: str | None
     evaluate_fn: Any
+    llm_auth_env: str = ""
     state: ExperimentState = field(init=False)
     active_round_result: RoundResult | None = field(default=None, init=False)
     active_hypothesis: dict[str, Any] | None = field(default=None, init=False)
@@ -666,6 +667,7 @@ class AutoresearchRuntime:
             "target_threshold": self.target_threshold,
             "llm_url": self.llm_url,
             "llm_model": self.llm_model,
+            "llm_auth_env": self.llm_auth_env,
             "think": self.think,
             "max_rounds": self.max_rounds,
             "experiment_id": f"R{round_num}",

@@ -94,6 +94,7 @@ def main() -> None:
     llm_url = args.api_base
     api_key = args.api_key
     llm_model = args.model if api_key else f"ollama/{args.model}"
+    llm_auth_env = "OPENAI_API_KEY" if api_key else ""
     pricing = LLMPricing(
         input_per_m_tokens=args.input_cost_per_m,
         output_per_m_tokens=args.output_cost_per_m,
@@ -144,6 +145,7 @@ def main() -> None:
         ledger_path=ledger_path,
         llm_url=llm_url,
         llm_model=llm_model,
+        llm_auth_env=llm_auth_env,
         think=args.think,
         max_cost_usd=args.max_cost_usd,
         pricing=pricing,
