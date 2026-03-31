@@ -43,6 +43,7 @@ class AutoresearchRuntime:
     state: ExperimentState = field(init=False)
     active_round_result: RoundResult | None = field(default=None, init=False)
     active_hypothesis: dict[str, Any] | None = field(default=None, init=False)
+    active_round_started_at: float | None = field(default=None, init=False)
 
     def __post_init__(self) -> None:
         self.state = ExperimentState(
@@ -182,6 +183,20 @@ class AutoresearchRuntime:
             round_result.llm_usage[key] = round_result.llm_usage.get(key, 0) + int(usage.get(key, 0))
         round_result.llm_usage["cost_usd"] = round_result.llm_usage.get("cost_usd", 0.0) + float(usage.get("cost_usd", 0.0))
         round_result.cost_usd += float(usage.get("cost_usd", 0.0))
+
+    def _canonical_phase_sample_sizes(self, round_result: RoundResult) -> dict[str, int | None]:
+        sizes: dict[str, int | None] = {}
+        for phase in ("smoke", "poc", "full"):
+            details = round_result.details.get(phase, {}) or {}
+            total_tasks = details.get("total_tasks")
+            if total_tasks is None:
+                task_results = details.get("task_results") or []
+                if task_results:
+                    total_tasks = len(task_results)
+                else:
+                    total_tasks = self.phase_sizes.get(phase)
+            sizes[phase] = total_tasks
+        return sizes
 
     def budget_gate(self, round_result: RoundResult, phase: str) -> None:
         if self.max_cost_usd is None:
@@ -642,6 +657,7 @@ class AutoresearchRuntime:
         result = RoundResult(round_num=round_num, llm_usage=self.empty_usage())
         self.active_round_result = result
         self.active_hypothesis = None
+        self.active_round_started_at = time.time()
         artifact_config = {
             "project_dir": str(self.project_dir),
             "benchmark": self.benchmark_name,
@@ -705,12 +721,15 @@ class AutoresearchRuntime:
             "metric_improved": (final_score or 0.0) > self.state.baseline_score,
             "signal_strength": "strong" if (final_score or 0.0) - self.state.baseline_score >= self.target_threshold else ("moderate" if (final_score or 0.0) > self.state.baseline_score else "noise"),
             "per_category": round_result.failure_distribution,
-            "sample_sizes": {"smoke": self.phase_sizes.get("smoke") or 5, "poc": self.phase_sizes.get("poc") or 20, "full": self.phase_sizes.get("full") or len(round_result.failure_distribution)},
+            "sample_sizes": self._canonical_phase_sample_sizes(round_result),
         }
         prompt = f"Summarize the telescope evaluation. Return JSON only.\n{json.dumps({'phase_scores': round_result.details.get('phase_scores', {}), 'phase_analyses': round_result.details.get('phase_analyses', {}), 'failure_distribution': round_result.failure_distribution, 'fallback': fallback}, indent=2)}"
         try:
             parsed, metadata = call_json(prompt, llm_url=self.llm_url, llm_model=self.llm_model, think=self.think, pricing=self.pricing)
             merged = {**fallback, **{k: v for k, v in parsed.items() if v not in (None, '')}}
+            # Keep benchmark-critical metrics canonical even if the summary LLM hallucinates.
+            for key in ("final_score", "phases_completed", "stopped_at", "primary_delta", "metric_improved", "per_category", "sample_sizes"):
+                merged[key] = fallback[key]
             return merged, metadata["usage"]
         except Exception:
             return fallback, self.empty_usage()
@@ -855,6 +874,8 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
         if hasattr(runtime.evaluate_fn, "progress_callback"):
             runtime.evaluate_fn.progress_callback = runtime.report_progress
         try:
+            if hasattr(runtime.evaluate_fn, "set_artifact_dir"):
+                runtime.evaluate_fn.set_artifact_dir(current_round.details.get("experiment_dir"))
             score, details = runtime.evaluate_fn(count=count, mode=phase, hypothesis=hypothesis)
         except Exception as exc:
             message = f"[ALERT] {phase.upper()} evaluation crashed — {exc}"
@@ -1083,7 +1104,11 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             current_round = runtime.active_round_result
         if current_round is None:
             raise ValueError("No active round result for artifact persistence")
-        current_round.elapsed_seconds = float(input_data.get("elapsed_seconds", 0.0)) or current_round.elapsed_seconds
+        elapsed_seconds = float(input_data.get("elapsed_seconds", 0.0) or 0.0)
+        if elapsed_seconds > 0:
+            current_round.elapsed_seconds = elapsed_seconds
+        elif current_round.elapsed_seconds <= 0 and runtime.active_round_started_at is not None:
+            current_round.elapsed_seconds = max(time.time() - runtime.active_round_started_at, 0.0)
         sota, usage = runtime.sota_scan(current_round)
         current_round.details["sota_scan"] = sota
         runtime.add_usage(current_round, usage)
@@ -1101,6 +1126,11 @@ def register_autoresearch_tools(runtime: AutoresearchRuntime) -> None:
             "post_round_analysis": current_round.details.get("post_round_analysis", {}),
             "sota_scan": current_round.details.get("sota_scan", {}),
             "failure_distribution": current_round.failure_distribution,
+            "phase_details": {
+                "smoke": current_round.details.get("smoke", {}),
+                "poc": current_round.details.get("poc", {}),
+                "full": current_round.details.get("full", {}),
+            },
             "smoke_score": current_round.smoke_score,
             "poc_score": current_round.poc_score,
             "full_score": current_round.full_score,

@@ -80,20 +80,24 @@ async def _immediate_async(value):
 
 
 @pytest.mark.functional
-@pytest.mark.asyncio
-async def test_parallel_execution_join_strategies_and_concurrency():
-    async def task(branch, _state):
-        await __import__('asyncio').sleep(0.01 if branch['id'] == 'slow' else 0)
-        if branch.get('fail'):
-            raise RuntimeError('boom')
-        return branch['id']
+def test_parallel_execution_join_strategies_and_concurrency():
+    import asyncio
 
-    all_result = await execute_parallel({'id': 'p1', 'branches': [{'id': 'fast'}, {'id': 'slow'}], 'join_strategy': 'all'}, {}, task)
-    assert set(all_result['parallel_results']) == {'fast', 'slow'}
-    any_result = await execute_parallel({'id': 'p2', 'branches': [{'id': 'ok'}, {'id': 'bad', 'fail': True}], 'join_strategy': 'any'}, {}, task)
-    assert 'ok' in any_result['parallel_results']
-    n_result = await execute_parallel({'id': 'p3', 'branches': [{'id': 'a'}, {'id': 'b'}, {'id': 'c', 'fail': True}], 'join_strategy': 'n_of_m', 'required_successes': 2}, {}, task)
-    assert len(n_result['parallel_results']) == 2
+    async def _run():
+        async def task(branch, _state):
+            await asyncio.sleep(0.01 if branch['id'] == 'slow' else 0)
+            if branch.get('fail'):
+                raise RuntimeError('boom')
+            return branch['id']
+
+        all_result = await execute_parallel({'id': 'p1', 'branches': [{'id': 'fast'}, {'id': 'slow'}], 'join_strategy': 'all'}, {}, task)
+        assert set(all_result['parallel_results']) == {'fast', 'slow'}
+        any_result = await execute_parallel({'id': 'p2', 'branches': [{'id': 'ok'}, {'id': 'bad', 'fail': True}], 'join_strategy': 'any'}, {}, task)
+        assert 'ok' in any_result['parallel_results']
+        n_result = await execute_parallel({'id': 'p3', 'branches': [{'id': 'a'}, {'id': 'b'}, {'id': 'c', 'fail': True}], 'join_strategy': 'n_of_m', 'required_successes': 2}, {}, task)
+        assert len(n_result['parallel_results']) == 2
+
+    asyncio.run(_run())
 
 
 @pytest.mark.functional

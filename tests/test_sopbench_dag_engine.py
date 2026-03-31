@@ -383,3 +383,54 @@ def test_execute_agent_loop_blocks_target_action_on_deterministic_constraint_fai
     history = result["conversation_history"]
     assert any("Constraint violation" in msg.get("content", "") for msg in history)
     assert result["tool_calls_count"] == 2
+
+
+def test_execute_agent_loop_does_not_leak_arg_validation_retries_across_tasks():
+    if hasattr(execute_agent_loop, "_arg_retries"):
+        delattr(execute_agent_loop, "_arg_retries")
+
+    executions = []
+
+    def tool_executor(tool_name, args):
+        executions.append((tool_name, args))
+        return {"success": True, "content": True}
+
+    available_tools = [
+        {
+            "function": {
+                "name": "login_user",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "username": {"type": "string"},
+                        "identification": {"type": "string"},
+                    },
+                    "required": ["username", "identification"],
+                },
+            }
+        }
+    ]
+
+    def make_step():
+        responses = iter([
+            'Thought: login\nAction: login_user\nAction Input: {}\n<End Action>',
+            '{"done": true, "message": "stop"}',
+        ])
+
+        return {
+            "id": "agent_step",
+            "user_instruction": "Login",
+            "available_tools": available_tools,
+            "max_steps": 2,
+            "initial_state": {},
+            "system_prompt": "system",
+            "user_goal": "login_user",
+            "_llm_fn": lambda _messages: next(responses),
+            "_tool_executor": tool_executor,
+        }
+
+    for _ in range(4):
+        result = execute_agent_loop(make_step(), {})
+        assert result["tool_calls_count"] == 0
+
+    assert executions == []

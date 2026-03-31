@@ -304,15 +304,20 @@ def _evaluate_outcome(
             results=results,
             default_constraint_option=default_constraint_option,
         )
-        # Map SOPBench fields to our format
+        # Map SOPBench fields to our format.
+        # Important: `passed` must track SOPBench evaluator `success` exactly.
+        # `agent_completed` / `task_complete` is useful diagnostic metadata, but it is
+        # NOT part of SOPBench's benchmark success definition.
         eval_result["agent_completed"] = agent_result.get("task_complete", False)
-        # SOPBench's "success" already covers: no_tool_call_error, constraint_not_violated,
-        # database_match, action_called_correctly, dirgraph_satisfied
-        # But we also need agent_completed for our pass criteria
-        eval_result["passed"] = eval_result["success"]  # agent_completed kept for diagnostics only
+        eval_result["passed"] = eval_result["success"]
 
-        # Failure reason
-        if not eval_result["agent_completed"]:
+        # Failure reason is diagnostic metadata for failed tasks only.
+        # A passed task may still have agent_completed=False under SOPBench semantics
+        # (for example, if the target action should fail and was correctly not called),
+        # so keep failure_reason=None whenever passed=True.
+        if eval_result["passed"]:
+            eval_result["failure_reason"] = None
+        elif not eval_result["agent_completed"]:
             eval_result["failure_reason"] = "agent_did_not_complete"
         elif not eval_result["no_tool_call_error"]:
             eval_result["failure_reason"] = "invalid_tool_call"
@@ -375,7 +380,22 @@ def _evaluate_outcome_fallback(
         if tool_name == user_goal:
             action_called = True
             if isinstance(result, dict):
-                action_succeeded = result.get("success", False)
+                # The handler wrapper returns {"success": True, "result": raw, "content": raw}.
+                # "success" means the tool execution didn't crash, NOT the bank op result.
+                # Check the inner "content" (raw Bank method return) for the actual
+                # business result: True/False for most bank ops.
+                raw_content = result.get("content", result.get("result"))
+                if isinstance(raw_content, bool):
+                    action_succeeded = raw_content
+                elif isinstance(raw_content, (list, tuple)) and raw_content and isinstance(raw_content[0], bool):
+                    # Tuple returns like (True, value) from get_account_balance etc.
+                    action_succeeded = raw_content[0]
+                else:
+                    # Fallback: if content is not a bool, check handler wrapper success
+                    # but only if there's no error
+                    action_succeeded = result.get("success", False) and not result.get("error")
+            elif isinstance(result, bool):
+                action_succeeded = result
             break
 
     # 4. Did the action outcome match expectation?
@@ -429,12 +449,16 @@ class EvaluateFn:
         agent_max_tool_calls: int = 10,
         pricing: LLMPricing | None = None,
         api_key: str = "",
+        fallback_llm_url: str = "",
+        fallback_api_key: str = "",
         progress_callback: Callable[[dict[str, Any]], None] | None = None,
         task_ids: list[str] | None = None,
     ):
         self.llm_url = llm_url
         self.llm_model = llm_model
         self.api_key = api_key
+        self.fallback_llm_url = fallback_llm_url
+        self.fallback_api_key = fallback_api_key
         self.tasks_path = Path(tasks_path)
         self.project_dir = Path(project_dir)
         self.think = think
@@ -447,6 +471,7 @@ class EvaluateFn:
         self.pricing = pricing or LLMPricing()
         self.progress_callback = progress_callback
         self.task_ids = set(task_ids or [])
+        self.artifact_dir: Path | None = None
 
         # Preload tasks
         self._all_tasks = load_bank_tasks(self.tasks_path)
@@ -465,6 +490,80 @@ class EvaluateFn:
             "EvaluateFn initialized: %d task names, %d variants",
             len(self._all_tasks),
             len(self._flat_tasks),
+        )
+
+    def set_artifact_dir(self, artifact_dir: str | Path | None) -> None:
+        """Set the active round artifact directory for incremental persistence."""
+        self.artifact_dir = Path(artifact_dir).resolve() if artifact_dir else None
+
+    def _results_dir(self) -> Path | None:
+        if not self.artifact_dir:
+            return None
+        results_dir = self.artifact_dir / "results"
+        results_dir.mkdir(parents=True, exist_ok=True)
+        return results_dir
+
+    def _compact_task_result(self, task_result: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "task_id": task_result.get("label"),
+            "label": task_result.get("label"),
+            "task_name": task_result.get("task_name"),
+            "variant": task_result.get("variant"),
+            "passed": task_result.get("passed", False),
+            "completed": task_result.get("completed", False),
+            "failure_reason": task_result.get("failure_reason"),
+            "error": task_result.get("error"),
+            "error_type": task_result.get("error_type"),
+            "elapsed_seconds": task_result.get("elapsed_seconds"),
+            "steps_taken": task_result.get("steps_taken"),
+            "status": task_result.get("status"),
+            "llm_usage": task_result.get("llm_usage"),
+            "outcome": task_result.get("outcome"),
+        }
+
+    def _persist_checkpoint(self, mode: str, task_results: list[dict[str, Any]]) -> None:
+        results_dir = self._results_dir()
+        if not results_dir:
+            return
+        compact = [self._compact_task_result(tr) for tr in task_results]
+        checkpoint = {
+            tr.get("task_id") or tr.get("label") or f"{mode}_{idx}": tr
+            for idx, tr in enumerate(compact)
+        }
+        (results_dir / f"checkpoint_{mode}.json").write_text(
+            json.dumps(checkpoint, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def _persist_phase_results(self, mode: str, details: dict[str, Any]) -> None:
+        results_dir = self._results_dir()
+        if not results_dir:
+            return
+        compact = [self._compact_task_result(tr) for tr in details.get("task_results", [])]
+        total_tasks = details.get("total_tasks", len(compact))
+        passed = details.get("passed", sum(1 for tr in compact if tr.get("passed")))
+        failed = details.get("failed", sum(1 for tr in compact if not tr.get("passed")))
+        completed = details.get("completed", sum(1 for tr in compact if tr.get("completed")))
+        score = details.get("score")
+        if score is None:
+            score = (passed / total_tasks) if total_tasks else 0.0
+        payload = {
+            "phase": mode,
+            "score": score,
+            "elapsed_seconds": details.get("elapsed_seconds"),
+            "total_tasks": total_tasks,
+            "passed": passed,
+            "failed": failed,
+            "completed": completed,
+            "completion_rate": details.get("completion_rate"),
+            "error_breakdown": details.get("error_breakdown", {}),
+            "failure_classification": details.get("failure_classification", {}),
+            "timestamp": details.get("timestamp"),
+            "per_task": compact,
+        }
+        (results_dir / f"per_task_{mode}.json").write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
         )
 
     def __call__(
@@ -523,6 +622,8 @@ class EvaluateFn:
                 passed += 1
             else:
                 failed += 1
+
+            self._persist_checkpoint(mode, task_results)
 
             completed = i + 1
             should_report = False
@@ -596,6 +697,7 @@ class EvaluateFn:
 
         details = {
             "task_results": task_results,
+            "score": pass_rate,
             "total_tasks": total,
             "passed": passed,
             "failed": failed,
@@ -607,12 +709,15 @@ class EvaluateFn:
             "mode": mode,
             "subset": mode,
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "elapsed_seconds": time.time() - started_at,
             "llm_usage": usage_delta(
                 eval_usage_before,
                 snapshot_usage(adapter),
                 pricing=self.pricing,
             ).to_dict(),
         }
+
+        self._persist_phase_results(mode, details)
 
         logger.info(
             "evaluate_fn done: mode=%s, pass_rate=%.4f (%d/%d), completion_rate=%.4f (%d/%d)",
@@ -781,6 +886,8 @@ class EvaluateFn:
                 api_base=self.llm_url,
                 api_key=self.api_key,
                 timeout=int(self.timeout_per_task),
+                fallback_api_base=self.fallback_llm_url,
+                fallback_api_key=self.fallback_api_key,
             )
         from engine.llm_ollama import wire_ollama
         return wire_ollama(
@@ -838,6 +945,8 @@ def make_evaluate_fn(
     agent_max_tool_calls: int = 10,
     pricing: LLMPricing | None = None,
     api_key: str = "",
+    fallback_llm_url: str = "",
+    fallback_api_key: str = "",
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     task_ids: list[str] | None = None,
 ) -> EvaluateFn:
@@ -865,6 +974,8 @@ def make_evaluate_fn(
         agent_max_tool_calls=agent_max_tool_calls,
         pricing=pricing,
         api_key=api_key,
+        fallback_llm_url=fallback_llm_url,
+        fallback_api_key=fallback_api_key,
         progress_callback=progress_callback,
         task_ids=task_ids,
     )

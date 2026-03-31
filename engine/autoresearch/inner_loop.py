@@ -131,6 +131,8 @@ class InnerLoop:
         )
         result.details["experiment_dir"] = str(experiment_dir)
         result.details["artifact_config"] = artifact_config
+        if hasattr(evaluate_fn, "set_artifact_dir"):
+            evaluate_fn.set_artifact_dir(experiment_dir)
 
         selection_usage = ((hypothesis or {}).get("selection_metadata") or {}).get("usage", {})
         self._add_usage(result, selection_usage)
@@ -292,6 +294,11 @@ class InnerLoop:
             "deep_analysis": result.details.get("deep_analysis", {}),
             "sota_scan": result.details.get("sota_scan", {}),
             "failure_distribution": result.failure_distribution,
+            "phase_details": {
+                "smoke": result.details.get("smoke", {}),
+                "poc": result.details.get("poc", {}),
+                "full": result.details.get("full", {}),
+            },
             "smoke_score": result.smoke_score,
             "poc_score": result.poc_score,
             "full_score": result.full_score,
@@ -456,7 +463,7 @@ Respond with JSON:
   "metric_improved": true,
   "signal_strength": "strong|moderate|weak|noise",
   "per_category": {{}},
-  "sample_sizes": {{"smoke": 5, "poc": 20, "full": 134}}
+  "sample_sizes": {json.dumps(self._canonical_phase_sample_sizes(result))}
 }}
 """.strip()
         fallback = {
@@ -467,7 +474,7 @@ Respond with JSON:
             "metric_improved": (final_score or 0.0) > self.state.baseline_score,
             "signal_strength": self._heuristic_signal_strength(final_score or 0.0, result.smoke_score, result.poc_score),
             "per_category": result.failure_distribution,
-            "sample_sizes": {"smoke": 5, "poc": 20, "full": 134},
+            "sample_sizes": self._canonical_phase_sample_sizes(result),
         }
         try:
             parsed, metadata = call_json(
@@ -477,7 +484,10 @@ Respond with JSON:
                 think=self.think,
                 pricing=self.pricing,
             )
-            return self._merge_defaults(parsed, fallback), metadata["usage"]
+            merged = self._merge_defaults(parsed, fallback)
+            for key in ("final_score", "phases_completed", "stopped_at", "primary_delta", "metric_improved", "per_category", "sample_sizes"):
+                merged[key] = fallback[key]
+            return merged, metadata["usage"]
         except Exception:
             return fallback, self._empty_usage()
 
@@ -622,6 +632,20 @@ Respond with JSON:
             ]
             return classify_batch(classify_input).get("category_counts", {})
         return dict(details.get("error_breakdown", {}))
+
+    def _canonical_phase_sample_sizes(self, result: RoundResult) -> dict[str, int | None]:
+        sizes: dict[str, int | None] = {}
+        for phase in ("smoke", "poc", "full"):
+            details = result.details.get(phase, {}) or {}
+            total_tasks = details.get("total_tasks")
+            if total_tasks is None:
+                task_results = details.get("task_results") or []
+                if task_results:
+                    total_tasks = len(task_results)
+                else:
+                    total_tasks = self.phase_sizes.get(phase)
+            sizes[phase] = total_tasks
+        return sizes
 
     def _heuristic_signal_strength(
         self,

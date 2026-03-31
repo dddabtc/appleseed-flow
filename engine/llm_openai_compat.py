@@ -43,6 +43,8 @@ def create_openai_compat_adapter(
     api_base: str,
     api_key: str = "",
     timeout: int = 300,
+    fallback_api_base: str = "",
+    fallback_api_key: str = "",
 ):
     """Create an adapter for any OpenAI-compatible /v1/chat/completions endpoint.
 
@@ -52,11 +54,17 @@ def create_openai_compat_adapter(
         api_key: Bearer token for Authorization header
         timeout: Request timeout in seconds
     """
-    url = f"{api_base.rstrip('/')}/chat/completions"
-    if "/v1/chat/completions" in api_base:
-        url = api_base
-    elif api_base.endswith("/v1"):
-        url = f"{api_base}/chat/completions"
+    def _normalize_url(base: str) -> str:
+        url = f"{base.rstrip('/')}/chat/completions"
+        if "/v1/chat/completions" in base:
+            url = base
+        elif base.endswith("/v1"):
+            url = f"{base}/chat/completions"
+        return url
+
+    endpoints = [{"url": _normalize_url(api_base), "api_key": api_key, "label": "primary"}]
+    if fallback_api_base:
+        endpoints.append({"url": _normalize_url(fallback_api_base), "api_key": fallback_api_key, "label": "fallback"})
 
     stats = {
         "calls": 0,
@@ -65,9 +73,11 @@ def create_openai_compat_adapter(
         "total_tokens": 0,
     }
 
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+    def _headers_for(endpoint_api_key: str) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if endpoint_api_key:
+            headers["Authorization"] = f"Bearer {endpoint_api_key}"
+        return headers
 
     def _record_usage(usage: dict[str, int]) -> None:
         stats["calls"] += 1
@@ -89,9 +99,28 @@ def create_openai_compat_adapter(
             "messages": messages,
             "stream": False,
         }
-        resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
-        resp.raise_for_status()
-        data = resp.json()
+        last_exc: Exception | None = None
+        for endpoint in endpoints:
+            try:
+                resp = requests.post(
+                    endpoint["url"],
+                    json=payload,
+                    headers=_headers_for(endpoint["api_key"]),
+                    timeout=timeout,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                break
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(
+                    "OpenAI-compat %s endpoint failed for call_with_metadata: %s",
+                    endpoint["label"],
+                    exc,
+                )
+        else:
+            assert last_exc is not None
+            raise last_exc
         content = data["choices"][0]["message"]["content"]
         usage = _extract_usage(data, prompt_text, content)
         _record_usage(usage)
@@ -120,9 +149,28 @@ def create_openai_compat_adapter(
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
 
-        resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
-        resp.raise_for_status()
-        data = resp.json()
+        last_exc: Exception | None = None
+        for endpoint in endpoints:
+            try:
+                resp = requests.post(
+                    endpoint["url"],
+                    json=payload,
+                    headers=_headers_for(endpoint["api_key"]),
+                    timeout=timeout,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                break
+            except Exception as exc:
+                last_exc = exc
+                logger.warning(
+                    "OpenAI-compat %s endpoint failed for chat_with_tools: %s",
+                    endpoint["label"],
+                    exc,
+                )
+        else:
+            assert last_exc is not None
+            raise last_exc
         message = data["choices"][0]["message"]
         content = message.get("content")
         raw_tool_calls = message.get("tool_calls") or []
@@ -172,12 +220,19 @@ def wire_openai_compat(
     api_base: str,
     api_key: str = "",
     timeout: int = 300,
+    fallback_api_base: str = "",
+    fallback_api_key: str = "",
 ):
     """Wire an OpenAI-compatible endpoint as the global LLM adapter."""
     from engine.steps.llm_call import set_llm_adapter
 
     adapter = create_openai_compat_adapter(
-        model=model, api_base=api_base, api_key=api_key, timeout=timeout,
+        model=model,
+        api_base=api_base,
+        api_key=api_key,
+        timeout=timeout,
+        fallback_api_base=fallback_api_base,
+        fallback_api_key=fallback_api_key,
     )
     set_llm_adapter(adapter)
     return adapter
