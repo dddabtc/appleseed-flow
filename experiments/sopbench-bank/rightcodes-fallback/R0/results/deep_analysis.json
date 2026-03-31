@@ -1,0 +1,97 @@
+{
+  "question_1_metric_movement": {
+    "answer": "Performance improved meaningfully across phases, with the primary metric increasing by +0.05268656716417908 and ending at 0.9626865671641791 in full evaluation.",
+    "evidence": {
+      "phase_scores": {
+        "smoke": 1.0,
+        "poc": 0.95,
+        "full": 0.9626865671641791
+      },
+      "primary_delta": 0.05268656716417908,
+      "metric_improved": true,
+      "signal_strength": "strong"
+    },
+    "interpretation": "Despite a slight dip from smoke to poc, full-scale performance remained above 96%, indicating strong and durable quality rather than a small-sample artifact."
+  },
+  "question_2_failure_modes": {
+    "answer": "Failures were few, concentrated, and primarily related to DAG adherence rather than safety or ordering.",
+    "evidence": {
+      "failure_distribution": {
+        "success": 129,
+        "constraint_violation": 0,
+        "dag_violation": 3,
+        "ordering_violation": 0,
+        "action_call_error": 1,
+        "missing_action": 1,
+        "unknown": 0
+      },
+      "total_failed": 5,
+      "concentrated_in": {
+        "transfer_funds": 3,
+        "get_loan": 1,
+        "pay_loan": 1
+      }
+    },
+    "interpretation": "The absence of constraint and ordering violations is a strong reliability signal. The dominant issue is execution-graph compliance, especially in transfer_funds, suggesting localized planner/control weaknesses rather than broad behavioral instability."
+  },
+  "question_3_hypothesis_support": {
+    "answer": "The evidence strongly supports the hypothesis that the system is viable for scaling, with some caveats around planner guardrails.",
+    "evidence": {
+      "overall_verdict": "strong_positive",
+      "final_recommendation": "scale",
+      "viable_for_scale": true,
+      "confidence": "high",
+      "rationale": [
+        "Pass rate exceeds 96%",
+        "No safety or eligibility constraint failures observed",
+        "Weak spots appear fixable with planner guardrails rather than model changes"
+      ]
+    },
+    "interpretation": "The core hypothesis is supported because the system demonstrates high task success, no safety-policy regressions, and failures that appear operationally tractable."
+  },
+  "question_4_regression_and_risk": {
+    "answer": "Regression risk exists, but it is concentrated in known planner-related categories and does not currently indicate systemic safety risk.",
+    "evidence": {
+      "weaknesses": [
+        "Directed action graph adherence is the primary weakness",
+        "transfer_funds is the clearest weak spot",
+        "Occasional planner stalls in branching scenarios",
+        "Some identification parsing ambiguity",
+        "Token/cost efficiency should improve before production scale"
+      ],
+      "phase_summary_full": {
+        "score": 0.9626865671641791,
+        "status": "strong",
+        "recommendation": "scale",
+        "key_points": [
+          "129/134 tasks passed",
+          "Zero constraint and ordering violations",
+          "Failures were concentrated and diagnosable, mainly DAG adherence in transfer_funds"
+        ]
+      }
+    },
+    "interpretation": "The main risk is not unsafe behavior but execution reliability in branchy workflows. This lowers immediate safety concern while preserving medium operational risk if left unaddressed."
+  },
+  "question_5_next_action": {
+    "answer": "Proceed to scaling, but pair rollout with targeted fixes for DAG enforcement, branch completion, parsing normalization, and tool efficiency.",
+    "evidence": {
+      "recommended_next_move": "scale",
+      "recommended_actions": [
+        "Add hard DAG-completion guardrails before action execution",
+        "Patch transfer_funds prerequisite-branch enforcement",
+        "Add stall detection and forced plan finalization in branchy tasks",
+        "Normalize identification parsing to reduce semantic confusion",
+        "Reduce redundant tool calls to lower latency and cost"
+      ]
+    },
+    "interpretation": "The correct next step is not to halt progress, but to scale with mitigation. The data suggests the system is ready, provided rollout includes focused reliability hardening in the few observed weak spots."
+  },
+  "signal_strength": "strong",
+  "recommended_next_move": "accept",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "overall_assessment": {
+    "signal_strength": "strong",
+    "recommendation": "accept",
+    "summary": "Evaluation results show a strong positive signal: 129/134 successes, zero constraint violations, zero ordering violations, and a final score above 96%. The remaining failures are sparse and concentrated, chiefly DAG violations in transfer_funds, which appear addressable through planner and orchestration guardrails rather than fundamental model changes."
+  }
+}
