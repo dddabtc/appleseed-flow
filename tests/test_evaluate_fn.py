@@ -567,6 +567,53 @@ def test_materialize_script_preserves_auth_env_and_fallback(tmp_path):
     assert '${API_KEY:?Set API_KEY env var}' not in script
 
 
+def test_run_experiment_wrapper_uses_env_for_provider_keys_and_fallback():
+    script = Path('scripts/run-experiment.sh').read_text()
+
+    assert 'RIGHTCODES_API_BASE' in script
+    assert 'RIGHTCODES_API_KEY' in script
+    assert 'APIPORT_API_BASE' in script
+    assert 'APIPORT_API_KEY' in script
+    assert '--fallback-api-base' in script
+    assert '--fallback-api-key' in script
+    assert 'DEFAULT_API_KEY="sk-' not in script
+
+
+def test_setup_round_persists_fallback_provider_metadata(tmp_path):
+    from engine.autoresearch.flow_tools import AutoresearchRuntime
+    from engine.autoresearch.llm_utils import LLMPricing
+
+    runtime = AutoresearchRuntime(
+        baseline_score=0.91,
+        target_threshold=0.02,
+        max_rounds=1,
+        project_dir=tmp_path,
+        ledger_path=tmp_path / 'ledger.jsonl',
+        llm_url='https://www.right.codes/codex/v1',
+        llm_model='gpt-5.4',
+        llm_auth_env='OPENAI_API_KEY',
+        fallback_llm_url='https://apiport.cc.cd/v1',
+        fallback_llm_auth_env='OPENAI_API_KEY_FALLBACK',
+        think=False,
+        max_cost_usd=None,
+        pricing=LLMPricing(),
+        regression_reject_threshold=0.05,
+        benchmark_name='sopbench-bank',
+        phase_sizes={'smoke': 5, 'poc': 20, 'full': None},
+        stop_after_phase=None,
+        evaluate_fn=object(),
+    )
+
+    result = runtime.setup_round(0)
+    artifact_config = runtime.active_round_result.details['artifact_config']
+
+    assert result['experiment_dir'].endswith('/R0')
+    assert artifact_config['llm_url'] == 'https://www.right.codes/codex/v1'
+    assert artifact_config['llm_auth_env'] == 'OPENAI_API_KEY'
+    assert artifact_config['fallback_llm_url'] == 'https://apiport.cc.cd/v1'
+    assert artifact_config['fallback_llm_auth_env'] == 'OPENAI_API_KEY_FALLBACK'
+
+
 class TestRunFullEvaluationWarning:
     """Test that run_full_evaluation logs a warning."""
 

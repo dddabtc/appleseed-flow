@@ -41,8 +41,10 @@ LOG_FILE="$EXP_DIR/logs/full-run.log"
 # ── Defaults (can be overridden via extra args) ────────────────
 DEFAULT_BASELINE="0.91"
 DEFAULT_MODEL="gpt-5.4"
-DEFAULT_API_BASE="https://www.right.codes/codex/v1"
-DEFAULT_API_KEY="sk-5a01fc31c79e437c848992bf76951ad0"
+DEFAULT_API_BASE="${RIGHTCODES_API_BASE:-https://www.right.codes/codex/v1}"
+DEFAULT_API_KEY="${RIGHTCODES_API_KEY:-}"
+DEFAULT_FALLBACK_API_BASE="${APIPORT_API_BASE:-https://apiport.cc.cd/v1}"
+DEFAULT_FALLBACK_API_KEY="${APIPORT_API_KEY:-}"
 DEFAULT_TASKS_PATH="data/bank_tasks.json"
 DEFAULT_BENCHMARK="sopbench-bank"
 DEFAULT_MAX_ROUNDS="1"
@@ -150,7 +152,6 @@ AUTORESEARCH_CMD=(
     --baseline "$DEFAULT_BASELINE"
     --model "$DEFAULT_MODEL"
     --api-base "$DEFAULT_API_BASE"
-    --api-key "$DEFAULT_API_KEY"
     --tasks-path "$DEFAULT_TASKS_PATH"
     --benchmark-name "$DEFAULT_BENCHMARK"
     --max-rounds "$DEFAULT_MAX_ROUNDS"
@@ -159,6 +160,17 @@ AUTORESEARCH_CMD=(
     --project-dir "$REPO_ROOT"
     --fresh
 )
+
+if [[ -n "$DEFAULT_API_KEY" ]]; then
+    AUTORESEARCH_CMD+=(--api-key "$DEFAULT_API_KEY")
+fi
+
+if [[ -n "$DEFAULT_FALLBACK_API_BASE" ]]; then
+    AUTORESEARCH_CMD+=(--fallback-api-base "$DEFAULT_FALLBACK_API_BASE")
+    if [[ -n "$DEFAULT_FALLBACK_API_KEY" ]]; then
+        AUTORESEARCH_CMD+=(--fallback-api-key "$DEFAULT_FALLBACK_API_KEY")
+    fi
+fi
 
 # Append any extra args (these can override defaults if autoresearch supports last-wins)
 if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
