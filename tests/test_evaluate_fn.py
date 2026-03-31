@@ -272,7 +272,7 @@ class TestSOPBenchInteropFixes:
 
         assert outcome["passed"] is True
 
-    def test_evaluate_outcome_keeps_passed_true_even_if_agent_not_complete(self):
+    def test_evaluate_outcome_fatal_incomplete_negative_case_does_not_count_as_pass(self):
         task = {
             "user_goal": "open_account",
             "action_should_succeed": False,
@@ -282,7 +282,7 @@ class TestSOPBenchInteropFixes:
             "directed_action_graph": {"nodes": [], "links": []},
             "initial_database": {},
         }
-        agent_result = {"task_complete": False, "final_database": {}}
+        agent_result = {"task_complete": False, "error": "timeout", "final_database": {}}
         tool_calls = []
 
         def fake_evaluator(**kwargs):
@@ -302,9 +302,10 @@ class TestSOPBenchInteropFixes:
         ):
             outcome = _evaluate_outcome(task, agent_result, tool_calls)
 
-        assert outcome["passed"] is True
+        assert outcome["success"] is True
+        assert outcome["passed"] is False
         assert outcome["agent_completed"] is False
-        assert outcome["failure_reason"] is None
+        assert outcome["failure_reason"] == "agent_did_not_complete"
 
     def test_bank_tool_handler_snapshots_mutable_results(self):
         state = {"cards": {"2357": {"credit_limit": 250.0, "credit_balance": 0.0}}}

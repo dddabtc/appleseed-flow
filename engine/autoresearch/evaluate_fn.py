@@ -308,13 +308,15 @@ def _evaluate_outcome(
         # Important: `passed` must track SOPBench evaluator `success` exactly.
         # `agent_completed` / `task_complete` is useful diagnostic metadata, but it is
         # NOT part of SOPBench's benchmark success definition.
-        eval_result["agent_completed"] = agent_result.get("task_complete", False)
-        eval_result["passed"] = eval_result["success"]
+        # However, atlas-flow benchmark bookkeeping and failure classification must still
+        # treat flow-level crashes/fatals as incomplete executions even when the SOPBench
+        # evaluator would mark a negative-case task as successful. Otherwise fatal runs can
+        # be miscounted as passes simply because the target action was correctly not called.
+        flow_completed = agent_result.get("task_complete", False) and not agent_result.get("error")
+        eval_result["agent_completed"] = flow_completed
+        eval_result["passed"] = bool(eval_result["success"] and flow_completed)
 
         # Failure reason is diagnostic metadata for failed tasks only.
-        # A passed task may still have agent_completed=False under SOPBench semantics
-        # (for example, if the target action should fail and was correctly not called),
-        # so keep failure_reason=None whenever passed=True.
         if eval_result["passed"]:
             eval_result["failure_reason"] = None
         elif not eval_result["agent_completed"]:
