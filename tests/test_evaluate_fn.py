@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 
+from engine.autoresearch.acceptance_gates import GateDecision
 from engine.autoresearch.evaluate_fn import (
     EvaluateFn,
     make_evaluate_fn,
@@ -271,6 +272,40 @@ class TestSOPBenchInteropFixes:
 
         assert outcome["passed"] is True
 
+    def test_evaluate_outcome_keeps_passed_true_even_if_agent_not_complete(self):
+        task = {
+            "user_goal": "open_account",
+            "action_should_succeed": False,
+            "constraints": {},
+            "constraints_original": {},
+            "constraint_parameters": {},
+            "directed_action_graph": {"nodes": [], "links": []},
+            "initial_database": {},
+        }
+        agent_result = {"task_complete": False, "final_database": {}}
+        tool_calls = []
+
+        def fake_evaluator(**kwargs):
+            return {
+                "success": True,
+                "no_tool_call_error": True,
+                "constraint_not_violated": True,
+                "database_match": True,
+                "action_called_correctly": True,
+                "dirgraph_satisfied": True,
+                "action_successfully_called": False,
+            }
+
+        with patch("engine.autoresearch.evaluate_fn._SOPBENCH_AVAILABLE", True), patch(
+            "engine.autoresearch.evaluate_fn.evaluator_function_directed_graph",
+            side_effect=fake_evaluator,
+        ):
+            outcome = _evaluate_outcome(task, agent_result, tool_calls)
+
+        assert outcome["passed"] is True
+        assert outcome["agent_completed"] is False
+        assert outcome["failure_reason"] is None
+
     def test_bank_tool_handler_snapshots_mutable_results(self):
         state = {"cards": {"2357": {"credit_limit": 250.0, "credit_balance": 0.0}}}
 
@@ -392,6 +427,109 @@ class TestProgressMonitoring:
         assert sent[1]["notification_tier"] == "tier2"
         assert sent[1]["message"].startswith("[STATS]")
         assert len(sent[1]["message"]) <= 800
+
+    def test_runtime_summarize_telescope_keeps_canonical_metrics(self, tmp_path, monkeypatch):
+        from engine.autoresearch.flow_tools import AutoresearchRuntime
+        from engine.autoresearch.inner_loop import RoundResult
+        from engine.autoresearch.llm_utils import LLMPricing
+
+        runtime = AutoresearchRuntime(
+            baseline_score=0.5,
+            target_threshold=0.05,
+            max_rounds=1,
+            project_dir=tmp_path,
+            ledger_path=tmp_path / "ledger.jsonl",
+            llm_url="http://example.com",
+            llm_model="test-model",
+            think=False,
+            max_cost_usd=None,
+            pricing=LLMPricing(0.0, 0.0),
+            regression_reject_threshold=0.05,
+            benchmark_name="test-bench",
+            phase_sizes={"smoke": 5, "poc": 20, "full": None},
+            stop_after_phase=None,
+            evaluate_fn=None,
+        )
+        round_result = RoundResult(round_num=0, smoke_score=1.0, poc_score=0.95, full_score=0.93)
+        round_result.failure_distribution = {"dirgraph_violation": 3}
+        round_result.details["phase_scores"] = {"smoke": 1.0, "poc": 0.95, "full": 0.93}
+        round_result.details["smoke"] = {"total_tasks": 5}
+        round_result.details["poc"] = {"total_tasks": 20}
+        round_result.details["full"] = {"total_tasks": 134}
+
+        def fake_call_json(*args, **kwargs):
+            return ({
+                "final_score": 0.12,
+                "primary_delta": -0.38,
+                "sample_sizes": {"smoke": 1, "poc": 2, "full": 7},
+                "per_category": {"hallucination": 99},
+                "signal_strength": "strong",
+            }, {"usage": runtime.empty_usage()})
+
+        monkeypatch.setattr("engine.autoresearch.flow_tools.call_json", fake_call_json)
+        summary, _usage = runtime.summarize_telescope(round_result, stopped_at=None)
+
+        assert summary["final_score"] == 0.93
+        assert summary["primary_delta"] == pytest.approx(0.43)
+        assert summary["sample_sizes"] == {"smoke": 5, "poc": 20, "full": 134}
+        assert summary["per_category"] == {"dirgraph_violation": 3}
+        assert summary["signal_strength"] == "strong"
+
+    def test_artifact_persist_uses_round_start_when_elapsed_not_provided(self, tmp_path, monkeypatch):
+        from engine.autoresearch.flow_tools import AutoresearchRuntime, register_autoresearch_tools
+        from engine.autoresearch.inner_loop import RoundResult
+        from engine.autoresearch.llm_utils import LLMPricing
+        from engine.tools.registry import get_tool, unregister_tool
+
+        runtime = AutoresearchRuntime(
+            baseline_score=0.5,
+            target_threshold=0.05,
+            max_rounds=1,
+            project_dir=tmp_path,
+            ledger_path=tmp_path / "ledger.jsonl",
+            llm_url="http://example.com",
+            llm_model="test-model",
+            think=False,
+            max_cost_usd=None,
+            pricing=LLMPricing(0.0, 0.0),
+            regression_reject_threshold=0.05,
+            benchmark_name="test-bench",
+            phase_sizes={"smoke": 5, "poc": 20, "full": None},
+            stop_after_phase=None,
+            evaluate_fn=None,
+        )
+        runtime.active_round_result = RoundResult(round_num=0, llm_usage=runtime.empty_usage())
+        runtime.active_round_result.details.update({
+            "experiment_dir": str(tmp_path / "R0"),
+            "artifact_config": {"project_dir": str(tmp_path), "benchmark": "test-bench", "round_id": 0},
+            "phase_scores": {},
+            "phase_analyses": {},
+            "hypothesis": {},
+            "smoke": {},
+            "poc": {},
+            "full": {},
+        })
+        runtime.active_round_started_at = 100.0
+        runtime.active_round_result.gate_decision = GateDecision(verdict="ACCEPT", confidence="high", reason="ok", details={})
+
+        monkeypatch.setattr("engine.autoresearch.flow_tools.time.time", lambda: 112.5)
+        monkeypatch.setattr(runtime, "sota_scan", lambda rr: ({"scan_summary": "ok"}, runtime.empty_usage()))
+        monkeypatch.setattr(runtime, "record_round", lambda rr: None)
+
+        register_autoresearch_tools(runtime)
+        try:
+            artifact_persist = get_tool("artifact_persist")
+            result = artifact_persist({"current_round_result": runtime.active_round_result})
+        finally:
+            for tool_name in (
+                "autoresearch_init_round", "hypothesis_select", "evaluate_batch", "diagnose_failures",
+                "retry_phase", "telescope_finalize", "acceptance_gate", "artifact_persist",
+                "final_report", "deep_analysis_tool", "round_monitoring", "post_round_analysis",
+            ):
+                unregister_tool(tool_name)
+
+        assert runtime.active_round_result.elapsed_seconds == pytest.approx(12.5)
+        assert result["sota_summary"] == "ok"
 
 
 class TestRunFullEvaluationWarning:

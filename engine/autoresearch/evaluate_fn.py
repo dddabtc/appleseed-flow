@@ -304,15 +304,20 @@ def _evaluate_outcome(
             results=results,
             default_constraint_option=default_constraint_option,
         )
-        # Map SOPBench fields to our format
+        # Map SOPBench fields to our format.
+        # Important: `passed` must track SOPBench evaluator `success` exactly.
+        # `agent_completed` / `task_complete` is useful diagnostic metadata, but it is
+        # NOT part of SOPBench's benchmark success definition.
         eval_result["agent_completed"] = agent_result.get("task_complete", False)
-        # SOPBench's "success" already covers: no_tool_call_error, constraint_not_violated,
-        # database_match, action_called_correctly, dirgraph_satisfied
-        # But we also need agent_completed for our pass criteria
-        eval_result["passed"] = eval_result["success"]  # agent_completed kept for diagnostics only
+        eval_result["passed"] = eval_result["success"]
 
-        # Failure reason
-        if not eval_result["agent_completed"]:
+        # Failure reason is diagnostic metadata for failed tasks only.
+        # A passed task may still have agent_completed=False under SOPBench semantics
+        # (for example, if the target action should fail and was correctly not called),
+        # so keep failure_reason=None whenever passed=True.
+        if eval_result["passed"]:
+            eval_result["failure_reason"] = None
+        elif not eval_result["agent_completed"]:
             eval_result["failure_reason"] = "agent_did_not_complete"
         elif not eval_result["no_tool_call_error"]:
             eval_result["failure_reason"] = "invalid_tool_call"
@@ -535,14 +540,21 @@ class EvaluateFn:
         if not results_dir:
             return
         compact = [self._compact_task_result(tr) for tr in details.get("task_results", [])]
+        total_tasks = details.get("total_tasks", len(compact))
+        passed = details.get("passed", sum(1 for tr in compact if tr.get("passed")))
+        failed = details.get("failed", sum(1 for tr in compact if not tr.get("passed")))
+        completed = details.get("completed", sum(1 for tr in compact if tr.get("completed")))
+        score = details.get("score")
+        if score is None:
+            score = (passed / total_tasks) if total_tasks else 0.0
         payload = {
             "phase": mode,
-            "score": details.get("score"),
+            "score": score,
             "elapsed_seconds": details.get("elapsed_seconds"),
-            "total_tasks": details.get("total_tasks", len(compact)),
-            "passed": details.get("passed", sum(1 for tr in compact if tr.get("passed"))),
-            "failed": details.get("failed", sum(1 for tr in compact if not tr.get("passed"))),
-            "completed": details.get("completed", sum(1 for tr in compact if tr.get("completed"))),
+            "total_tasks": total_tasks,
+            "passed": passed,
+            "failed": failed,
+            "completed": completed,
             "completion_rate": details.get("completion_rate"),
             "error_breakdown": details.get("error_breakdown", {}),
             "failure_classification": details.get("failure_classification", {}),
@@ -685,6 +697,7 @@ class EvaluateFn:
 
         details = {
             "task_results": task_results,
+            "score": pass_rate,
             "total_tasks": total,
             "passed": passed,
             "failed": failed,

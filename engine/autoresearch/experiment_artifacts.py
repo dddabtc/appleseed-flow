@@ -82,14 +82,18 @@ def finalize_experiment_dir(
 
 def _compact_task_result(task_result: dict[str, Any]) -> dict[str, Any]:
     """Return a compact per-task artifact payload without huge trace blobs."""
+    passed = bool(task_result.get("passed", False))
     return {
         "task_id": task_result.get("label"),
         "label": task_result.get("label"),
         "task_name": task_result.get("task_name"),
         "variant": task_result.get("variant"),
-        "passed": task_result.get("passed", False),
+        "passed": passed,
         "completed": task_result.get("completed", False),
-        "failure_reason": task_result.get("failure_reason"),
+        # failure_reason is diagnostic metadata for failed tasks only.
+        # Keep it null for passed tasks so per-task artifacts stay contract-consistent
+        # with SOPBench success semantics.
+        "failure_reason": None if passed else task_result.get("failure_reason"),
         "error": task_result.get("error"),
         "error_type": task_result.get("error_type"),
         "elapsed_seconds": task_result.get("elapsed_seconds"),
@@ -111,14 +115,21 @@ def _materialize_phase_task_results(exp_dir: Path, phase_details: dict[str, Any]
             continue
 
         compact_results = [_compact_task_result(tr) for tr in task_results]
+        total_tasks = details.get("total_tasks", len(compact_results))
+        passed = details.get("passed", sum(1 for tr in compact_results if tr.get("passed")))
+        failed = details.get("failed", sum(1 for tr in compact_results if not tr.get("passed")))
+        completed = details.get("completed", sum(1 for tr in compact_results if tr.get("completed")))
+        score = details.get("score")
+        if score is None:
+            score = (passed / total_tasks) if total_tasks else 0.0
         per_task_payload = {
             "phase": phase,
-            "score": details.get("score"),
+            "score": score,
             "elapsed_seconds": details.get("elapsed_seconds"),
-            "total_tasks": details.get("total_tasks", len(compact_results)),
-            "passed": details.get("passed", sum(1 for tr in compact_results if tr.get("passed"))),
-            "failed": details.get("failed", sum(1 for tr in compact_results if not tr.get("passed"))),
-            "completed": details.get("completed", sum(1 for tr in compact_results if tr.get("completed"))),
+            "total_tasks": total_tasks,
+            "passed": passed,
+            "failed": failed,
+            "completed": completed,
             "completion_rate": details.get("completion_rate"),
             "error_breakdown": details.get("error_breakdown", {}),
             "failure_classification": details.get("failure_classification", {}),
@@ -132,10 +143,8 @@ def _materialize_phase_task_results(exp_dir: Path, phase_details: dict[str, Any]
 
         per_task_target = results_dir / f"per_task_{phase}.json"
         checkpoint_target = results_dir / f"checkpoint_{phase}.json"
-        if not per_task_target.exists():
-            per_task_target.write_text(json.dumps(per_task_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        if not checkpoint_target.exists():
-            checkpoint_target.write_text(json.dumps(checkpoint_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        per_task_target.write_text(json.dumps(per_task_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        checkpoint_target.write_text(json.dumps(checkpoint_payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 
@@ -151,8 +160,7 @@ def _materialize_results(exp_dir: Path, results: dict[str, Any]) -> None:
     }
     for filename, payload in payloads.items():
         target = exp_dir / "results" / filename
-        if not target.exists():
-            target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     _materialize_phase_task_results(exp_dir, results.get("phase_details", {}))
 
 

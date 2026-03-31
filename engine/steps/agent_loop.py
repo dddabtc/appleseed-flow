@@ -643,6 +643,7 @@ def execute_agent_loop(
     current_state_str = json.dumps(initial_state) if initial_state else "{}"
     premature_termination_count = 0  # Track consecutive premature termination attempts
     empty_args_retries: dict[str, int] = {}  # R2: Track empty-arg retries per tool per iteration
+    arg_validation_retries: dict[str, int] = {}  # Track arg-validation retries per iteration for this task only
     # R6: should_fail_intercept_count removed (was cheating via ground truth)
 
     # Add system context to conversation.
@@ -1037,13 +1038,11 @@ def execute_agent_loop(
         # Checks: missing required params, unknown params, wrong types, invalid enums.
         validation_error = _validate_tool_args(tool_name, tool_args, available_tools)
         if validation_error:
-            # Track retries per iteration (reset each new iteration)
+            # Track retries per iteration for this task only.
             retry_key = f"validate_{iteration}"
-            _arg_retries = getattr(execute_agent_loop, '_arg_retries', {})
-            _arg_retries[retry_key] = _arg_retries.get(retry_key, 0) + 1
-            execute_agent_loop._arg_retries = _arg_retries  # type: ignore[attr-defined]
+            arg_validation_retries[retry_key] = arg_validation_retries.get(retry_key, 0) + 1
 
-            if _arg_retries[retry_key] <= 3:
+            if arg_validation_retries[retry_key] <= 3:
                 conversation_history.append({
                     "role": "assistant",
                     "content": f"Thought: I'll call {tool_name}.\nAction: {tool_name}\nAction Input: {json.dumps(tool_args)}\n<End Action>",
@@ -1054,7 +1053,7 @@ def execute_agent_loop(
                                f"Please fix the arguments and try again.",
                 })
                 logger.warning("Step %d: %s validation failed: %s (retry %d/3)",
-                               steps_taken, tool_name, validation_error, _arg_retries[retry_key])
+                               steps_taken, tool_name, validation_error, arg_validation_retries[retry_key])
                 continue
             else:
                 logger.error("Step %d: %s validation failed after 3 retries: %s — executing anyway",

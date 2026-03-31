@@ -5,14 +5,21 @@ from engine.autoresearch.experiment_artifacts import finalize_experiment_dir
 from engine.autoresearch.evaluate_fn import EvaluateFn
 
 
-def _task(label: str, *, passed: bool, completed: bool, task_name: str = "demo_task") -> dict:
+def _task(
+    label: str,
+    *,
+    passed: bool,
+    completed: bool,
+    task_name: str = "demo_task",
+    failure_reason: str | None = None,
+) -> dict:
     return {
         "label": label,
         "task_name": task_name,
         "variant": 0,
         "passed": passed,
         "completed": completed,
-        "failure_reason": None if passed else "demo_failure",
+        "failure_reason": failure_reason if failure_reason is not None else (None if passed else "demo_failure"),
         "error": None,
         "error_type": None,
         "elapsed_seconds": 1.23,
@@ -66,11 +73,13 @@ def test_finalize_writes_per_task_and_checkpoint_artifacts(tmp_path: Path):
     round_result = json.loads((exp_dir / "results" / "round_result.json").read_text())
 
     assert per_task_full["phase"] == "full"
+    assert per_task_full["score"] == 0.5
     assert per_task_full["total_tasks"] == 2
     assert per_task_full["passed"] == 1
     assert per_task_full["failed"] == 1
     assert len(per_task_full["per_task"]) == 2
     assert per_task_full["per_task"][0]["task_id"] == "full_task_v0"
+    assert per_task_full["per_task"][0]["failure_reason"] is None
     assert "conversation_history" not in per_task_full["per_task"][0]
     assert "_tool_calls" not in per_task_full["per_task"][0]
 
@@ -122,6 +131,47 @@ def test_evaluate_fn_persists_checkpoint_per_task_and_phase_summary(monkeypatch,
     assert details["passed"] == 1
     assert set(checkpoint.keys()) == {"demo_v0", "demo_v1"}
     assert per_task["phase"] == "smoke"
+    assert per_task["score"] == 0.5
     assert per_task["passed"] == 1
     assert per_task["failed"] == 1
     assert len(per_task["per_task"]) == 2
+
+
+def test_finalize_backfills_missing_score_overwrites_existing_results_and_clears_passed_failure_reason(tmp_path: Path):
+    exp_dir = tmp_path / "R0"
+    results_dir = exp_dir / "results"
+    results_dir.mkdir(parents=True)
+
+    # Seed stale artifacts that finalize should overwrite.
+    (results_dir / "per_task_full.json").write_text(json.dumps({"score": None, "passed": 0}) + "\n")
+    (results_dir / "round_result.json").write_text(json.dumps({"elapsed_seconds": 0.0}) + "\n")
+
+    results = {
+        "round_num": 0,
+        "elapsed_seconds": 12.5,
+        "phase_scores": {"full": 0.5},
+        "phase_details": {
+            "full": {
+                # Intentionally omit score to exercise backfill logic.
+                "total_tasks": 2,
+                "task_results": [
+                    _task("full_task_v0", passed=True, completed=False, failure_reason="agent_did_not_complete"),
+                    _task("full_task_v1", passed=False, completed=False),
+                ],
+            },
+        },
+        "gate_decision": {"verdict": "ACCEPT", "confidence": "high", "reason": "ok", "details": {}},
+    }
+
+    finalize_experiment_dir(exp_dir, results, {}, None, None)
+
+    per_task_full = json.loads((results_dir / "per_task_full.json").read_text())
+    round_result = json.loads((results_dir / "round_result.json").read_text())
+
+    assert per_task_full["score"] == 0.5
+    assert per_task_full["passed"] == 1
+    assert per_task_full["failed"] == 1
+    assert per_task_full["per_task"][0]["passed"] is True
+    assert per_task_full["per_task"][0]["completed"] is False
+    assert per_task_full["per_task"][0]["failure_reason"] is None
+    assert round_result["elapsed_seconds"] == 12.5

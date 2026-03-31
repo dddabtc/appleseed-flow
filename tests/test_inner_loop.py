@@ -202,6 +202,35 @@ class TestInnerLoopHelpers:
         assert merged["key2"] == "default"  # None didn't override
         assert merged["key3"] == "extra"
 
+    def test_summarize_telescope_keeps_canonical_metrics(self):
+        loop = InnerLoop(baseline_score=0.5, target_threshold=0.05, phase_sizes={"smoke": 5, "poc": 20, "full": None})
+        result = RoundResult(round_num=0, smoke_score=1.0, poc_score=0.95, full_score=0.93)
+        result.failure_distribution = {"dirgraph_violation": 3}
+        result.details["phase_scores"] = {"smoke": 1.0, "poc": 0.95, "full": 0.93}
+        result.details["phase_analyses"] = {}
+        result.details["smoke"] = {"total_tasks": 5}
+        result.details["poc"] = {"total_tasks": 20}
+        result.details["full"] = {"total_tasks": 134}
+
+        with patch("engine.autoresearch.inner_loop.call_json") as mock_call_json:
+            mock_call_json.return_value = (
+                {
+                    "final_score": 0.12,
+                    "primary_delta": -0.38,
+                    "sample_sizes": {"smoke": 1, "poc": 2, "full": 7},
+                    "per_category": {"hallucination": 99},
+                    "signal_strength": "strong",
+                },
+                {"usage": loop._empty_usage()},
+            )
+            summary, _usage = loop._summarize_telescope(result, stopped_at=None)
+
+        assert summary["final_score"] == 0.93
+        assert summary["primary_delta"] == pytest.approx(0.43)
+        assert summary["sample_sizes"] == {"smoke": 5, "poc": 20, "full": 134}
+        assert summary["per_category"] == {"dirgraph_violation": 3}
+        assert summary["signal_strength"] == "strong"
+
     def test_budget_gate_no_limit(self):
         loop = InnerLoop(baseline_score=0.5, target_threshold=0.05)
         result = RoundResult(round_num=0, cost_usd=0.0)
