@@ -16,6 +16,8 @@
 | [R7v6 R1 (YAML flow + harness fixes)](experiments/sopbench-bank/R7v6/) | 123/134 | 91.8% | commit-to-finish + DAG prereq messages | ACCEPT |
 | [R7v9 (constraint fix)](experiments/sopbench-bank/R7v9/) | 123/134 | 91.8% | Fix credit_cards format mismatch in evaluate_fn | ACCEPT |
 | [R10 (experiment-mcp validation)](experiments/sopbench-bank/R10/) | 124/134 | 92.5% | End-to-end experiment-mcp pipeline validation, apiport gpt-5.4 | ACCEPT |
+| [rightcodes-fallback](experiments/sopbench-bank/rightcodes-fallback/) | 129/134 | 96.3% | Direct flow run, right.codes primary + apiport fallback | DIRECT TEST |
+| [retry3-statfix-full](experiments/sopbench-bank/post-retry3-statfix-full-rightcodes-fallback1/) | 124/134 | 92.5% | Direct flow run after retry/statfix validation | DIRECT TEST |
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
