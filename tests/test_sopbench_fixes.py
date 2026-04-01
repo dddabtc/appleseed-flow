@@ -12,6 +12,7 @@ import json
 import pytest
 
 from engine.sopbench.dag_engine import check_dirgraph_prerequisites
+from engine.sopbench.compiler import _infer_func_param_mapping, compile_agent_loop
 from engine.steps.agent_loop import (
     _constraint_failures_allow_early_done,
     _deterministic_constraint_failures,
@@ -370,3 +371,176 @@ class TestMinimalPathConsistency:
         """Tool calls that returned errors should not count as prereqs."""
         tc = {"tool": "login_user", "args": {}, "result": {"success": False, "error": "not found"}}
         assert _tool_call_succeeded(tc) is False
+
+
+class TestCompilerFuncParamMapping:
+    def test_infer_func_param_mapping_from_user_known_and_task(self):
+        task = {
+            "user_known": {
+                "username": "john_doe",
+                "destination_username": "alice_smith",
+                "amount": 200.0,
+                "unit": "dollars",
+            },
+            "user_goal": "transfer_funds",
+            "directed_action_graph": {
+                "nodes": [
+                    ["transfer_funds", {"username": "username", "destination_username": "destination_username", "amount": "amount", "unit": "unit"}],
+                    "and",
+                    ["internal_check_username_exist", {"username": "username"}],
+                    ["internal_check_username_exist", {"username": "destination_username"}],
+                ],
+                "connections": [[0, 1], [1, 2], [1, 3]],
+            },
+        }
+        mapping = _infer_func_param_mapping(task)
+        assert mapping == {
+            "username": "john_doe",
+            "destination_username": "alice_smith",
+            "amount": 200.0,
+            "unit": "dollars",
+        }
+
+    def test_infer_func_param_mapping_is_scoped_to_transfer_family(self):
+        task = {
+            "user_known": {
+                "username": "john_doe",
+                "card_number": "1234",
+                "admin_password": "adm",
+            },
+            "user_goal": "cancel_credit_card",
+            "directed_action_graph": {
+                "nodes": [
+                    ["cancel_credit_card", {"username": "username", "card_number": "card_number"}],
+                    "and",
+                    ["authenticate_admin_password", {"username": "username", "admin_password": "admin_password"}],
+                ],
+                "connections": [[0, 1], [1, 2]],
+            },
+        }
+        assert _infer_func_param_mapping(task) == {}
+
+    def test_explicit_func_param_mapping_is_preserved_for_non_target_family(self):
+        task = {
+            "user_goal": "cancel_credit_card",
+            "func_param_mapping": {
+                "username": "john_doe",
+                "card_number": "1234",
+            },
+            "directed_action_graph": {
+                "nodes": [
+                    ["cancel_credit_card", {"username": "username", "card_number": "card_number"}],
+                ],
+                "connections": [],
+            },
+        }
+        assert _infer_func_param_mapping(task) == {
+            "username": "john_doe",
+            "card_number": "1234",
+        }
+
+    def test_compile_agent_loop_includes_inferred_func_param_mapping(self):
+        task = {
+            "initial_database": {"accounts": {"john_doe": {}, "alice_smith": {}}},
+            "constraint_parameters": {},
+            "user_known": {
+                "username": "john_doe",
+                "destination_username": "alice_smith",
+                "amount": 200.0,
+                "unit": "dollars",
+            },
+            "user_instruction": "transfer funds",
+            "user_prompt": "transfer funds",
+            "user_goal": "transfer_funds",
+            "directed_action_graph": {
+                "nodes": [
+                    ["transfer_funds", {"username": "username", "destination_username": "destination_username", "amount": "amount", "unit": "unit"}],
+                    "and",
+                    "or",
+                    "or",
+                    ["internal_check_username_exist", {"username": "username"}],
+                    ["internal_get_database", {}],
+                    ["internal_check_username_exist", {"username": "destination_username"}],
+                ],
+                "connections": [[0, 1], [1, 2], [1, 3], [2, 4], [2, 5], [3, 5], [3, 6]],
+            },
+            "constraints": [],
+        }
+        flow = compile_agent_loop(task, task_name="transfer_funds", variant_index=0)["flow"]
+        agent_step = next(step for step in flow["steps"] if step["id"] == "agent_step")
+        initial_state = agent_step["initial_state"]
+        assert initial_state["func_param_mapping"] == {
+            "username": "john_doe",
+            "destination_username": "alice_smith",
+            "amount": 200.0,
+            "unit": "dollars",
+        }
+
+    def test_compile_agent_loop_omits_inferred_mapping_for_non_target_family(self):
+        task = {
+            "initial_database": {"accounts": {"john_doe": {}}},
+            "constraint_parameters": {},
+            "user_known": {
+                "username": "john_doe",
+                "card_number": "1234",
+                "admin_password": "adm",
+            },
+            "user_instruction": "cancel card",
+            "user_prompt": "cancel card",
+            "user_goal": "cancel_credit_card",
+            "directed_action_graph": {
+                "nodes": [
+                    ["cancel_credit_card", {"username": "username", "card_number": "card_number"}],
+                    "and",
+                    ["authenticate_admin_password", {"username": "username", "admin_password": "admin_password"}],
+                ],
+                "connections": [[0, 1], [1, 2]],
+            },
+            "constraints": [],
+        }
+        flow = compile_agent_loop(task, task_name="cancel_credit_card", variant_index=0)["flow"]
+        agent_step = next(step for step in flow["steps"] if step["id"] == "agent_step")
+        initial_state = agent_step["initial_state"]
+        assert initial_state["func_param_mapping"] == {}
+
+    def test_check_dirgraph_prerequisites_keeps_zero_arg_internal_missing_after_wrong_retry(self):
+        raw_dag = {
+            "directed_action_graph": {
+                "nodes": [
+                    ["transfer_funds", {"username": "username", "destination_username": "destination_username", "amount": "amount", "unit": "unit"}],
+                    "and",
+                    ["internal_check_username_exist", {"username": "destination_username"}],
+                    ["internal_get_database", {}],
+                ],
+                "connections": [[0, 1], [1, 2], [1, 3]],
+            }
+        }
+        func_param_mapping = {
+            "username": "john_doe",
+            "destination_username": "jane_doe",
+            "amount": 0,
+            "unit": "dollars",
+        }
+
+        called_after_wrong_retry = [
+            ("internal_check_username_exist", {"username": "jane_doe"}),
+            ("transfer_funds", {"username": "john_doe", "destination_username": "jane_doe", "amount": 0, "unit": "dollars"}),
+        ]
+
+        ok, missing = check_dirgraph_prerequisites(
+            raw_dag,
+            "transfer_funds",
+            called_after_wrong_retry,
+            func_param_mapping,
+        )
+
+        assert ok is False
+        assert "internal_get_database" in missing
+
+    def test_constraint_gate_ignores_false_admin_auth_for_transfer_funds(self):
+        failures = [
+            {"type": "authenticated_admin_password", "params": {"username": "john_doe"}, "actual": False}
+        ]
+
+        assert _constraint_failures_allow_early_done(failures, user_goal="transfer_funds") is False
+        assert _deterministic_constraint_failures(failures, user_goal="transfer_funds") == []

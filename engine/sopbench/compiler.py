@@ -26,7 +26,73 @@ from typing import Any
 
 logger = logging.getLogger("atlas_flow.sopbench.compiler")
 
-from engine.sopbench.dag_engine import format_step_guidance, parse_dag
+from engine.sopbench.dag_engine import format_step_guidance, parse_dag, _tool_name, _tool_params
+
+
+_FUNC_PARAM_MAPPING_INFER_FAMILIES = {"transfer_funds"}
+
+
+def _should_infer_func_param_mapping(task: dict[str, Any], task_name: str = "") -> bool:
+    """Limit inferred func_param_mapping to the family it was designed for.
+
+    The parameter-aware prerequisite patch was derived from transfer_funds
+    failures where sibling DAG branches reuse the same tool name with different
+    bound placeholders (for example source vs destination username checks).
+    Applying inferred mappings globally perturbs unrelated families, so we only
+    enable inference for the targeted family. Explicit func_param_mapping
+    supplied by task dumps remains respected for every family.
+    """
+    candidates = [
+        task.get("user_goal"),
+        task_name,
+    ]
+    dag = task.get("directed_action_graph") or {}
+    nodes = dag.get("nodes") or []
+    if nodes:
+        candidates.append(_tool_name(nodes[0]))
+    return any(isinstance(candidate, str) and candidate in _FUNC_PARAM_MAPPING_INFER_FAMILIES for candidate in candidates)
+
+
+def _infer_func_param_mapping(task: dict[str, Any], task_name: str = "") -> dict[str, Any]:
+    """Infer DAG placeholder -> concrete value mapping from task state.
+
+    Many SOPBench task dumps omit func_param_mapping entirely even though the
+    directed_action_graph uses symbolic placeholders such as username,
+    destination_username, amount, unit, or identification. Supplying this
+    mapping lets agent_loop and dirgraph helpers distinguish sibling branches
+    that reuse the same tool name with different bound arguments.
+
+    Inference is intentionally scoped to the transfer_funds family, which is
+    the only family this patch was optimized against. Other families still use
+    explicit mappings when present but do not get compiler-inferred mappings.
+    """
+    explicit = task.get("func_param_mapping")
+    if isinstance(explicit, dict) and explicit:
+        return explicit
+    if not _should_infer_func_param_mapping(task, task_name=task_name):
+        return {}
+
+    resolved: dict[str, Any] = {}
+    candidate_sources = [
+        task.get("user_known") if isinstance(task.get("user_known"), dict) else {},
+        task,
+    ]
+
+    dag = task.get("directed_action_graph") or {}
+    nodes = dag.get("nodes") or []
+    for node in nodes:
+        tool = _tool_name(node)
+        if not tool:
+            continue
+        params = _tool_params(node)
+        for _, placeholder in params.items():
+            if not isinstance(placeholder, str) or placeholder in resolved:
+                continue
+            for source in candidate_sources:
+                if placeholder in source:
+                    resolved[placeholder] = source[placeholder]
+                    break
+    return resolved
 
 # Import tool schema helpers for agent loop mode
 try:
@@ -217,6 +283,7 @@ def compile_task_to_flow(
     initial_db = task.get("initial_database", {})
     action_should_succeed = task.get("action_should_succeed", True)
     user_known = task.get("user_known", {})
+    func_param_mapping = _infer_func_param_mapping(task, task_name=task_name)
 
     # Build node index: position → node data
     node_map = {}
@@ -674,6 +741,7 @@ def compile_agent_loop(
     constraints = task.get("constraints", [])
     constraint_params = task.get("constraint_parameters", {})
     user_known = task.get("user_known", {})
+    func_param_mapping = _infer_func_param_mapping(task, task_name=task_name)
 
     # Get all SOPBench tool schemas (correct param names, exact format).
     # get_sopbench_tool_schemas() returns [{"type": "function", "function": {...}}]
@@ -790,6 +858,7 @@ def compile_agent_loop(
         "constraint_parameters": constraint_params,
         "user_known": user_known,
         "directed_action_graph": task.get("directed_action_graph", {}),
+        "func_param_mapping": func_param_mapping,
     }
     # Store user_prompt (the actual user-facing message) so agent_loop can use it
     # as the first user turn in SOPBench mode (matching SOPBench's run_simulation flow).

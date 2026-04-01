@@ -173,6 +173,13 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
         return
     config = results.get("config", {})
     hypothesis = results.get("hypothesis", {})
+    auth_env = config.get("llm_auth_env") or "API_KEY"
+    api_key_line = None
+    if config.get("llm_url"):
+        api_key_line = f"  --api-key \"${{{auth_env}:?Set {auth_env} env var}}\" \\" 
+    fallback_api_base = config.get("fallback_llm_url") or config.get("fallback_api_base") or ""
+    fallback_api_key_env = config.get("fallback_llm_auth_env") or auth_env
+
     lines = [
         "#!/usr/bin/env bash",
         "set -euo pipefail",
@@ -189,7 +196,9 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
         f"  --project-dir '{config.get('project_dir', '.')}' \\",
         f"  --model '{config.get('llm_model', '')}' \\",
         f"  --api-base '{config.get('llm_url', '')}' \\",
-        f"  --api-key \"${{API_KEY:?Set API_KEY env var}}\" \\",
+        api_key_line,
+        (f"  --fallback-api-base '{fallback_api_base}' \\" if fallback_api_base else None),
+        (f"  --fallback-api-key \"${{{fallback_api_key_env}:?Set {fallback_api_key_env} env var}}\" \\" if fallback_api_base else None),
         f"  --tasks-path '{config.get('tasks_path', 'data/bank_tasks.json')}' \\",
         f"  --max-steps {config.get('max_steps', 18)} \\",
         f"  --max-rounds {config.get('max_rounds', 10)} \\",
@@ -202,6 +211,7 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
         "# Modifications applied:",
         f"cat <<'MODIFICATIONS_JSON'\n{json.dumps(hypothesis.get('modifications', {}), ensure_ascii=False, indent=2)}\nMODIFICATIONS_JSON",
     ]
+    lines = [line for line in lines if line is not None]
     target.write_text("\n".join(lines) + "\n", encoding="utf-8")
     target.chmod(0o755)
 

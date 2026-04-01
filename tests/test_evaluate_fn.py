@@ -272,7 +272,7 @@ class TestSOPBenchInteropFixes:
 
         assert outcome["passed"] is True
 
-    def test_evaluate_outcome_keeps_passed_true_even_if_agent_not_complete(self):
+    def test_evaluate_outcome_fatal_incomplete_negative_case_does_not_count_as_pass(self):
         task = {
             "user_goal": "open_account",
             "action_should_succeed": False,
@@ -282,7 +282,7 @@ class TestSOPBenchInteropFixes:
             "directed_action_graph": {"nodes": [], "links": []},
             "initial_database": {},
         }
-        agent_result = {"task_complete": False, "final_database": {}}
+        agent_result = {"task_complete": False, "error": "timeout", "final_database": {}}
         tool_calls = []
 
         def fake_evaluator(**kwargs):
@@ -302,9 +302,10 @@ class TestSOPBenchInteropFixes:
         ):
             outcome = _evaluate_outcome(task, agent_result, tool_calls)
 
-        assert outcome["passed"] is True
+        assert outcome["success"] is True
+        assert outcome["passed"] is False
         assert outcome["agent_completed"] is False
-        assert outcome["failure_reason"] is None
+        assert outcome["failure_reason"] == "agent_did_not_complete"
 
     def test_bank_tool_handler_snapshots_mutable_results(self):
         state = {"cards": {"2357": {"credit_limit": 250.0, "credit_balance": 0.0}}}
@@ -530,6 +531,87 @@ class TestProgressMonitoring:
 
         assert runtime.active_round_result.elapsed_seconds == pytest.approx(12.5)
         assert result["sota_summary"] == "ok"
+
+
+def test_materialize_script_preserves_auth_env_and_fallback(tmp_path):
+    from engine.autoresearch.experiment_artifacts import _materialize_script
+
+    exp_dir = tmp_path / "R0"
+    (exp_dir / "scripts").mkdir(parents=True)
+    results = {
+        "config": {
+            "project_dir": str(tmp_path),
+            "benchmark": "sopbench-bank-failed10",
+            "llm_model": "gpt-5.4",
+            "llm_url": "https://apiport.example/v1",
+            "llm_auth_env": "OPENAI_API_KEY",
+            "fallback_llm_url": "https://backup.example/v1",
+            "fallback_llm_auth_env": "API_KEY_BACKUP",
+            "tasks_path": "data/bank_failed10_tasks.json",
+            "max_steps": 18,
+            "max_rounds": 1,
+            "baseline_score": 0.9253,
+            "target_threshold": 0.0001,
+        },
+        "hypothesis": {"name": "probe"},
+    }
+
+    _materialize_script(exp_dir, script_path=None, results=results)
+    script = (exp_dir / "scripts" / "run.sh").read_text()
+
+    assert '--api-base \'https://apiport.example/v1\'' in script
+    assert '${OPENAI_API_KEY:?Set OPENAI_API_KEY env var}' in script
+    assert '--fallback-api-base \'https://backup.example/v1\'' in script
+    assert '${API_KEY_BACKUP:?Set API_KEY_BACKUP env var}' in script
+    assert 'api.openai.com' not in script
+    assert '${API_KEY:?Set API_KEY env var}' not in script
+
+
+def test_run_experiment_wrapper_uses_env_for_provider_keys_and_fallback():
+    script = Path('scripts/run-experiment.sh').read_text()
+
+    assert 'RIGHTCODES_API_BASE' in script
+    assert 'RIGHTCODES_API_KEY' in script
+    assert 'APIPORT_API_BASE' in script
+    assert 'APIPORT_API_KEY' in script
+    assert '--fallback-api-base' in script
+    assert '--fallback-api-key' in script
+    assert 'DEFAULT_API_KEY="sk-' not in script
+
+
+def test_setup_round_persists_fallback_provider_metadata(tmp_path):
+    from engine.autoresearch.flow_tools import AutoresearchRuntime
+    from engine.autoresearch.llm_utils import LLMPricing
+
+    runtime = AutoresearchRuntime(
+        baseline_score=0.91,
+        target_threshold=0.02,
+        max_rounds=1,
+        project_dir=tmp_path,
+        ledger_path=tmp_path / 'ledger.jsonl',
+        llm_url='https://www.right.codes/codex/v1',
+        llm_model='gpt-5.4',
+        llm_auth_env='OPENAI_API_KEY',
+        fallback_llm_url='https://apiport.cc.cd/v1',
+        fallback_llm_auth_env='OPENAI_API_KEY_FALLBACK',
+        think=False,
+        max_cost_usd=None,
+        pricing=LLMPricing(),
+        regression_reject_threshold=0.05,
+        benchmark_name='sopbench-bank',
+        phase_sizes={'smoke': 5, 'poc': 20, 'full': None},
+        stop_after_phase=None,
+        evaluate_fn=object(),
+    )
+
+    result = runtime.setup_round(0)
+    artifact_config = runtime.active_round_result.details['artifact_config']
+
+    assert result['experiment_dir'].endswith('/R0')
+    assert artifact_config['llm_url'] == 'https://www.right.codes/codex/v1'
+    assert artifact_config['llm_auth_env'] == 'OPENAI_API_KEY'
+    assert artifact_config['fallback_llm_url'] == 'https://apiport.cc.cd/v1'
+    assert artifact_config['fallback_llm_auth_env'] == 'OPENAI_API_KEY_FALLBACK'
 
 
 class TestRunFullEvaluationWarning:
