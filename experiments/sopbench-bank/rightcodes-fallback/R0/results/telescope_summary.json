@@ -1,0 +1,116 @@
+{
+  "final_score": 0.9626865671641791,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": null,
+  "primary_delta": 0.05268656716417908,
+  "metric_improved": true,
+  "signal_strength": "strong",
+  "per_category": {
+    "success": 129,
+    "constraint_violation": 0,
+    "dag_violation": 3,
+    "ordering_violation": 0,
+    "action_call_error": 1,
+    "missing_action": 1,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "summary": {
+    "overall_verdict": "strong_positive",
+    "final_recommendation": "scale",
+    "final_score": 0.9626865671641791,
+    "signal_strength": "strong",
+    "phases_completed": [
+      "smoke",
+      "poc",
+      "full"
+    ]
+  },
+  "phase_summary": {
+    "smoke": {
+      "score": 1.0,
+      "status": "strong_positive",
+      "recommendation": "poc",
+      "key_points": [
+        "5/5 tasks passed",
+        "No constraint, DAG, ordering, or action-call failures",
+        "Clean positive signal with low risk"
+      ]
+    },
+    "poc": {
+      "score": 0.95,
+      "status": "strong",
+      "recommendation": "scale",
+      "key_points": [
+        "19/20 tasks passed",
+        "Perfect handling of expected-failure cases",
+        "Only one isolated DAG violation in apply_credit_card_v4"
+      ]
+    },
+    "full": {
+      "score": 0.9626865671641791,
+      "status": "strong",
+      "recommendation": "scale",
+      "key_points": [
+        "129/134 tasks passed",
+        "Zero constraint and ordering violations",
+        "Failures were concentrated and diagnosable, mainly DAG adherence in transfer_funds"
+      ]
+    }
+  },
+  "strengths": [
+    "High pass rate across all phases",
+    "Zero constraint violations throughout evaluation",
+    "Zero ordering violations throughout evaluation",
+    "Strong handling of authenticated and negative-path flows",
+    "Failures are concentrated rather than systemic"
+  ],
+  "weaknesses": [
+    "Directed action graph adherence is the primary weakness",
+    "transfer_funds is the clearest weak spot",
+    "Occasional planner stalls in branching scenarios",
+    "Some identification parsing ambiguity",
+    "Token/cost efficiency should improve before production scale"
+  ],
+  "failures": {
+    "total_failed": 5,
+    "distribution": {
+      "success": 129,
+      "constraint_violation": 0,
+      "dag_violation": 3,
+      "ordering_violation": 0,
+      "action_call_error": 1,
+      "missing_action": 1,
+      "unknown": 0
+    },
+    "concentrated_in": {
+      "transfer_funds": 3,
+      "get_loan": 1,
+      "pay_loan": 1
+    }
+  },
+  "readiness": {
+    "viable_for_scale": true,
+    "confidence": "high",
+    "rationale": [
+      "Pass rate exceeds 96%",
+      "No safety or eligibility constraint failures observed",
+      "Weak spots appear fixable with planner guardrails rather than model changes"
+    ]
+  },
+  "recommended_actions": [
+    "Add hard DAG-completion guardrails before action execution",
+    "Patch transfer_funds prerequisite-branch enforcement",
+    "Add stall detection and forced plan finalization in branchy tasks",
+    "Normalize identification parsing to reduce semantic confusion",
+    "Reduce redundant tool calls to lower latency and cost"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "sopbench_score": {
+    "smoke": 1.0,
+    "poc": 0.95,
+    "full": 0.9626865671641791
+  },
+  "gate_decision": "ACCEPT",
+  "competitiveness_assessment": "Accepted by current gate, but not yet SOTA-competitive based on fallback scan and observed residual failures.",
+  "failure_distribution": {
+    "success": 129,
+    "constraint_violation": 0,
+    "dag_violation": 3,
+    "ordering_violation": 0,
+    "action_call_error": 1,
+    "missing_action": 1,
+    "unknown": 0
+  }
+}

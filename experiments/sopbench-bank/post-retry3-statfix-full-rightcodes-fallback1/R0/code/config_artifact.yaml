@@ -1,0 +1,24 @@
+# Deployable Configuration Artifact
+# Experiment: post-retry3-statfix-full-rightcodes-fallback1
+# Score: 0.9254
+# Baseline: 0.9100
+# Delta: +0.0154
+# Verdict: EXPLORE
+
+# Apply this config to reproduce the experiment result
+
+hypothesis: |
+  With request-level retries in experiment-mcp and the periodic-report phase-stat contamination fixed, a fresh full benchmark on right.codes with apiport fallback should provide cleaner monitoring and more robust LLM calls.
+
+approach: |
+  Run a new full SOPBench bank benchmark using right.codes as primary and apiport as fallback, with request_max_retries=3 for experiment-mcp LLM calls and no auto-commit.
+
+parameters:
+  addressed_failure_modes:
+    - baseline_drift
+    - multi_variable_confusion
+    - shallow_reporting
+    - regression_ignorance
+
+# Variance note: LLM-based experiments have inherent variance.
+# Expect ±5-10% score variation across runs.

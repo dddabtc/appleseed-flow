@@ -1,0 +1,11 @@
+{
+  "experiment_name": "post-retry3-statfix-full-rightcodes-fallback1",
+  "round_dir": "R0",
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 0.95,
+    "full": 0.9253731343283582
+  },
+  "final_score": 0.9253731343283582,
+  "stopped_at": "full"
+}

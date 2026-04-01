@@ -1,32 +1,22 @@
-# atlas-flow-sopbench-bank
+# SOPBench Bank Experiments
 
-Minimal practical-autoresearch-style scaffold for running SOPBench bank-domain experiments with atlas-flow semantics.
+This directory holds direct `atlas-flow` experiment artifacts for the SOPBench bank domain.
 
-## Purpose
+## Recent direct-flow runs
 
-This is a stopgap execution scaffold because the current local `atlas-flow` repo is still a research/design repo, not a complete runnable engine.
+| Run | Score | Pass Rate | Link |
+|---|---:|---:|---|
+| Yesterday — rightcodes fallback | 129/134 | 96.27% | [rightcodes-fallback/](rightcodes-fallback/) |
+| Today — retry3 + statfix full | 124/134 | 92.54% | [post-retry3-statfix-full-rightcodes-fallback1/](post-retry3-statfix-full-rightcodes-fallback1/) |
 
-The scaffold does three things:
+## Notes
 
-1. Define a bank-domain benchmark run as a deterministic flow
-2. Separate deterministic control from model generation
-3. Record durable artifacts/logs/results for later iteration
+- These are **direct flow test artifacts**, not `experiment-mcp` repo artifacts.
+- Each run keeps its real outputs under its own `R0/` round directory.
+- Root-level `scripts/`, `code/`, `logs/`, and `results/` shells are only there to satisfy the current artifact contract; canonical per-round outputs stay under `R0/`.
 
-## Target setup
+## Layout
 
-- Benchmark: SOPBench
-- Domain: `bank`
-- Model host: `http://192.168.1.136:11434/v1`
-- Model: `qwen3.5:9b`
-- Modes: `react`, `fc`
-
-## Files
-
-- `flow.yaml` — atlas-flow-style flow definition
-- `DESIGN.md` — execution semantics and why this exists
-- `STATUS.md` — progress/status notes for this run family
-
-## Honest boundary
-
-This is not proof that atlas-flow already has a production engine.
-It is a minimal executable scaffold designed in atlas-flow style so we can test the intervention honestly.
+- `rightcodes-fallback/` — yesterday's ~96 score direct-flow run
+- `post-retry3-statfix-full-rightcodes-fallback1/` — today's ~93 score direct-flow run
+- `R*/`, `R7v*`, etc. — earlier experiment history kept in place

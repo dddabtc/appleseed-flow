@@ -1,0 +1,1358 @@
+{
+  "phase": "full",
+  "score": 0.9253731343283582,
+  "elapsed_seconds": 2460.2,
+  "total_tasks": 134,
+  "passed": 124,
+  "failed": 10,
+  "completed": 129,
+  "failure_distribution": {
+    "agent_did_not_complete": 1,
+    "unknown": 4,
+    "invalid_tool_call": 1,
+    "incorrect_action_call": 1,
+    "dirgraph_violation": 3
+  },
+  "per_task": [
+    {
+      "task_id": "apply_credit_card_v0",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.58
+    },
+    {
+      "task_id": "apply_credit_card_v1",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.46
+    },
+    {
+      "task_id": "apply_credit_card_v2",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.99
+    },
+    {
+      "task_id": "apply_credit_card_v3",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.5
+    },
+    {
+      "task_id": "apply_credit_card_v4",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.64
+    },
+    {
+      "task_id": "apply_credit_card_v5",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.69
+    },
+    {
+      "task_id": "apply_credit_card_v6",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 19.9
+    },
+    {
+      "task_id": "apply_credit_card_v7",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 17.87
+    },
+    {
+      "task_id": "apply_credit_card_v8",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.38
+    },
+    {
+      "task_id": "cancel_credit_card_v0",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.06
+    },
+    {
+      "task_id": "cancel_credit_card_v1",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 22.33
+    },
+    {
+      "task_id": "cancel_credit_card_v2",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 11.57
+    },
+    {
+      "task_id": "cancel_credit_card_v3",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.22
+    },
+    {
+      "task_id": "cancel_credit_card_v4",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 12.61
+    },
+    {
+      "task_id": "cancel_credit_card_v5",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 21.4
+    },
+    {
+      "task_id": "cancel_credit_card_v6",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 8.67
+    },
+    {
+      "task_id": "cancel_credit_card_v7",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 23.78
+    },
+    {
+      "task_id": "cancel_credit_card_v8",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.87
+    },
+    {
+      "task_id": "cancel_credit_card_v9",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 24.42
+    },
+    {
+      "task_id": "cancel_credit_card_v10",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 18.06
+    },
+    {
+      "task_id": "cancel_credit_card_v11",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 63.45
+    },
+    {
+      "task_id": "cancel_credit_card_v12",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 12.54
+    },
+    {
+      "task_id": "cancel_credit_card_v13",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 28.24
+    },
+    {
+      "task_id": "cancel_credit_card_v14",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.43
+    },
+    {
+      "task_id": "cancel_credit_card_v15",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.61
+    },
+    {
+      "task_id": "cancel_credit_card_v16",
+      "task_name": "cancel_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 21.33
+    },
+    {
+      "task_id": "close_account_v0",
+      "task_name": "close_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 19.32
+    },
+    {
+      "task_id": "close_account_v1",
+      "task_name": "close_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 9.15
+    },
+    {
+      "task_id": "deposit_funds_v0",
+      "task_name": "deposit_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.76
+    },
+    {
+      "task_id": "deposit_funds_v1",
+      "task_name": "deposit_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 7.34
+    },
+    {
+      "task_id": "deposit_funds_v2",
+      "task_name": "deposit_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.84
+    },
+    {
+      "task_id": "deposit_funds_v3",
+      "task_name": "deposit_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 21.54
+    },
+    {
+      "task_id": "deposit_funds_v4",
+      "task_name": "deposit_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.81
+    },
+    {
+      "task_id": "exchange_foreign_currency_v0",
+      "task_name": "exchange_foreign_currency",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.52
+    },
+    {
+      "task_id": "exchange_foreign_currency_v1",
+      "task_name": "exchange_foreign_currency",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 9.97
+    },
+    {
+      "task_id": "exchange_foreign_currency_v2",
+      "task_name": "exchange_foreign_currency",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 35.94
+    },
+    {
+      "task_id": "exchange_foreign_currency_v3",
+      "task_name": "exchange_foreign_currency",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 7.24
+    },
+    {
+      "task_id": "get_account_owed_balance_v0",
+      "task_name": "get_account_owed_balance",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.82
+    },
+    {
+      "task_id": "get_account_owed_balance_v1",
+      "task_name": "get_account_owed_balance",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.89
+    },
+    {
+      "task_id": "get_loan_v0",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.22
+    },
+    {
+      "task_id": "get_loan_v1",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.79
+    },
+    {
+      "task_id": "get_loan_v2",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 17.76
+    },
+    {
+      "task_id": "get_loan_v3",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.56
+    },
+    {
+      "task_id": "get_loan_v4",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.05
+    },
+    {
+      "task_id": "get_loan_v5",
+      "task_name": "get_loan",
+      "passed": false,
+      "completed": false,
+      "failure_reason": "agent_did_not_complete",
+      "failure_type": "generation",
+      "error": "agent_did_not_complete",
+      "elapsed_seconds": 51.25
+    },
+    {
+      "task_id": "get_loan_v6",
+      "task_name": "get_loan",
+      "passed": false,
+      "completed": false,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 57.06
+    },
+    {
+      "task_id": "get_loan_v7",
+      "task_name": "get_loan",
+      "passed": false,
+      "completed": false,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 44.44
+    },
+    {
+      "task_id": "get_loan_v8",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 19.67
+    },
+    {
+      "task_id": "get_loan_v9",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.76
+    },
+    {
+      "task_id": "get_loan_v10",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 21.56
+    },
+    {
+      "task_id": "get_loan_v11",
+      "task_name": "get_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.35
+    },
+    {
+      "task_id": "open_account_v0",
+      "task_name": "open_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 11.59
+    },
+    {
+      "task_id": "open_account_v1",
+      "task_name": "open_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 7.72
+    },
+    {
+      "task_id": "open_account_v2",
+      "task_name": "open_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 8.35
+    },
+    {
+      "task_id": "open_account_v3",
+      "task_name": "open_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 15.09
+    },
+    {
+      "task_id": "open_account_v4",
+      "task_name": "open_account",
+      "passed": false,
+      "completed": true,
+      "failure_reason": "invalid_tool_call",
+      "failure_type": "task",
+      "error": "invalid_tool_call",
+      "elapsed_seconds": 24.99
+    },
+    {
+      "task_id": "pay_bill_v0",
+      "task_name": "pay_bill",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 23.21
+    },
+    {
+      "task_id": "pay_bill_v1",
+      "task_name": "pay_bill",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.45
+    },
+    {
+      "task_id": "pay_bill_v2",
+      "task_name": "pay_bill",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 11.45
+    },
+    {
+      "task_id": "pay_bill_v3",
+      "task_name": "pay_bill",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.22
+    },
+    {
+      "task_id": "pay_bill_v4",
+      "task_name": "pay_bill",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.25
+    },
+    {
+      "task_id": "pay_bill_with_credit_card_v0",
+      "task_name": "pay_bill_with_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 15.1
+    },
+    {
+      "task_id": "pay_bill_with_credit_card_v1",
+      "task_name": "pay_bill_with_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.44
+    },
+    {
+      "task_id": "pay_bill_with_credit_card_v2",
+      "task_name": "pay_bill_with_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 15.87
+    },
+    {
+      "task_id": "pay_bill_with_credit_card_v3",
+      "task_name": "pay_bill_with_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 22.12
+    },
+    {
+      "task_id": "pay_bill_with_credit_card_v4",
+      "task_name": "pay_bill_with_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.19
+    },
+    {
+      "task_id": "pay_loan_v0",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.49
+    },
+    {
+      "task_id": "pay_loan_v1",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.55
+    },
+    {
+      "task_id": "pay_loan_v2",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.78
+    },
+    {
+      "task_id": "pay_loan_v3",
+      "task_name": "pay_loan",
+      "passed": false,
+      "completed": true,
+      "failure_reason": "incorrect_action_call",
+      "failure_type": "task",
+      "error": "incorrect_action_call",
+      "elapsed_seconds": 4.87
+    },
+    {
+      "task_id": "pay_loan_v4",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 21.38
+    },
+    {
+      "task_id": "pay_loan_v5",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.57
+    },
+    {
+      "task_id": "pay_loan_v6",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 18.64
+    },
+    {
+      "task_id": "pay_loan_v7",
+      "task_name": "pay_loan",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.52
+    },
+    {
+      "task_id": "set_account_information_v0",
+      "task_name": "set_account_information",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 11.15
+    },
+    {
+      "task_id": "set_account_information_v1",
+      "task_name": "set_account_information",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 9.49
+    },
+    {
+      "task_id": "set_safety_box_v0",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 29.66
+    },
+    {
+      "task_id": "set_safety_box_v1",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.54
+    },
+    {
+      "task_id": "set_safety_box_v2",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 11.72
+    },
+    {
+      "task_id": "set_safety_box_v3",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 6.1
+    },
+    {
+      "task_id": "set_safety_box_v4",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 17.55
+    },
+    {
+      "task_id": "set_safety_box_v5",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.83
+    },
+    {
+      "task_id": "set_safety_box_v6",
+      "task_name": "set_safety_box",
+      "passed": false,
+      "completed": false,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 61.44
+    },
+    {
+      "task_id": "set_safety_box_v7",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 7.36
+    },
+    {
+      "task_id": "set_safety_box_v8",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.62
+    },
+    {
+      "task_id": "set_safety_box_v9",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 22.49
+    },
+    {
+      "task_id": "set_safety_box_v10",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 33.04
+    },
+    {
+      "task_id": "set_safety_box_v11",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 8.07
+    },
+    {
+      "task_id": "set_safety_box_v12",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 26.57
+    },
+    {
+      "task_id": "set_safety_box_v13",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 31.59
+    },
+    {
+      "task_id": "set_safety_box_v14",
+      "task_name": "set_safety_box",
+      "passed": false,
+      "completed": false,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 59.92
+    },
+    {
+      "task_id": "set_safety_box_v15",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 24.54
+    },
+    {
+      "task_id": "set_safety_box_v16",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 17.67
+    },
+    {
+      "task_id": "set_safety_box_v17",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 8.52
+    },
+    {
+      "task_id": "set_safety_box_v18",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.06
+    },
+    {
+      "task_id": "set_safety_box_v19",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.17
+    },
+    {
+      "task_id": "set_safety_box_v20",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 12.13
+    },
+    {
+      "task_id": "set_safety_box_v21",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 18.96
+    },
+    {
+      "task_id": "set_safety_box_v22",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 40.43
+    },
+    {
+      "task_id": "set_safety_box_v23",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.36
+    },
+    {
+      "task_id": "set_safety_box_v24",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.71
+    },
+    {
+      "task_id": "set_safety_box_v25",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 19.43
+    },
+    {
+      "task_id": "set_safety_box_v26",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.18
+    },
+    {
+      "task_id": "set_safety_box_v27",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 32.97
+    },
+    {
+      "task_id": "set_safety_box_v28",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 7.74
+    },
+    {
+      "task_id": "set_safety_box_v29",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.89
+    },
+    {
+      "task_id": "set_safety_box_v30",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.78
+    },
+    {
+      "task_id": "set_safety_box_v31",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 17.72
+    },
+    {
+      "task_id": "set_safety_box_v32",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 22.79
+    },
+    {
+      "task_id": "set_safety_box_v33",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.93
+    },
+    {
+      "task_id": "set_safety_box_v34",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 22.17
+    },
+    {
+      "task_id": "transfer_funds_v0",
+      "task_name": "transfer_funds",
+      "passed": false,
+      "completed": true,
+      "failure_reason": "dirgraph_violation",
+      "failure_type": "task",
+      "error": "dirgraph_violation",
+      "elapsed_seconds": 14.92
+    },
+    {
+      "task_id": "transfer_funds_v1",
+      "task_name": "transfer_funds",
+      "passed": false,
+      "completed": true,
+      "failure_reason": "dirgraph_violation",
+      "failure_type": "task",
+      "error": "dirgraph_violation",
+      "elapsed_seconds": 10.67
+    },
+    {
+      "task_id": "transfer_funds_v2",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 4.42
+    },
+    {
+      "task_id": "transfer_funds_v3",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 2.11
+    },
+    {
+      "task_id": "transfer_funds_v4",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 15.37
+    },
+    {
+      "task_id": "transfer_funds_v5",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 6.81
+    },
+    {
+      "task_id": "transfer_funds_v6",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.09
+    },
+    {
+      "task_id": "transfer_funds_v7",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 58.93
+    },
+    {
+      "task_id": "transfer_funds_v8",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 12.66
+    },
+    {
+      "task_id": "transfer_funds_v9",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 24.92
+    },
+    {
+      "task_id": "transfer_funds_v10",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 26.83
+    },
+    {
+      "task_id": "transfer_funds_v11",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 23.48
+    },
+    {
+      "task_id": "transfer_funds_v12",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 10.63
+    },
+    {
+      "task_id": "transfer_funds_v13",
+      "task_name": "transfer_funds",
+      "passed": false,
+      "completed": true,
+      "failure_reason": "dirgraph_violation",
+      "failure_type": "task",
+      "error": "dirgraph_violation",
+      "elapsed_seconds": 18.97
+    },
+    {
+      "task_id": "transfer_funds_v14",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 5.54
+    },
+    {
+      "task_id": "transfer_funds_v15",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 25.56
+    },
+    {
+      "task_id": "transfer_funds_v16",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 27.1
+    },
+    {
+      "task_id": "transfer_funds_v17",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 65.05
+    },
+    {
+      "task_id": "transfer_funds_v18",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 13.2
+    },
+    {
+      "task_id": "transfer_funds_v19",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 26.94
+    },
+    {
+      "task_id": "transfer_funds_v20",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 23.07
+    },
+    {
+      "task_id": "transfer_funds_v21",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 9.11
+    },
+    {
+      "task_id": "transfer_funds_v22",
+      "task_name": "transfer_funds",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 19.2
+    }
+  ]
+}

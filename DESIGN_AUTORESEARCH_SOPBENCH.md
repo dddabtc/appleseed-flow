@@ -102,13 +102,13 @@ A CLI command or script that:
 ┌─────────────────────────────────────────────┐
 │ atlas-flow engine (entry point)             │
 │ python -m engine autoresearch-loop.yaml     │
-│ --llm-url http://192.168.1.136:11434       │
-│ --llm-model ollama/qwen3.5:9b             │
+│ --llm-url http://192.168.1.136:11434        │
+│ --llm-model ollama/qwen3.5:9b               │
 └──────────────────┬──────────────────────────┘
                    │
 ┌──────────────────▼──────────────────────────┐
 │ autoresearch-loop.yaml                      │
-│ Setup → Baseline → Loop [N rounds] → Report│
+│ Setup → Baseline → Loop [N rounds] → Report │
 │                                             │
 │ Per round:                                  │
 │ 1. Read status + ledger                     │
