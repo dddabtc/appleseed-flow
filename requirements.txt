@@ -7,3 +7,5 @@ httpx==0.28.1
 pytest==8.3.5
 pytest-asyncio==0.25.3
 litellm==1.63.11
+# Cap openai: 2.x + litellm 1.63.x + Py3.13 breaks ModelParamHelper (TranscriptionCreateParams.__annotations__)
+openai>=1.66.1,<2

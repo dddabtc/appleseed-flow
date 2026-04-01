@@ -112,13 +112,13 @@ def main() -> None:
             fallback_api_key=args.fallback_api_key,
         )
         if args.fallback_api_base:
-            print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url} (fallback: {args.fallback_api_base})")
+            print(f"LLM: OpenAI-compat {llm_model} @ {llm_url} (fallback: {args.fallback_api_base})")
         else:
-            print(f"🔗 LLM: OpenAI-compat {llm_model} @ {llm_url}")
+            print(f"LLM: OpenAI-compat {llm_model} @ {llm_url}")
     else:
         from engine.llm_ollama import wire_ollama
         wire_ollama(model=llm_model, api_base=llm_url, think=args.think)
-        print(f"🔗 LLM: Ollama {llm_model} @ {llm_url}")
+        print(f"LLM: Ollama {llm_model} @ {llm_url}")
 
     task_ids = [t.strip() for t in args.task_ids.split(",") if t.strip()]
 
