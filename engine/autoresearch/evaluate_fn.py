@@ -29,6 +29,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import os
 import sys
 import time
 import traceback
@@ -46,7 +47,9 @@ logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
 
 # ── SOPBench integration ─────────────────────────────────────────────
 
-_SOPBENCH_PATH = "/home/ubuntu/clawd/.tmp/SOPBench"
+_SOPBENCH_PATH = os.environ.get(
+    "ATLAS_SOPBENCH_PATH", "/home/ubuntu/clawd/.tmp/SOPBench"
+)
 if _SOPBENCH_PATH not in sys.path:
     sys.path.insert(0, _SOPBENCH_PATH)
 
