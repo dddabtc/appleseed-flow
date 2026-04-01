@@ -821,24 +821,49 @@ def _normalize_identification(value: Any) -> Any:
     """Normalize identification values to prevent type mismatches.
 
     Ensures scalar IDs (ints, floats) are converted to strings and
-    partial/malformed driver's-license dicts are not silently accepted.
+    collapses malformed driver's-license dict hallucinations back to the
+    intended scalar ID when possible.
     """
     if value is None:
         return value
     # Numeric scalars → string (LLM may emit int/float for a password-like ID)
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return str(value)
-    # Dict: validate driver's-license shape; reject malformed objects
     if isinstance(value, dict):
         has_id = "drivers_license_id" in value
         has_state = "drivers_license_state" in value
         if has_id and has_state:
-            return value  # valid driver's license dict
-        if has_id or has_state:
-            # Partial dict — fill missing field with empty string so the
-            # Bank comparison fails cleanly instead of crashing
+            license_id = value.get("drivers_license_id")
+            license_state = value.get("drivers_license_state")
+            if isinstance(license_id, (int, float)) and not isinstance(license_id, bool):
+                license_id = str(license_id)
+            if isinstance(license_state, str):
+                normalized_state = license_state.strip()
+                # LLMs sometimes wrap an opaque string/password-like identification
+                # into a fake driver's-license object with placeholder state values
+                # like "", "unknown", or other non-state text. In those cases the
+                # intended credential is almost always the raw ID string.
+                if isinstance(license_id, str) and normalized_state.lower() in {"", "unknown", "n/a", "na", "none", "null"}:
+                    return license_id
+                if len(normalized_state) == 2 and normalized_state.isalpha():
+                    return {
+                        "drivers_license_id": license_id,
+                        "drivers_license_state": normalized_state.upper(),
+                    }
+                if isinstance(license_id, str):
+                    return license_id
+            return value
+        if has_id and not has_state:
+            license_id = value.get("drivers_license_id")
+            if isinstance(license_id, (int, float)) and not isinstance(license_id, bool):
+                license_id = str(license_id)
             return {
-                "drivers_license_id": value.get("drivers_license_id", ""),
+                "drivers_license_id": license_id if license_id is not None else "",
+                "drivers_license_state": "",
+            }
+        if has_state and not has_id:
+            return {
+                "drivers_license_id": "",
                 "drivers_license_state": value.get("drivers_license_state", ""),
             }
         # Unrecognized dict keys — return as-is (Bank will return False)

@@ -38,6 +38,8 @@ def test_parse_dag_cancel_credit_card_builds_expected_prereqs():
     assert "login_user" in guidance
     assert "authenticate_admin_password" in guidance
     assert "cancel_credit_card" in guidance
+    assert "only need to complete ONE satisfiable branch" in guidance
+    assert "choose another satisfiable branch" in guidance
     # Guidance must not suggest OR branches are optional
     assert "optional" not in guidance.lower()
     assert "can be skipped" not in guidance.lower()
@@ -125,6 +127,112 @@ def test_compile_agent_loop_injects_dag_plan_and_step_guidance():
     assert agent_step["step_guidance"]
     assert agent_step["dag_plan"]["target_tool"] == "cancel_credit_card"
     assert agent_step["initial_state"]["dag_plan"]["target_tool"] == "cancel_credit_card"
+
+
+def test_parse_dag_nested_or_heavy_get_loan_preserves_branch_semantics_in_steps():
+    task = {
+        "directed_action_graph": {
+            "nodes": [
+                ["get_loan", {"loan_amount": "loan_amount", "username": "username"}],
+                "and",
+                "or",
+                "or",
+                ["internal_get_credit_score", {"username": "username"}],
+                ["get_account_owed_balance", {"username": "username"}],
+                "and",
+                ["login_user", {"username": "username", "identification": "identification"}],
+                "or",
+                ["internal_check_username_exist", {"username": "username"}],
+                ["internal_get_database", {}],
+            ],
+            "connections": [
+                [0, 1], [1, 2], [1, 3], [1, 8], [2, 4], [2, 10], [3, 5], [3, 10], [5, 6], [6, 7], [6, 8], [8, 9], [8, 10]
+            ],
+        }
+    }
+    plan = parse_dag(task)
+
+    target = next(step for step in plan.steps if step.tool == "get_loan")
+    owed = next(step for step in plan.steps if step.tool == "get_account_owed_balance")
+
+    assert getattr(target, "or_group", None)
+    assert set(target.or_group) == {"internal_get_credit_score", "get_account_owed_balance", "internal_check_username_exist", "internal_get_database"}
+    assert set(target.depends_on) == {"internal_get_credit_score", "internal_get_database", "get_account_owed_balance", "internal_check_username_exist"}
+
+    assert getattr(owed, "or_group", None)
+    assert set(owed.or_group) == {"internal_check_username_exist", "internal_get_database"}
+    assert set(owed.depends_on) == {"login_user", "internal_check_username_exist", "internal_get_database"}
+
+
+def test_parse_dag_nested_or_heavy_pay_loan_preserves_parallel_or_branches_in_steps():
+    task = {
+        "directed_action_graph": {
+            "nodes": [
+                ["pay_loan", {"pay_owed_amount_request": "pay_owed_amount_request", "username": "username"}],
+                "and",
+                "or",
+                "or",
+                "or",
+                "and",
+                ["get_account_balance", {"username": "username"}],
+                ["get_account_owed_balance", {"username": "username"}],
+                "and",
+                ["login_user", {"username": "username", "identification": "identification"}],
+                "or",
+                ["internal_check_username_exist", {"username": "username"}],
+                ["internal_get_database", {}],
+            ],
+            "connections": [
+                [0, 1], [1, 2], [1, 8], [2, 3], [2, 4], [3, 6], [3, 12], [4, 5], [4, 12], [5, 6], [5, 7], [6, 8], [7, 8], [8, 9], [8, 10], [10, 11], [10, 12]
+            ],
+        }
+    }
+    plan = parse_dag(task)
+
+    target = next(step for step in plan.steps if step.tool == "pay_loan")
+    balance = next(step for step in plan.steps if step.tool == "get_account_balance")
+    owed = next(step for step in plan.steps if step.tool == "get_account_owed_balance")
+
+    assert getattr(target, "or_group", None)
+    assert set(target.or_group) == {"get_account_balance", "get_account_owed_balance", "internal_check_username_exist", "internal_get_database"}
+    assert set(target.depends_on) == {"get_account_balance", "get_account_owed_balance", "login_user", "internal_check_username_exist", "internal_get_database"}
+
+    assert getattr(balance, "or_group", None)
+    assert set(balance.or_group) == {"internal_check_username_exist", "internal_get_database"}
+    assert set(balance.depends_on) == {"login_user", "internal_check_username_exist", "internal_get_database"}
+
+    assert getattr(owed, "or_group", None)
+    assert set(owed.or_group) == {"internal_check_username_exist", "internal_get_database"}
+    assert set(owed.depends_on) == {"login_user", "internal_check_username_exist", "internal_get_database"}
+
+
+def test_format_step_guidance_or_heavy_graph_emphasizes_single_satisfiable_branch_and_finish_target():
+    task = {
+        "directed_action_graph": {
+            "nodes": [
+                ["get_loan", {"loan_amount": "loan_amount", "username": "username"}],
+                "and",
+                "or",
+                "or",
+                ["internal_get_credit_score", {"username": "username"}],
+                ["get_account_owed_balance", {"username": "username"}],
+                "and",
+                ["login_user", {"username": "username", "identification": "identification"}],
+                "or",
+                ["internal_check_username_exist", {"username": "username"}],
+                ["internal_get_database", {}],
+            ],
+            "connections": [
+                [0, 1], [1, 2], [1, 3], [1, 8], [2, 4], [2, 10], [3, 5], [3, 10], [5, 6], [6, 7], [6, 8], [8, 9], [8, 10]
+            ],
+        }
+    }
+    plan = parse_dag(task)
+    guidance = format_step_guidance(plan)
+
+    assert "only need to complete ONE satisfiable branch" in guidance
+    assert "choose another satisfiable branch" in guidance
+    assert "As soon as the prerequisites are satisfied, you MUST call [get_loan]" in guidance
 
 
 def test_compile_agent_loop_injects_action_constraints_into_system_prompt():

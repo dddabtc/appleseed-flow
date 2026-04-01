@@ -15,6 +15,7 @@ class StepPlanEntry:
     required: bool
     depends_on: list[str]
     params: dict[str, Any]
+    or_group: list[str] | None = None
 
 
 @dataclass
@@ -242,30 +243,20 @@ def check_dirgraph_prerequisites(
     if ok:
         return True, ""
 
-    # Build set of already-called tool names for filtering
-    called_tool_names = set()
-    for entry in called_tools:
-        if isinstance(entry, tuple) and len(entry) == 2:
-            called_tool_names.add(entry[0])
-        elif isinstance(entry, str):
-            called_tool_names.add(entry)
-
-    # Deduplicate while preserving order, and filter out already-called tools
-    # so the message only shows truly missing prerequisites
+    # Deduplicate while preserving order.
+    # NOTE: do NOT filter by called tool name alone here. A zero-arg internal
+    # prerequisite like internal_get_database can already have been called once
+    # but still remain required for a different branch/path computation message.
+    # Filtering it out at message-construction time breaks downstream helpers in
+    # agent_loop that rely on prereq_msg / shortest path alignment to auto-exec
+    # zero-arg internals. Keep the full unsatisfied requirement list and let the
+    # parameter-aware dfs above decide what is actually still missing.
     seen: set[str] = set()
     unique_missing = []
     for t in missing:
         if t not in seen:
             seen.add(t)
-            # Extract tool name from formatted requirement like "login_user(username=username, ...)"
-            tool_base_name = t.split("(")[0].strip()
-            if tool_base_name not in called_tool_names:
-                unique_missing.append(t)
-
-    if not unique_missing:
-        # All listed tools were already called but subtrees aren't satisfied —
-        # fall back to showing the full missing list
-        unique_missing = list(dict.fromkeys(missing))
+            unique_missing.append(t)
 
     msg = f"需要先调用: {', '.join(unique_missing)}"
     return False, msg
@@ -337,6 +328,7 @@ def format_step_guidance(plan: StepPlan) -> str:
     if not plan.steps:
         return ""
 
+    has_or_group = any(step.__dict__.get("or_group") for step in plan.steps)
     lines = [f"To complete {plan.target_tool or 'this task'}, follow this order:"]
     for idx, step in enumerate(plan.steps, start=1):
         params = ", ".join(step.params.keys()) if step.params else "no arguments"
@@ -350,12 +342,20 @@ def format_step_guidance(plan: StepPlan) -> str:
             required_label = "required"
             deps_str = f" after {', '.join(step.depends_on)}" if step.depends_on else ""
         lines.append(f"{idx}. {step.tool} ({required_label}; params: {params}){deps_str}")
+
+    if has_or_group:
+        lines.append(
+            "IMPORTANT: When the graph shows alternative prerequisite branches, you only need to complete ONE satisfiable branch in that OR-group before moving on."
+        )
+        lines.append(
+            "If one branch fails, needs missing user information, or is ambiguous, choose another satisfiable branch instead of repeating the failed branch."
+        )
     lines.append(
         "Respect this order when you choose to use a tool."
     )
     lines.append(
         f"IMPORTANT: Completing authentication/prerequisite steps is NOT the same as "
-        f"completing the task. You MUST call [{plan.target_tool}] to finish."
+        f"completing the task. As soon as the prerequisites are satisfied, you MUST call [{plan.target_tool}] to finish."
     )
     return "\n".join(lines)
 
@@ -482,76 +482,66 @@ def _build_guidance_steps(nodes: list[Any], children: dict[int, list[int]]) -> l
     emitted: set[int] = set()
     steps: list[StepPlanEntry] = []
 
-    def walk(node_idx: int, optional: bool = False) -> list[str]:
-        """Walk subtree; returns list of tool names in traversal order."""
+    def _dedupe(items: list[str]) -> list[str]:
+        result: list[str] = []
+        for item in items:
+            if item not in result:
+                result.append(item)
+        return result
+
+    def _emit_tool(node_idx: int, depends_on: list[str], or_group: list[str] | None = None) -> str | None:
+        tool = _tool_name(nodes[node_idx]) if node_idx < len(nodes) else None
+        if not tool:
+            return None
+        if node_idx not in emitted:
+            steps.append(
+                StepPlanEntry(
+                    tool=tool,
+                    required=True,
+                    depends_on=_dedupe(depends_on),
+                    params=_tool_params(nodes[node_idx]),
+                    or_group=_dedupe(or_group) if or_group else None,
+                )
+            )
+            emitted.add(node_idx)
+        return tool
+
+    def walk(node_idx: int) -> tuple[list[str], list[str]]:
+        """Return (frontier_tools, or_frontier_tools) for this subtree."""
         if node_idx >= len(nodes):
-            return []
+            return [], []
         node = nodes[node_idx]
 
         if isinstance(node, str):
+            frontier_acc: list[str] = []
+            or_acc: list[str] = []
+            for child_idx in children.get(node_idx, []):
+                child_frontier, child_or = walk(child_idx)
+                frontier_acc.extend(child_frontier)
+                or_acc.extend(child_or)
+            frontier_acc = _dedupe(frontier_acc)
+            or_acc = _dedupe(or_acc)
             if node == "or":
-                branch_children = children.get(node_idx, [])
-                if not branch_children:
-                    return []
-                # Collect all OR branches (not just the first one)
-                or_tools: list[str] = []
-                for child_idx in branch_children:
-                    for t in walk(child_idx, optional=False):  # OR branches are required
-                        if t not in or_tools:
-                            or_tools.append(t)
-                return or_tools
+                return frontier_acc, frontier_acc
             if node == "and":
-                deps: list[str] = []
-                for child_idx in children.get(node_idx, []):
-                    for dep in walk(child_idx, optional=optional):
-                        if dep not in deps:
-                            deps.append(dep)
-                return deps
-            return []
+                return frontier_acc, or_acc
+            return [], []
 
-        tool = _tool_name(node)
-        if not tool:
-            return []
-
-        # Collect OR groups for this tool's children
-        or_group_tools: list[str] = []
         deps: list[str] = []
+        or_group_tools: list[str] = []
         for child_idx in children.get(node_idx, []):
+            child_frontier, child_or = walk(child_idx)
             child_node = nodes[child_idx] if child_idx < len(nodes) else None
             if child_node == "or":
-                # Collect all tools in this OR branch
-                branch_children = children.get(child_idx, [])
-                branch_tools: list[str] = []
-                for bc in branch_children:
-                    for t in walk(bc, optional=False):
-                        if t not in branch_tools:
-                            branch_tools.append(t)
-                # Mark them as an or_group
-                or_group_tools.extend(branch_tools)
-                for dep in branch_tools:
-                    if dep not in deps:
-                        deps.append(dep)
+                or_group_tools.extend(child_frontier)
             else:
-                for dep in walk(child_idx, optional=optional):
-                    if dep not in deps:
-                        deps.append(dep)
+                deps.extend(child_frontier)
+                or_group_tools.extend(child_or)
 
-        # CRITICAL 2: deduplicate by node_idx, not by tool name
-        if node_idx not in emitted:
-            entry = StepPlanEntry(
-                tool=tool,
-                required=True,  # All steps are required (OR means pick at least one)
-                depends_on=list(deps),
-                params=_tool_params(node),
-            )
-            # Attach or_group metadata if applicable
-            if or_group_tools:
-                entry.__dict__["or_group"] = or_group_tools  # type: ignore[attr-defined]
-            steps.append(entry)
-            emitted.add(node_idx)
-        return deps + [tool]
+        tool = _emit_tool(node_idx, deps, or_group_tools or None)
+        return ([tool] if tool else []), []
 
-    walk(0, optional=False)
+    walk(0)
     return steps
 
 

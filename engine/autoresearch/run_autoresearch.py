@@ -95,6 +95,7 @@ def main() -> None:
     api_key = args.api_key
     llm_model = args.model if api_key else f"ollama/{args.model}"
     llm_auth_env = "OPENAI_API_KEY" if api_key else ""
+    fallback_llm_auth_env = "OPENAI_API_KEY_FALLBACK" if args.fallback_api_base else ""
     pricing = LLMPricing(
         input_per_m_tokens=args.input_cost_per_m,
         output_per_m_tokens=args.output_cost_per_m,
@@ -146,6 +147,8 @@ def main() -> None:
         llm_url=llm_url,
         llm_model=llm_model,
         llm_auth_env=llm_auth_env,
+        fallback_llm_url=args.fallback_api_base,
+        fallback_llm_auth_env=fallback_llm_auth_env,
         think=args.think,
         max_cost_usd=args.max_cost_usd,
         pricing=pricing,

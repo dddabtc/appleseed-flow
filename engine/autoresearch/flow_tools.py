@@ -41,6 +41,8 @@ class AutoresearchRuntime:
     stop_after_phase: str | None
     evaluate_fn: Any
     llm_auth_env: str = ""
+    fallback_llm_url: str | None = ""
+    fallback_llm_auth_env: str = ""
     state: ExperimentState = field(init=False)
     active_round_result: RoundResult | None = field(default=None, init=False)
     active_hypothesis: dict[str, Any] | None = field(default=None, init=False)
@@ -668,6 +670,8 @@ class AutoresearchRuntime:
             "llm_url": self.llm_url,
             "llm_model": self.llm_model,
             "llm_auth_env": self.llm_auth_env,
+            "fallback_llm_url": self.fallback_llm_url,
+            "fallback_llm_auth_env": self.fallback_llm_auth_env,
             "think": self.think,
             "max_rounds": self.max_rounds,
             "experiment_id": f"R{round_num}",

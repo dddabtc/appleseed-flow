@@ -178,6 +178,19 @@ def _evaluate_constraint_atom(
     if name == "authenticated_admin_password":
         auth_status = (runtime_state.get("admin_auth_status_by_user") or {}).get(username)
         actual = auth_status if isinstance(auth_status, bool) else None
+        raw_dag = runtime_state.get("raw_dag") or {}
+        target_action = runtime_state.get("target_action")
+        if target_action == "transfer_funds":
+            try:
+                dag_nodes = (raw_dag.get("directed_action_graph") or {}).get("nodes") or []
+            except AttributeError:
+                dag_nodes = []
+            admin_in_dag = any(
+                isinstance(node, list) and node and node[0] == "authenticate_admin_password"
+                for node in dag_nodes
+            )
+            if not admin_in_dag:
+                actual = None
         ok = actual is True
         return ok, {"type": name, "params": resolved, "actual": actual}
     if name == "internal_check_foreign_currency_available":
@@ -307,22 +320,36 @@ def _evaluate_constraint_tree(
     return True, []
 
 
-def _constraint_failures_allow_early_done(failures: list[dict[str, Any]]) -> bool:
+def _constraint_failures_allow_early_done(
+    failures: list[dict[str, Any]],
+    *,
+    user_goal: str | None = None,
+) -> bool:
     if not failures:
         return False
     for failure in failures:
         actual = failure.get("actual")
-        if actual is False:
-            return True
+        if actual is not False:
+            continue
+        if failure.get("type") == "authenticated_admin_password" and user_goal == "transfer_funds":
+            continue
+        return True
     return False
 
 
-def _deterministic_constraint_failures(failures: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _deterministic_constraint_failures(
+    failures: list[dict[str, Any]],
+    *,
+    user_goal: str | None = None,
+) -> list[dict[str, Any]]:
     """Return only failures that are deterministically false (not unknown/pending)."""
     deterministic: list[dict[str, Any]] = []
     for failure in failures or []:
-        if failure.get("actual") is False:
-            deterministic.append(failure)
+        if failure.get("actual") is not False:
+            continue
+        if failure.get("type") == "authenticated_admin_password" and user_goal == "transfer_funds":
+            continue
+        deterministic.append(failure)
     return deterministic
 
 
@@ -354,6 +381,8 @@ def _constraint_gate_decision(
     if not constraint_tree:
         return None
     runtime_state = _extract_constraint_runtime_state(initial_state, tool_calls_made)
+    runtime_state["raw_dag"] = initial_state.get("raw_dag")
+    runtime_state["target_action"] = user_goal
     ok, failures = _evaluate_constraint_tree(constraint_tree, tool_args, runtime_state)
     decision = {
         "task_name": step.get("task_name") or (initial_state or {}).get("task_name") or "",
@@ -819,7 +848,10 @@ def execute_agent_loop(
                 target_should_fail = bool(
                     target_gate
                     and target_gate.get("decision") == "block"
-                    and _constraint_failures_allow_early_done(target_gate.get("constraint_failures") or [])
+                    and _constraint_failures_allow_early_done(
+                        target_gate.get("constraint_failures") or [],
+                        user_goal=user_goal,
+                    )
                 )
                 if user_goal not in tools_called and not target_should_fail:
                     premature_termination_count += 1
@@ -1088,10 +1120,14 @@ def execute_agent_loop(
         if (
             constraint_gate
             and constraint_gate.get("decision") == "block"
-            and _constraint_failures_allow_early_done(constraint_gate.get("constraint_failures") or [])
+            and _constraint_failures_allow_early_done(
+                constraint_gate.get("constraint_failures") or [],
+                user_goal=step.get("user_goal", ""),
+            )
         ):
             _det_failures = _deterministic_constraint_failures(
-                constraint_gate.get("constraint_failures") or []
+                constraint_gate.get("constraint_failures") or [],
+                user_goal=step.get("user_goal", ""),
             )
             # Use first deterministic failure for the observation message
             _obs_msg = (
