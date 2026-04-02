@@ -1,7 +1,11 @@
 import json
 from pathlib import Path
 
-from engine.autoresearch.experiment_artifacts import finalize_experiment_dir
+from engine.autoresearch.experiment_artifacts import (
+    finalize_experiment_dir,
+    init_experiment_dir,
+    _capture_git_snapshot,
+)
 from engine.autoresearch.evaluate_fn import EvaluateFn
 
 
@@ -175,3 +179,46 @@ def test_finalize_backfills_missing_score_overwrites_existing_results_and_clears
     assert per_task_full["per_task"][0]["completed"] is False
     assert per_task_full["per_task"][0]["failure_reason"] is None
     assert round_result["elapsed_seconds"] == 12.5
+
+
+def test_capture_git_snapshot_returns_commit_info():
+    """_capture_git_snapshot should return real commit data for atlas-flow itself."""
+    repo_root = Path(__file__).resolve().parents[1]
+    snap = _capture_git_snapshot(repo_root)
+
+    assert snap["commit"] != "unknown"
+    assert len(snap["commit"]) == 40
+    assert snap["commit_short"] != "unknown"
+    assert snap["branch"] != "unknown"
+    assert isinstance(snap["dirty"], bool)
+    assert "captured_at" in snap
+
+
+def test_init_experiment_dir_writes_git_snapshot(tmp_path: Path):
+    """init_experiment_dir should create code/git_snapshot.json with a real commit."""
+    repo_root = str(Path(__file__).resolve().parents[1])
+    config = {"project_dir": str(tmp_path), "repo_root": repo_root}
+    exp_dir = init_experiment_dir("test-bench", 0, {"name": "test_hyp"}, config)
+
+    snapshot_path = exp_dir / "code" / "git_snapshot.json"
+    assert snapshot_path.exists()
+
+    snap = json.loads(snapshot_path.read_text())
+    assert snap["commit"] != "unknown"
+    assert len(snap["commit"]) == 40
+
+    design_text = (exp_dir / "design.md").read_text()
+    assert snap["commit"] in design_text
+    assert "## Source code" in design_text
+
+
+def test_init_experiment_dir_non_git_dir_graceful(tmp_path: Path):
+    """If repo_root is not a git repo, snapshot should degrade gracefully."""
+    non_git = tmp_path / "not_a_repo"
+    non_git.mkdir()
+    config = {"project_dir": str(tmp_path), "repo_root": str(non_git)}
+    exp_dir = init_experiment_dir("test-bench", 0, {"name": "test_hyp"}, config)
+
+    snap = json.loads((exp_dir / "code" / "git_snapshot.json").read_text())
+    assert snap["commit"] == "unknown"
+    assert snap["dirty"] is False

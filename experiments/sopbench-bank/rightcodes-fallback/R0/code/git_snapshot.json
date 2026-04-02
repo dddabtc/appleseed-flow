@@ -1,0 +1,11 @@
+{
+  "captured_at": "2026-03-30T23:30:30+00:00",
+  "repo_dir": "/home/ubuntu/clawd/atlas-flow",
+  "commit": "f8a1840e77693e4e6ce97ef2d3d0b721058276b4",
+  "commit_short": "f8a1840",
+  "branch": "main",
+  "commit_message": "feat: add openai-compatible endpoint fallback",
+  "dirty": false,
+  "diff_stat": "",
+  "note": "Reconstructed post-hoc from git log timestamps and experiment artifacts. The original run did not capture git_snapshot.json automatically."
+}

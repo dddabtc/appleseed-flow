@@ -11,6 +11,41 @@ from pathlib import Path
 from typing import Any
 
 
+def _capture_git_snapshot(repo_dir: str | Path | None = None) -> dict[str, Any]:
+    """Capture the exact git state at this moment for reproducibility.
+
+    Returns commit hash (fixed string), branch, dirty flag, and diff_stat.
+    Saved to ``code/git_snapshot.json`` so future readers know exactly which
+    code produced the experiment results — no dynamic ``$(git ...)`` needed.
+    """
+    repo_dir = str(Path(repo_dir).resolve()) if repo_dir else "."
+    snapshot: dict[str, Any] = {
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "repo_dir": repo_dir,
+    }
+
+    def _git(*args: str) -> str | None:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", repo_dir, *args],
+                capture_output=True, text=True, check=False, timeout=10,
+            )
+            return proc.stdout.strip() if proc.returncode == 0 else None
+        except Exception:
+            return None
+
+    snapshot["commit"] = _git("rev-parse", "HEAD") or "unknown"
+    snapshot["commit_short"] = _git("rev-parse", "--short", "HEAD") or "unknown"
+    snapshot["branch"] = _git("rev-parse", "--abbrev-ref", "HEAD") or "unknown"
+    snapshot["commit_message"] = _git("log", "-1", "--format=%s") or ""
+
+    diff_stat = _git("diff", "--stat", "HEAD")
+    snapshot["dirty"] = bool(diff_stat)
+    snapshot["diff_stat"] = diff_stat or ""
+
+    return snapshot
+
+
 def init_experiment_dir(
     benchmark: str,
     round_id: int,
@@ -40,8 +75,18 @@ def init_experiment_dir(
     for name in ("scripts", "results", "logs", "code"):
         (exp_dir / name).mkdir(exist_ok=True)
 
+    # Capture git snapshot at round start for provenance tracking
+    repo_root = config.get("repo_root") or str(Path(__file__).resolve().parents[2])
+    git_snapshot = _capture_git_snapshot(repo_root)
+    _write_if_missing(
+        exp_dir / "code" / "git_snapshot.json",
+        json.dumps(git_snapshot, ensure_ascii=False, indent=2) + "\n",
+    )
+    if git_snapshot.get("dirty"):
+        _save_working_tree_patch(exp_dir, repo_root)
+
     _write_if_missing(exp_dir / "plan.md", _render_plan(benchmark, round_id, hypothesis or {}, config))
-    _write_if_missing(exp_dir / "design.md", _render_design(hypothesis or {}))
+    _write_if_missing(exp_dir / "design.md", _render_design(hypothesis or {}, git_snapshot))
     _write_if_missing(exp_dir / "thoughts.md", _render_thoughts({}, {}))
     _write_if_missing(exp_dir / "report.md", _render_report({}, {}))
     _write_if_missing(exp_dir / "current_status.md", _render_status("running", hypothesis or {}, config))
@@ -176,9 +221,19 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
     auth_env = config.get("llm_auth_env") or "API_KEY"
     api_key_line = None
     if config.get("llm_url"):
-        api_key_line = f"  --api-key \"${{{auth_env}:?Set {auth_env} env var}}\" \\" 
+        api_key_line = f"  --api-key \"${{{auth_env}:?Set {auth_env} env var}}\" \\"
     fallback_api_base = config.get("fallback_llm_url") or config.get("fallback_api_base") or ""
     fallback_api_key_env = config.get("fallback_llm_auth_env") or auth_env
+
+    # Read baked commit hash from git_snapshot.json if available
+    git_commit = "unknown"
+    git_snapshot_path = exp_dir / "code" / "git_snapshot.json"
+    if git_snapshot_path.exists():
+        try:
+            snap = json.loads(git_snapshot_path.read_text(encoding="utf-8"))
+            git_commit = snap.get("commit_short") or snap.get("commit", "unknown")
+        except Exception:
+            pass
 
     lines = [
         "#!/usr/bin/env bash",
@@ -188,7 +243,7 @@ def _materialize_script(exp_dir: Path, script_path: str | Path | None, results: 
         f"# Generated at {datetime.now(timezone.utc).isoformat()}",
         f"# Project dir: {config.get('project_dir', '')}",
         f"# Benchmark: {config.get('benchmark', '')}",
-        f"# Git commit: $(git -C '{config.get('project_dir', '.')}' rev-parse --short HEAD 2>/dev/null || echo unknown)",
+        f"# Git commit: {git_commit}",
         "",
         "export PYTHONPATH='${PYTHONPATH:-" + str(config.get("project_dir", ".")) + "}'",
         "",
@@ -235,17 +290,38 @@ def _materialize_logs(exp_dir: Path, log_path: str | Path | None, results: dict[
         handle.write("\n")
 
 
+def _save_working_tree_patch(exp_dir: Path, repo_dir: str | Path) -> None:
+    """Save the full working-tree diff to ``code/working_tree.patch``."""
+    target = exp_dir / "code" / "working_tree.patch"
+    if target.exists():
+        return
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_dir), "diff", "--binary", "HEAD"],
+            capture_output=True, text=True, check=False, timeout=30,
+        )
+        diff_text = proc.stdout if proc.returncode == 0 else ""
+    except Exception as exc:
+        diff_text = f"# git diff unavailable: {exc}\n"
+    if not diff_text.strip():
+        diff_text = "# No working-tree diff detected.\n"
+    target.write_text(diff_text, encoding="utf-8")
+
+
 def _materialize_patch(exp_dir: Path, results: dict[str, Any]) -> None:
     target = exp_dir / "code" / "changes.patch"
     if target.exists():
         return
-    project_dir = Path((results.get("config", {}) or {}).get("project_dir", ".")).resolve()
+    config = results.get("config", {}) or {}
+    repo_dir = config.get("repo_root") or config.get("project_dir", ".")
+    repo_dir = str(Path(repo_dir).resolve())
     try:
         proc = subprocess.run(
-            ["git", "-C", str(project_dir), "diff", "--binary", "HEAD"],
+            ["git", "-C", repo_dir, "diff", "--binary", "HEAD"],
             capture_output=True,
             text=True,
             check=False,
+            timeout=30,
         )
         diff_text = proc.stdout if proc.returncode == 0 else ""
     except Exception as exc:
@@ -274,12 +350,25 @@ def _render_plan(benchmark: str, round_id: int, hypothesis: dict[str, Any], conf
     ])
 
 
-def _render_design(hypothesis: dict[str, Any]) -> str:
+def _render_design(hypothesis: dict[str, Any], git_snapshot: dict[str, Any] | None = None) -> str:
     modifications = hypothesis.get("modifications", {})
+    git_snapshot = git_snapshot or {}
+    commit = git_snapshot.get("commit", "unknown")
+    commit_short = git_snapshot.get("commit_short", "unknown")
+    branch = git_snapshot.get("branch", "unknown")
+    dirty = git_snapshot.get("dirty", False)
+    dirty_marker = " (dirty)" if dirty else ""
+
     return "\n".join([
         f"# Design — {hypothesis.get('name', 'unknown')}",
         "",
         f"{hypothesis.get('description', '')}",
+        "",
+        "## Source code",
+        f"- Commit: {commit}{dirty_marker}",
+        f"- Short: {commit_short}",
+        f"- Branch: {branch}",
+        *(["- NOTE: working tree had uncommitted changes; see code/working_tree.patch"] if dirty else []),
         "",
         "## Modifications",
         "```json",
