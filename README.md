@@ -21,6 +21,37 @@
 
 Step-level flow execution engine for AI agents — making LLMs follow fixed procedures (SOPs) reliably.
 
+## Open On Another Computer (Mac / Cloud)
+
+### One-command setup on macOS
+
+```bash
+git clone <atlas-flow-repo-url>
+cd atlas-flow
+bash scripts/bootstrap_mac.sh
+```
+
+What this does:
+- Creates `.venv`
+- Installs `requirements.txt`
+- Optionally clones sibling `../practical-autoresearch` if `PRACTICAL_AUTORESEARCH_REPO` is set
+- Opens `atlas-workspace.code-workspace` in Cursor
+
+Optional auto-clone for the second repo:
+
+```bash
+export PRACTICAL_AUTORESEARCH_REPO="<practical-autoresearch-repo-url>"
+bash scripts/bootstrap_mac.sh
+```
+
+### Cloud workspace (Codespaces)
+
+This repo includes `.devcontainer/devcontainer.json`. In GitHub:
+1. Open the repo page
+2. Click **Code** -> **Codespaces** -> **Create codespace on main**
+3. Wait for container setup to finish
+4. Open in Cursor or VS Code (environment is pre-provisioned)
+
 ## Project Structure
 
 ```text

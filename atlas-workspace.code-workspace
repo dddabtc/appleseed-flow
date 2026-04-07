@@ -1,0 +1,28 @@
+{
+  "folders": [
+    {
+      "name": "atlas-flow",
+      "path": "."
+    },
+    {
+      "name": "practical-autoresearch",
+      "path": "../practical-autoresearch"
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder:atlas-flow}/.venv/bin/python",
+    "python.terminal.activateEnvironment": true,
+    "files.exclude": {
+      "**/.venv": true,
+      "**/__pycache__": true,
+      "**/.pytest_cache": true
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "ms-python.python",
+      "ms-python.vscode-pylance",
+      "ms-toolsai.jupyter"
+    ]
+  }
+}

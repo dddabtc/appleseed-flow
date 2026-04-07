@@ -11,7 +11,7 @@ targeted prompt changes.
 - Message: feat: add openai-compatible endpoint fallback
 - Repo: /home/ubuntu/clawd/atlas-flow
 - Run date: 2026-03-30 ~23:30 UTC
-- NOTE: git_snapshot.json reconstructed post-hoc; see code/REPRODUCE.md for full details
+- NOTE: git_snapshot.json reconstructed post-hoc; see REPRODUCE.md in this round root for full details
 
 ## Run configuration
 
