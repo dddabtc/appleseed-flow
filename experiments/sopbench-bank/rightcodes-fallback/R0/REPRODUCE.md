@@ -60,7 +60,7 @@ Use the dedicated example (single endpoint, no fallback — matches this origina
 
 - Script: `practical-autoresearch/experiment-mcp/examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py`
 - Base config: `configs/sopbench-bank.yaml` (full-134 telescope)
-- Set `RIGHT_CODES_API_KEY` or `API_KEY`; optional `RIGHT_CODES_API_BASE` (default `https://www.right.codes/codex/v1`)
+- Optional: `RIGHT_CODES_API_KEY` or `API_KEY` (overrides built-in default in example 07); optional `RIGHT_CODES_API_BASE` (default `https://www.right.codes/codex/v1`)
 - Set `ATLAS_FLOW_ROOT` to this repo; set `ATLAS_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval
 
 **On `main` (default):** use a current atlas-flow checkout; no special branch is required.
@@ -70,7 +70,7 @@ cd /path/to/atlas-flow && git checkout main && git pull
 cd /path/to/practical-autoresearch/experiment-mcp
 export ATLAS_FLOW_ROOT=/path/to/atlas-flow
 export ATLAS_SOPBENCH_PATH=/path/to/SOPBench
-export RIGHT_CODES_API_KEY="your-key"
+# Optional: export RIGHT_CODES_API_KEY="..." to override the script default
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --dry
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py
 ```
