@@ -56,30 +56,32 @@ python -m engine.autoresearch.run_autoresearch \
 
 ## Reproduction via practical-autoresearch (experiment-mcp)
 
-Use the dedicated example (single endpoint, no fallback — matches this original run):
+Script: `practical-autoresearch/experiment-mcp/examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py`
 
-- Script: `practical-autoresearch/experiment-mcp/examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py`
-- Base config: `configs/sopbench-bank.yaml` (full-134 telescope)
-- Optional: `RIGHT_CODES_API_KEY` or `API_KEY` (overrides built-in default in example 07); optional `RIGHT_CODES_API_BASE` (default `https://www.right.codes/codex/v1`)
-- Set `ATLAS_FLOW_ROOT` to this repo; set `ATLAS_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval
+- Base config: `configs/sopbench-bank.yaml` (full-134 telescope).
+- **Primary + apiport fallback** on the inner runner (built-in defaults; override with `RIGHT_CODES_API_KEY` / `API_KEY`, `FALLBACK_API_KEY` / `APIPORT_API_KEY`, and optional `*_API_BASE` vars).
+- **Default:** multi-round **autoresearch optimization** (`--max-rounds 20` inner); long, expensive. For a **single-round** pass closer to this doc’s original CLI, add **`--repro-single-round`**.
+- Set `ATLAS_FLOW_ROOT` to this repo; set `ATLAS_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval.
 
-**On `main` (default):** use a current atlas-flow checkout; no special branch is required.
+**On `main`:** use a current atlas-flow checkout; no special branch is required.
 
 ```bash
 cd /path/to/atlas-flow && git checkout main && git pull
 cd /path/to/practical-autoresearch/experiment-mcp
 export ATLAS_FLOW_ROOT=/path/to/atlas-flow
 export ATLAS_SOPBENCH_PATH=/path/to/SOPBench
-# Optional: export RIGHT_CODES_API_KEY="..." to override the script default
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --dry
+# Full optimization (default):
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py
+# Single inner round (closer to original one-shot 96% style):
+PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --repro-single-round
 ```
 
 The script prints `ATLAS_FLOW_BRANCH` / `ATLAS_FLOW_HEAD` so the run is tied to the exact commit you used.
 
 **Optional (historical bit-parity only):** `cd $ATLAS_FLOW_ROOT && git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4` before running.
 
-Example **06** (`06_rerun_full134_rightcodes_fallback.py`) uses **primary + fallback** from YAML; that is a different setup than the original 96% single-provider run.
+Example **06** loads credentials from YAML; example **07** embeds the same **right.codes + apiport** pattern with flags for optimization vs single-round repro.
 
 ## Reproduction on Windows (PowerShell)
 
