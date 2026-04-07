@@ -1,0 +1,11 @@
+{
+  "experiment_name": "local-mcp-check-20260401-141057",
+  "round_dir": "R0",
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 1.0,
+    "full": 1.0
+  },
+  "final_score": 1.0,
+  "stopped_at": "full"
+}

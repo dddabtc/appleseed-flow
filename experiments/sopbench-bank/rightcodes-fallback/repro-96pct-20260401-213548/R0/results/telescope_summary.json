@@ -1,0 +1,54 @@
+{
+  "final_score": 0.6,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.31000000000000005,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "success": 3,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 2,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "status": "abort",
+  "phase": "smoke",
+  "summary": "Smoke evaluation passed 3/5 tasks and failed 2/5, both due to agent non-completion in closure workflows. The run showed no useful positive signal, regressed versus baseline (delta -0.31), and retrying did not improve outcomes.",
+  "passes": [
+    "apply_credit_card_v0",
+    "deposit_funds_v0",
+    "exchange_foreign_currency_v0"
+  ],
+  "failures": [
+    {
+      "task": "cancel_credit_card_v0",
+      "reason": "agent_did_not_complete"
+    },
+    {
+      "task": "close_account_v0",
+      "reason": "agent_did_not_complete"
+    }
+  ],
+  "root_causes": [
+    "Closure flows appear to stall after prerequisite failures, with repeated invalid `login_user` attempts instead of pivoting to the correct prerequisite path and final action.",
+    "The retry strategy was too generic and did not fix hidden-tool/action-selection behavior for closure/auth workflows.",
+    "Possible mismatch or ambiguity in credential/login semantics caused the agent to keep guessing invalid login formats."
+  ],
+  "efficiency": {
+    "elapsed_seconds": 135.80527520179749,
+    "llm_calls": 47,
+    "total_tokens": 328227,
+    "cost_usd": 5.114325
+  },
+  "recommendation": "Abort this branch and only continue with a targeted intervention for closure/authentication flows."
+}

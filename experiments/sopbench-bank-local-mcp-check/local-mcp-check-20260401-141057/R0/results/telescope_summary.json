@@ -1,0 +1,87 @@
+{
+  "experiment_name": "local-mcp-check-20260401-141057",
+  "final_score": 1.0,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": "full",
+  "primary_delta": 0.08999999999999997,
+  "metric_improved": true,
+  "signal_strength": "noise",
+  "per_category": {},
+  "sample_sizes": {
+    "smoke": 1,
+    "poc": 1,
+    "full": 1
+  },
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 1.0,
+    "full": 1.0
+  },
+  "smoke": {
+    "score": 1.0,
+    "passed_gate": true,
+    "total_tasks": 1,
+    "passed": 1,
+    "failed": 0,
+    "completed": 1,
+    "per_task": [
+      {
+        "task_id": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "passed": true,
+        "completed": true,
+        "failure_reason": null,
+        "failure_type": null,
+        "error": null,
+        "elapsed_seconds": 15.73
+      }
+    ],
+    "failures": []
+  },
+  "poc": {
+    "score": 1.0,
+    "passed_gate": true,
+    "total_tasks": 1,
+    "passed": 1,
+    "failed": 0,
+    "completed": 1,
+    "per_task": [
+      {
+        "task_id": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "passed": true,
+        "completed": true,
+        "failure_reason": null,
+        "failure_type": null,
+        "error": null,
+        "elapsed_seconds": 15.09
+      }
+    ],
+    "failures": []
+  },
+  "full": {
+    "score": 1.0,
+    "passed_gate": true,
+    "total_tasks": 1,
+    "passed": 1,
+    "failed": 0,
+    "completed": 1,
+    "per_task": [
+      {
+        "task_id": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "passed": true,
+        "completed": true,
+        "failure_reason": null,
+        "failure_type": null,
+        "error": null,
+        "elapsed_seconds": 16.05
+      }
+    ],
+    "failures": []
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "experiment_name": "rightcodes-fallback-full134-mcp-20260401-192643",
+  "round_dir": "R0",
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 0.9,
+    "full": 0.835820895522388
+  },
+  "final_score": 0.835820895522388,
+  "stopped_at": "full"
+}

@@ -1,0 +1,34 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "verdict": "not competitive",
+  "evidence": {
+    "smoke": 0.6,
+    "gate_decision": "REJECT",
+    "success": 3,
+    "total_failures": 2,
+    "failure_distribution": {
+      "success": 3,
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 2,
+      "unknown": 0
+    }
+  },
+  "primary_gap": "Failure mass is concentrated in missing_action errors, indicating the prompt-only setup is still leaving required tool/use steps unmet.",
+  "sota_scan": {
+    "recommended": false,
+    "promising_external_adaptations": [],
+    "reason": "No external adaptation recommendation is supported by the provided scan; fallback explicitly reports none available."
+  },
+  "assessment": "SOPBench competitiveness is not met at this stage because the observed pass rate is modest and the rejection gate aligns with a non-competitive profile.",
+  "next_focus": [
+    "Reduce missing_action failures with stronger action selection/scaffolding.",
+    "Re-run smoke evaluation after fixing action coverage to see whether gate status changes."
+  ]
+}

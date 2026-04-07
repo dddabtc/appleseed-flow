@@ -1,0 +1,19 @@
+# Deployable Configuration Artifact
+# Experiment: local-mcp-check-20260401-141057
+# Score: 1.0000
+# Baseline: 0.9100
+# Delta: +0.0900
+# Verdict: PENDING_REVIEW
+
+# Apply this config to reproduce the experiment result
+
+hypothesis: |
+  Local smoke: verify MCP + atlas-flow subprocess on this machine.
+
+approach: |
+  Single-task smoke config; minimal scope.
+
+parameters:
+
+# Variance note: LLM-based experiments have inherent variance.
+# Expect ±5-10% score variation across runs.

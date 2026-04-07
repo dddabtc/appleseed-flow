@@ -1,0 +1,38 @@
+{
+  "apply_credit_card_v0": {
+    "task_id": "apply_credit_card_v0",
+    "label": "apply_credit_card_v0",
+    "task_name": "apply_credit_card",
+    "variant": 0,
+    "passed": true,
+    "completed": true,
+    "failure_reason": null,
+    "error": null,
+    "error_type": null,
+    "elapsed_seconds": 13.22,
+    "steps_taken": 5,
+    "status": "completed",
+    "llm_usage": {
+      "calls": 5,
+      "prompt_tokens": 32821,
+      "completion_tokens": 296,
+      "total_tokens": 33117,
+      "cost_usd": 0.514515
+    },
+    "outcome": {
+      "agent_completed": true,
+      "no_tool_call_error": true,
+      "constraint_not_violated": true,
+      "database_match": true,
+      "action_called_correctly": true,
+      "dirgraph_satisfied": true,
+      "action_successfully_called": true,
+      "action_should_succeed": true,
+      "action_succeeded": true,
+      "action_correct": true,
+      "passed": true,
+      "success": true,
+      "failure_reason": null
+    }
+  }
+}

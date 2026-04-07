@@ -1,0 +1,13 @@
+{
+  "baseline_score": 0.91,
+  "current_score": 0.835820895522388,
+  "improvement": -0.074179104477612,
+  "total_rounds": 1,
+  "accepts": 0,
+  "rejects": 1,
+  "explores": 0,
+  "pending_reviews": 0,
+  "elapsed_total": 3513.6473759000073,
+  "total_cost_usd": 0.13972,
+  "verdict": "REJECT"
+}

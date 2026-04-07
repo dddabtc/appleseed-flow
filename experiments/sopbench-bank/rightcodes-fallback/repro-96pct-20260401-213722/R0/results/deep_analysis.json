@@ -1,0 +1,136 @@
+{
+  "question_1_metric_movement": "Primary delta was +0.0378.",
+  "question_2_failure_modes": "Top failures: {'success': 127, 'constraint_violation': 0, 'dag_violation': 3, 'ordering_violation': 0, 'action_call_error': 1, 'missing_action': 3, 'unknown': 0}.",
+  "question_3_hypothesis_support": "Partial support.",
+  "question_4_regression_and_risk": "Regression risk remains in the dominant failure categories.",
+  "question_5_next_action": "Refine prompt and tool-use guidance before scaling further.",
+  "signal_strength": "strong",
+  "recommended_next_move": "accept",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "question_1": {
+    "prompt": "What changed in the core metric, and how strong is the evaluation signal?",
+    "answer": {
+      "metric": "final_score",
+      "baseline_inferred": 0.91,
+      "final": 0.9477611940298507,
+      "absolute_delta": 0.037761194029850675,
+      "relative_delta_vs_baseline": 0.04149581761522052,
+      "signal_strength": "strong",
+      "interpretation": "The score improved meaningfully from the inferred baseline to 0.9478, and the signal is strong because all three phases completed, with perfect smoke and PoC performance and a high full-suite score."
+    }
+  },
+  "question_2": {
+    "prompt": "What failure modes remain, and how concentrated are they?",
+    "answer": {
+      "total_failures": 7,
+      "total_full_tasks": 134,
+      "failure_rate": 0.05223880597014925,
+      "distribution": {
+        "dag_violation": 3,
+        "missing_action": 3,
+        "action_call_error": 1,
+        "constraint_violation": 0,
+        "ordering_violation": 0,
+        "unknown": 0
+      },
+      "concentration": {
+        "top_two_categories": [
+          "dag_violation",
+          "missing_action"
+        ],
+        "top_two_share_of_failures": 0.8571428571428571
+      },
+      "interpretation": "Residual failures are sparse and highly concentrated: 6 of 7 failures come from DAG coverage and missing-action issues, indicating execution-planning gaps rather than broad reliability or safety problems."
+    }
+  },
+  "question_3": {
+    "prompt": "Does the evidence support the hypothesis that the system is ready to scale?",
+    "answer": {
+      "supported": true,
+      "confidence": "moderately high",
+      "evidence_for": [
+        "100% pass rate in smoke",
+        "100% pass rate in PoC",
+        "0 constraint violations across the run",
+        "Strong full-suite score of 0.9478",
+        "Recommendation in the evaluation output is 'scale'"
+      ],
+      "evidence_against": [
+        "Failures cluster in reasoning-heavy multi-constraint workflows",
+        "Some long-horizon tasks end in non-completion",
+        "One malformed authentication/action-call case remains"
+      ],
+      "interpretation": "Yes, the evidence supports scaling, but as a controlled scale-up. The system is broadly reliable and safety-compliant, while the remaining issues are narrow enough to address with targeted fixes rather than requiring a hold."
+    }
+  },
+  "question_4": {
+    "prompt": "What are the main regression and operational risks if scaled now?",
+    "answer": {
+      "risk_level": "moderate",
+      "primary_risks": [
+        {
+          "risk": "DAG branch coverage failures in multi-constraint workflows",
+          "evidence": "3 dag_violation failures; explicitly named as the main residual issue"
+        },
+        {
+          "risk": "Non-completion or stalling on long-horizon tasks",
+          "evidence": "3 missing_action failures and note that some long-horizon tasks end in non-completion"
+        },
+        {
+          "risk": "Structured auth/schema handling edge cases",
+          "evidence": "1 action_call_error and recommendation to tighten identification/schema handling"
+        },
+        {
+          "risk": "Cost and latency inefficiency",
+          "evidence": "Evaluation notes high prompt/token overhead and redundant tool calls"
+        }
+      ],
+      "safety_risk": "low",
+      "why": "There were 0 constraint violations and 0 ordering violations, so scale risk is driven more by completion and orchestration quality than by unsafe behavior."
+    }
+  },
+  "question_5": {
+    "prompt": "What should be done next, in priority order?",
+    "answer": {
+      "recommended_next_move": "scale_with_targeted_fixes",
+      "priority_actions": [
+        {
+          "priority": 1,
+          "action": "Enforce explicit DAG branch coverage checks before action execution",
+          "why": "This addresses the largest identified reasoning/planning failure cluster."
+        },
+        {
+          "priority": 2,
+          "action": "Add loop and non-completion guardrails for multi-step eligibility and long-horizon tasks",
+          "why": "This directly targets the missing-action/non-completion pattern."
+        },
+        {
+          "priority": 3,
+          "action": "Tighten structured authentication and schema-validation handling",
+          "why": "This should eliminate the malformed action-call/auth edge case."
+        },
+        {
+          "priority": 4,
+          "action": "Reduce redundant tool calls and broad reads",
+          "why": "This improves cost and latency before broader deployment."
+        },
+        {
+          "priority": 5,
+          "action": "Focus regression testing on get_loan, set_safety_box, and transfer_funds complex variants",
+          "why": "These are explicitly named as the highest-priority failure targets."
+        }
+      ],
+      "decision": "Proceed with scaling, but gate broader rollout on fixes and targeted regression coverage for the known failure modes."
+    }
+  },
+  "overall_assessment": {
+    "verdict": "Strong evaluation; ready to scale with targeted fixes.",
+    "final_score": 0.9477611940298507,
+    "phases_completed": [
+      "smoke",
+      "poc",
+      "full"
+    ],
+    "signal_strength": "strong"
+  }
+}

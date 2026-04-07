@@ -1,0 +1,11 @@
+{
+  "baseline_score": 0.91,
+  "current_score": 0.9477611940298507,
+  "improvement": 0.037761194029850675,
+  "total_rounds": 1,
+  "accepts": 1,
+  "rejects": 0,
+  "explores": 0,
+  "elapsed_total": 3171.6000361442566,
+  "total_cost_usd": 103.974315
+}

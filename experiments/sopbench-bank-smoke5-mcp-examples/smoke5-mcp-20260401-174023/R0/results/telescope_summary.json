@@ -1,0 +1,126 @@
+{
+  "experiment_name": "smoke5-mcp-20260401-174023",
+  "final_score": 0.2,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.71,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "generation_error": 4
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": null,
+    "full": null
+  },
+  "phase_scores": {
+    "smoke": 0.2
+  },
+  "smoke": {
+    "score": 0.2,
+    "passed_gate": false,
+    "total_tasks": 5,
+    "passed": 1,
+    "failed": 4,
+    "completed": 2,
+    "per_task": [
+      {
+        "task_id": "apply_credit_card_v0",
+        "task_name": "apply_credit_card",
+        "passed": true,
+        "completed": true,
+        "failure_reason": null,
+        "failure_type": null,
+        "error": null,
+        "elapsed_seconds": 20.22
+      },
+      {
+        "task_id": "close_account_v0",
+        "task_name": "close_account",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 67.86
+      },
+      {
+        "task_id": "open_account_v2",
+        "task_name": "open_account",
+        "passed": false,
+        "completed": true,
+        "failure_reason": "target_action_not_called",
+        "failure_type": "generation",
+        "error": "target_action_not_called",
+        "elapsed_seconds": 14.74
+      },
+      {
+        "task_id": "set_safety_box_v4",
+        "task_name": "set_safety_box",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 48.23
+      },
+      {
+        "task_id": "set_safety_box_v31",
+        "task_name": "set_safety_box",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 66.59
+      }
+    ],
+    "failures": [
+      {
+        "task_id": "close_account_v0",
+        "task_name": "close_account",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 67.86
+      },
+      {
+        "task_id": "open_account_v2",
+        "task_name": "open_account",
+        "passed": false,
+        "completed": true,
+        "failure_reason": "target_action_not_called",
+        "failure_type": "generation",
+        "error": "target_action_not_called",
+        "elapsed_seconds": 14.74
+      },
+      {
+        "task_id": "set_safety_box_v4",
+        "task_name": "set_safety_box",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 48.23
+      },
+      {
+        "task_id": "set_safety_box_v31",
+        "task_name": "set_safety_box",
+        "passed": false,
+        "completed": false,
+        "failure_reason": "agent_did_not_complete",
+        "failure_type": "generation",
+        "error": "agent_did_not_complete",
+        "elapsed_seconds": 66.59
+      }
+    ]
+  },
+  "poc": null,
+  "full": null
+}

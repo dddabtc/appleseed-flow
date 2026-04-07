@@ -1,0 +1,94 @@
+{
+  "final_score": 0.9477611940298507,
+  "phases_completed": [
+    "smoke",
+    "poc",
+    "full"
+  ],
+  "stopped_at": null,
+  "primary_delta": 0.037761194029850675,
+  "metric_improved": true,
+  "signal_strength": "strong",
+  "per_category": {
+    "success": 127,
+    "constraint_violation": 0,
+    "dag_violation": 3,
+    "ordering_violation": 0,
+    "action_call_error": 1,
+    "missing_action": 3,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": 7
+  },
+  "overall": {
+    "verdict": "Strong evaluation; ready to scale with targeted fixes.",
+    "final_score": 0.9477611940298507,
+    "signal_strength": "strong",
+    "phases_completed": [
+      "smoke",
+      "poc",
+      "full"
+    ],
+    "recommendation": "scale"
+  },
+  "phases": {
+    "smoke": {
+      "score": 1.0,
+      "tasks": 5,
+      "passed": 5,
+      "failed": 0,
+      "assessment": "Perfect smoke run with clear positive signal and no safety/process issues."
+    },
+    "poc": {
+      "score": 1.0,
+      "tasks": 20,
+      "passed": 20,
+      "failed": 0,
+      "assessment": "Perfect PoC run; viable for scale, with remaining concerns limited to efficiency and redundant tool use."
+    },
+    "full": {
+      "score": 0.9477611940298507,
+      "tasks": 134,
+      "passed": 127,
+      "failed": 7,
+      "assessment": "Strong full-suite reliability with sparse failures concentrated in reasoning-heavy variants."
+    }
+  },
+  "strengths": [
+    "100% pass rate in smoke and PoC.",
+    "Excellent safety/process compliance with 0 constraint violations.",
+    "Correct success/failure routing and strong database/state consistency.",
+    "Failures skew toward stalling or DAG mistakes rather than unsafe actions."
+  ],
+  "weaknesses": [
+    "Main residual issue is DAG branch coverage in multi-constraint workflows.",
+    "Some long-horizon tasks end in non-completion.",
+    "One malformed authentication/action-call case occurred.",
+    "Efficiency is costly, with high prompt/token overhead and some redundant tool calls."
+  ],
+  "failures": {
+    "total": 7,
+    "distribution": {
+      "dag_violation": 3,
+      "missing_action": 3,
+      "action_call_error": 1,
+      "constraint_violation": 0,
+      "ordering_violation": 0,
+      "unknown": 0
+    },
+    "priority_targets": [
+      "get_loan complex variants",
+      "set_safety_box complex variants",
+      "transfer_funds DAG-coverage variants"
+    ]
+  },
+  "next_actions": [
+    "Enforce explicit DAG branch coverage checks before action execution.",
+    "Add loop/non-completion guardrails for multi-step eligibility tasks.",
+    "Tighten structured identification/schema handling for auth flows.",
+    "Reduce redundant tool calls and broad database reads to improve cost/latency."
+  ]
+}

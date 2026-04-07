@@ -1,0 +1,62 @@
+{
+  "phase": "smoke",
+  "score": 1.0,
+  "elapsed_seconds": 82.2,
+  "total_tasks": 5,
+  "passed": 5,
+  "failed": 0,
+  "completed": 5,
+  "failure_distribution": {},
+  "per_task": [
+    {
+      "task_id": "apply_credit_card_v0",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.41
+    },
+    {
+      "task_id": "close_account_v0",
+      "task_name": "close_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.66
+    },
+    {
+      "task_id": "open_account_v2",
+      "task_name": "open_account",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 14.44
+    },
+    {
+      "task_id": "set_safety_box_v4",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 16.27
+    },
+    {
+      "task_id": "set_safety_box_v31",
+      "task_name": "set_safety_box",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 20.2
+    }
+  ]
+}

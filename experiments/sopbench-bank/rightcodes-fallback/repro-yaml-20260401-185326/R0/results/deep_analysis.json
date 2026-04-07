@@ -1,0 +1,109 @@
+{
+  "question_1_metric_movement": {
+    "answer": "Performance regressed at smoke: score was 0.60 with a primary delta of -0.31 versus reference, so the branch underperformed rather than showing improvement.",
+    "evidence": {
+      "phase": "smoke",
+      "score": 0.6,
+      "primary_delta": -0.31000000000000005,
+      "metric_improved": false,
+      "signal_strength": "noise",
+      "status": "weak"
+    },
+    "interpretation": "The observed movement is negative and weakly supported, so it should be treated as a real concern but not as high-confidence fine-grained signal."
+  },
+  "question_2_failure_modes": {
+    "answer": "The dominant failure mode is missing required terminal actions in multi-step authenticated workflows.",
+    "evidence": {
+      "failure_distribution": {
+        "success": 3,
+        "constraint_violation": 0,
+        "dag_violation": 0,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 2,
+        "unknown": 0
+      },
+      "failed_tasks": [
+        {
+          "task": "cancel_credit_card_v0",
+          "category": "missing_action",
+          "root_cause": "Repeated `login_user` retries; never authenticated admin password or called `cancel_credit_card`."
+        },
+        {
+          "task": "close_account_v0",
+          "category": "missing_action",
+          "root_cause": "Repeated credential/ID guessing; never authenticated admin password or called `close_account`."
+        }
+      ],
+      "pattern_analysis": {
+        "primary_failure_mode": "multi-step authenticated workflows stall before target action",
+        "notable_behavior": [
+          "No constraint or DAG violations",
+          "Both failed tasks were expected to succeed",
+          "Agent over-relied on `login_user` retries despite admin-password info being present"
+        ]
+      }
+    },
+    "interpretation": "This is not a correctness-on-tool-call problem; it is an execution-control problem where the agent fails to progress from authentication/setup into the required account-management action."
+  },
+  "question_3_hypothesis_support": {
+    "answer": "Support for the branch is weak to negative.",
+    "evidence": {
+      "passed": 3,
+      "failed": 2,
+      "pass_rate": 0.6,
+      "recommendation": "abort",
+      "summary": "Smoke evaluation underperformed and should not continue.",
+      "retry_analysis": {
+        "result": "no_improvement",
+        "summary": "A single retry on both failed tasks reproduced the same non-completion behavior."
+      }
+    },
+    "interpretation": "The branch can handle simpler or well-bounded workflows, but the lack of improvement on retry and failure on expected-to-succeed tasks argues against scaling without changes."
+  },
+  "question_4_regression_and_risk": {
+    "answer": "Regression risk is concentrated in authenticated destructive/account-management flows, and the operational risk is high because these failures are expensive and persistent.",
+    "evidence": {
+      "efficiency": {
+        "total_cost_usd": 5.238015,
+        "failed_task_cost_usd": 3.996495,
+        "total_tokens": 336125,
+        "inefficiency_summary": "Authenticated deletion/cancellation tasks used disproportionate steps and tokens without reaching the target action."
+      },
+      "pattern_analysis": {
+        "primary_failure_mode": "multi-step authenticated workflows stall before target action"
+      },
+      "retry_analysis": {
+        "result": "no_improvement"
+      }
+    },
+    "interpretation": "About 76% of spend went to the two failed tasks, so continuing as-is risks paying heavily for the exact failure mode already observed."
+  },
+  "question_5_next_action": {
+    "answer": "Do not continue this branch from smoke results; first harden the SOP for authenticated workflows, then rerun smoke.",
+    "evidence": {
+      "verdict": "Do not continue this autoresearch branch from smoke results.",
+      "recommendation": "abort",
+      "suggested_fix": "Enforce explicit SOP progression for authenticated account-management tasks: verify tools/schema, authenticate admin password when provided, avoid repeated credential guessing, and continue until success or a deterministic blocker is established."
+    },
+    "recommended_plan": [
+      "Add prompt/tool-use guidance that explicitly prioritizes admin authentication when provided.",
+      "Require a step transition rule: after successful prerequisite checks, invoke the target account-management action instead of retrying login loops.",
+      "Add guardrails against repeated credential or ID guessing without new evidence.",
+      "Rerun smoke focused on authenticated cancellation/closure tasks before any broader scaling."
+    ]
+  },
+  "signal_strength": "noise",
+  "recommended_next_move": "explore",
+  "evidence_summary": "Fallback heuristic analysis generated because the LLM deep-analysis step failed.",
+  "overall_assessment": {
+    "verdict": "abort",
+    "confidence": "moderate",
+    "why": [
+      "Negative delta at smoke",
+      "Two expected-to-succeed tasks failed by non-completion",
+      "Retry showed no improvement",
+      "Failures dominated cost"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+# Deployable Configuration Artifact
+# Experiment: smoke5-mcp-20260401-174023
+# Score: 0.2000
+# Baseline: 0.9100
+# Delta: -0.7100
+# Verdict: REJECT
+
+# Apply this config to reproduce the experiment result
+
+hypothesis: |
+  Five-task smoke pass to validate MCP orchestration + atlas-flow runner wiring.
+
+approach: |
+  Run experiment-mcp ``run_full_experiment`` with sopbench-bank-smoke-5 config: smoke/POC/full sizes are all 5 and runner_command already pins five task IDs; fresh inner/outer dirs per timestamp.
+
+parameters:
+
+# Variance note: LLM-based experiments have inherent variance.
+# Expect ±5-10% score variation across runs.

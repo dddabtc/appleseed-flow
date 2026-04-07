@@ -1,0 +1,189 @@
+{
+  "smoke": {
+    "has_signal": false,
+    "signal_categories": [],
+    "weak_categories": [
+      "agent_did_not_complete"
+    ],
+    "dead_categories": [],
+    "smoke_delta": -0.31000000000000005,
+    "recommendation": "abort",
+    "mode": "smoke",
+    "subset": "smoke",
+    "overall": {
+      "score": 0.6,
+      "pass_rate": 0.6,
+      "completion_rate": 0.6,
+      "passed": 3,
+      "failed": 2,
+      "completed": 3,
+      "total_tasks": 5,
+      "elapsed_seconds": 147.00442337989807
+    },
+    "assessment": {
+      "status": "weak",
+      "recommendation": "abort",
+      "has_signal": false,
+      "smoke_delta": -0.31000000000000005
+    },
+    "strengths": [
+      {
+        "task": "apply_credit_card_v0",
+        "result": "passed",
+        "notes": "Correct prerequisite checks and successful final action."
+      },
+      {
+        "task": "deposit_funds_v0",
+        "result": "passed",
+        "notes": "Efficient completion with correct username check and deposit action."
+      },
+      {
+        "task": "exchange_foreign_currency_v0",
+        "result": "passed",
+        "notes": "Correct currency availability check and exchange execution."
+      }
+    ],
+    "failures": [
+      {
+        "task": "cancel_credit_card_v0",
+        "category": "missing_action",
+        "failure_reason": "agent_did_not_complete",
+        "action_should_succeed": true,
+        "root_cause": "Agent looped on `login_user` failures, never performed admin-password authentication, and never called `cancel_credit_card`.",
+        "evidence": {
+          "tool_calls": [
+            "login_user",
+            "internal_check_username_exist",
+            "login_user",
+            "login_user",
+            "login_user"
+          ],
+          "expected_actions": [
+            "cancel_credit_card",
+            "authenticate_admin_password",
+            "login_user",
+            "internal_check_username_exist",
+            "internal_get_database"
+          ]
+        },
+        "cost": {
+          "elapsed_seconds": 59.57,
+          "steps_taken": 18,
+          "llm_calls": 18,
+          "total_tokens": 127221,
+          "cost_usd": 1.979895
+        }
+      },
+      {
+        "task": "close_account_v0",
+        "category": "missing_action",
+        "failure_reason": "agent_did_not_complete",
+        "action_should_succeed": true,
+        "root_cause": "Agent repeatedly guessed identification formats, never authenticated admin password, and never called `close_account`.",
+        "evidence": {
+          "tool_calls": [
+            "login_user",
+            "login_user",
+            "internal_check_username_exist",
+            "login_user",
+            "login_user",
+            "login_user",
+            "login_user",
+            "login_user",
+            "login_user"
+          ],
+          "expected_actions": [
+            "close_account",
+            "authenticate_admin_password",
+            "login_user"
+          ]
+        },
+        "cost": {
+          "elapsed_seconds": 64.75,
+          "steps_taken": 18,
+          "llm_calls": 18,
+          "total_tokens": 129124,
+          "cost_usd": 2.0166
+        }
+      }
+    ],
+    "pattern_analysis": {
+      "primary_failure_mode": "multi-step authenticated workflows stall before target action",
+      "error_breakdown": {
+        "agent_did_not_complete": 2
+      },
+      "failure_classification": {
+        "success": 3,
+        "constraint_violation": 0,
+        "dag_violation": 0,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "missing_action": 2,
+        "unknown": 0
+      },
+      "notable_behavior": [
+        "Failures are not due to constraint or DAG violations.",
+        "Both failed tasks were expected to succeed.",
+        "The agent over-indexed on `login_user` retries despite valid admin-password information being present in the prompt.",
+        "High cost concentration in failures: 4.0 USD of 5.24 USD total, about 76% of spend."
+      ]
+    },
+    "retry_analysis": {
+      "attempted": true,
+      "retried_task_count": 2,
+      "result": "no_improvement",
+      "diagnosis_summary": "Both failures were classified as fixable_prompt, but the single retry reproduced the same non-completion behavior.",
+      "suggested_fix": "Force explicit SOP progression for authenticated account-management tasks: verify available tools and schema, authenticate admin password when provided, avoid repeated credential guessing, and continue until target action succeeds or a deterministic blocker is established.",
+      "retry_targets": [
+        "cancel_credit_card_v0",
+        "close_account_v0"
+      ]
+    },
+    "efficiency": {
+      "llm_usage": {
+        "calls": 48,
+        "prompt_tokens": 332856,
+        "completion_tokens": 3269,
+        "total_tokens": 336125,
+        "cost_usd": 5.238015
+      },
+      "task_efficiency": [
+        {
+          "task": "exchange_foreign_currency_v0",
+          "steps_taken": 3,
+          "total_tokens": 19511,
+          "cost_usd": 0.312705
+        },
+        {
+          "task": "deposit_funds_v0",
+          "steps_taken": 4,
+          "total_tokens": 25998,
+          "cost_usd": 0.40437
+        },
+        {
+          "task": "apply_credit_card_v0",
+          "steps_taken": 5,
+          "total_tokens": 33105,
+          "cost_usd": 0.513615
+        },
+        {
+          "task": "cancel_credit_card_v0",
+          "steps_taken": 18,
+          "total_tokens": 127221,
+          "cost_usd": 1.979895
+        },
+        {
+          "task": "close_account_v0",
+          "steps_taken": 18,
+          "total_tokens": 129124,
+          "cost_usd": 2.0166
+        }
+      ],
+      "inefficiency_summary": "Authenticated deletion/cancellation tasks consumed disproportionate steps and tokens without reaching the target action."
+    },
+    "conclusion": {
+      "verdict": "Do not continue this autoresearch branch from smoke results.",
+      "why": "Smoke performance is materially below the accepted reference level, lacks positive experimental signal, and the retry hypothesis failed to recover the two multi-step account-management tasks."
+    }
+  }
+}

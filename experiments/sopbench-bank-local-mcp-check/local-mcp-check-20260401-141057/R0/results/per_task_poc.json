@@ -1,0 +1,22 @@
+{
+  "phase": "poc",
+  "score": 1.0,
+  "elapsed_seconds": 15.1,
+  "total_tasks": 1,
+  "passed": 1,
+  "failed": 0,
+  "completed": 1,
+  "failure_distribution": {},
+  "per_task": [
+    {
+      "task_id": "apply_credit_card_v0",
+      "task_name": "apply_credit_card",
+      "passed": true,
+      "completed": true,
+      "failure_reason": null,
+      "failure_type": null,
+      "error": null,
+      "elapsed_seconds": 15.09
+    }
+  ]
+}

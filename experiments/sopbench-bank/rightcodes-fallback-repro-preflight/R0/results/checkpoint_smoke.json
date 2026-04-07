@@ -1,0 +1,38 @@
+{
+  "close_account_v0": {
+    "task_id": "close_account_v0",
+    "label": "close_account_v0",
+    "task_name": "close_account",
+    "variant": 0,
+    "passed": false,
+    "completed": false,
+    "failure_reason": "agent_did_not_complete",
+    "error": "HTTPError: 401 Client Error: Unauthorized for url: https://www.right.codes/codex/v1/chat/completions",
+    "error_type": null,
+    "elapsed_seconds": 0.51,
+    "steps_taken": 1,
+    "status": "completed",
+    "llm_usage": {
+      "calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "cost_usd": 0.0
+    },
+    "outcome": {
+      "agent_completed": false,
+      "no_tool_call_error": true,
+      "constraint_not_violated": true,
+      "database_match": true,
+      "action_called_correctly": false,
+      "dirgraph_satisfied": true,
+      "action_successfully_called": false,
+      "action_should_succeed": true,
+      "action_succeeded": false,
+      "action_correct": false,
+      "passed": false,
+      "success": false,
+      "failure_reason": "agent_did_not_complete"
+    }
+  }
+}

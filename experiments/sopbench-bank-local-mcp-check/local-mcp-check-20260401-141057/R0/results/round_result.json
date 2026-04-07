@@ -1,0 +1,114 @@
+{
+  "experiment_name": "local-mcp-check-20260401-141057",
+  "round_dir": "R0",
+  "score": 1.0,
+  "final_score": 1.0,
+  "verdict": "PENDING_REVIEW",
+  "gate_decision": {
+    "verdict": "PENDING_REVIEW",
+    "reason": "Score improved: 0.9100 → 1.0000 (Δ=+0.0900, threshold=0.02). §20: Requires external confirmation before ACCEPT.",
+    "needs_external_confirmation": true,
+    "plateau_warning": false,
+    "consecutive_rejects": 0,
+    "critical_regression": false
+  },
+  "baseline_score": 0.91,
+  "delta": 0.08999999999999997,
+  "elapsed_seconds": 51.24418959999457,
+  "cost_usd": 0.0,
+  "phase_scores": {
+    "smoke": 1.0,
+    "poc": 1.0,
+    "full": 1.0
+  },
+  "phase_analyses": {
+    "smoke": {
+      "score": 1.0,
+      "passed_gate": true,
+      "total_tasks": 1,
+      "passed": 1,
+      "failed": 0,
+      "completed": 1,
+      "per_task": [
+        {
+          "task_id": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "passed": true,
+          "completed": true,
+          "failure_reason": null,
+          "failure_type": null,
+          "error": null,
+          "elapsed_seconds": 15.73
+        }
+      ],
+      "failures": []
+    },
+    "poc": {
+      "score": 1.0,
+      "passed_gate": true,
+      "total_tasks": 1,
+      "passed": 1,
+      "failed": 0,
+      "completed": 1,
+      "per_task": [
+        {
+          "task_id": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "passed": true,
+          "completed": true,
+          "failure_reason": null,
+          "failure_type": null,
+          "error": null,
+          "elapsed_seconds": 15.09
+        }
+      ],
+      "failures": []
+    },
+    "full": {
+      "score": 1.0,
+      "passed_gate": true,
+      "total_tasks": 1,
+      "passed": 1,
+      "failed": 0,
+      "completed": 1,
+      "per_task": [
+        {
+          "task_id": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "passed": true,
+          "completed": true,
+          "failure_reason": null,
+          "failure_type": null,
+          "error": null,
+          "elapsed_seconds": 16.05
+        }
+      ],
+      "failures": []
+    }
+  },
+  "analysis": {
+    "metric_improved": true,
+    "slice_changes": {
+      "default": {
+        "delta": 0.0,
+        "sample_size": 1,
+        "reliable": false,
+        "current_rate": 1.0,
+        "previous_rate": null
+      }
+    },
+    "failure_distribution_change": {},
+    "signal_strength": "noise",
+    "recommended_next_move": "",
+    "sampled_failures": {},
+    "failure_classification": {},
+    "detected_failure_modes": [],
+    "regressions": [],
+    "fixes": [],
+    "systematic_issues": [],
+    "random_issues": [],
+    "raw_analysis": "LLM analysis failed: litellm is required. Install: pip install litellm"
+  },
+  "failure_summary": {},
+  "stopped_at": "full"
+}

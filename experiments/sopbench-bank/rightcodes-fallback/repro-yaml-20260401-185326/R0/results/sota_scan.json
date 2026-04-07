@@ -1,0 +1,35 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "verdict": "not_sota_competitive",
+  "evidence": {
+    "round_result": {
+      "smoke": 0.6
+    },
+    "gate_decision": "REJECT",
+    "failure_distribution": {
+      "success": 3,
+      "constraint_violation": 0,
+      "dag_violation": 0,
+      "ordering_violation": 0,
+      "action_call_error": 0,
+      "missing_action": 2,
+      "unknown": 0
+    }
+  },
+  "analysis": {
+    "success_rate": 0.6,
+    "dominant_failure_mode": "missing_action",
+    "dominant_failure_rate": 0.4,
+    "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+    "sopbench_competitiveness": "Insufficient for SOTA competitiveness under the provided sample; failures are concentrated in missed required actions rather than hard constraint or DAG errors."
+  },
+  "recommendation": {
+    "adapt_now": false,
+    "promising_external_adaptations": [],
+    "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available."
+  }
+}

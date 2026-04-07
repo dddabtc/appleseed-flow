@@ -1,0 +1,9 @@
+{
+  "experiment_name": "smoke5-mcp-20260401-174023",
+  "round_dir": "R0",
+  "phase_scores": {
+    "smoke": 0.2
+  },
+  "final_score": 0.2,
+  "stopped_at": "smoke"
+}

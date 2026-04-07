@@ -1,0 +1,13 @@
+{
+  "baseline_score": 0.91,
+  "current_score": 1.0,
+  "improvement": 0.08999999999999997,
+  "total_rounds": 1,
+  "accepts": 0,
+  "rejects": 0,
+  "explores": 0,
+  "pending_reviews": 1,
+  "elapsed_total": 51.24418959999457,
+  "total_cost_usd": 0.0,
+  "verdict": "PENDING_REVIEW"
+}

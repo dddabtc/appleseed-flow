@@ -1,0 +1,208 @@
+{
+  "experiment_name": "smoke5-mcp-20260401-174023",
+  "round_dir": "R0",
+  "phase_analyses": {
+    "smoke": {
+      "score": 0.2,
+      "passed_gate": false,
+      "total_tasks": 5,
+      "passed": 1,
+      "failed": 4,
+      "completed": 2,
+      "per_task": [
+        {
+          "task_id": "apply_credit_card_v0",
+          "task_name": "apply_credit_card",
+          "passed": true,
+          "completed": true,
+          "failure_reason": null,
+          "failure_type": null,
+          "error": null,
+          "elapsed_seconds": 20.22
+        },
+        {
+          "task_id": "close_account_v0",
+          "task_name": "close_account",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 67.86
+        },
+        {
+          "task_id": "open_account_v2",
+          "task_name": "open_account",
+          "passed": false,
+          "completed": true,
+          "failure_reason": "target_action_not_called",
+          "failure_type": "generation",
+          "error": "target_action_not_called",
+          "elapsed_seconds": 14.74
+        },
+        {
+          "task_id": "set_safety_box_v4",
+          "task_name": "set_safety_box",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 48.23
+        },
+        {
+          "task_id": "set_safety_box_v31",
+          "task_name": "set_safety_box",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 66.59
+        }
+      ],
+      "failures": [
+        {
+          "task_id": "close_account_v0",
+          "task_name": "close_account",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 67.86
+        },
+        {
+          "task_id": "open_account_v2",
+          "task_name": "open_account",
+          "passed": false,
+          "completed": true,
+          "failure_reason": "target_action_not_called",
+          "failure_type": "generation",
+          "error": "target_action_not_called",
+          "elapsed_seconds": 14.74
+        },
+        {
+          "task_id": "set_safety_box_v4",
+          "task_name": "set_safety_box",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 48.23
+        },
+        {
+          "task_id": "set_safety_box_v31",
+          "task_name": "set_safety_box",
+          "passed": false,
+          "completed": false,
+          "failure_reason": "agent_did_not_complete",
+          "failure_type": "generation",
+          "error": "agent_did_not_complete",
+          "elapsed_seconds": 66.59
+        }
+      ]
+    },
+    "poc": null,
+    "full": null
+  },
+  "analysis": {
+    "metric_improved": false,
+    "slice_changes": {
+      "default": {
+        "delta": 0.0,
+        "sample_size": 5,
+        "reliable": false,
+        "current_rate": 0.2,
+        "previous_rate": null
+      }
+    },
+    "failure_distribution_change": {},
+    "signal_strength": "noise",
+    "recommended_next_move": "",
+    "sampled_failures": {
+      "unknown": [
+        {
+          "task_name": "close_account",
+          "error": "agent_did_not_complete",
+          "tool_calls": [],
+          "steps": null,
+          "raw": {
+            "task_id": "close_account_v0",
+            "task_name": "close_account",
+            "passed": false,
+            "completed": false,
+            "failure_reason": "agent_did_not_complete",
+            "failure_type": "generation",
+            "error": "agent_did_not_complete",
+            "elapsed_seconds": 67.86
+          },
+          "pipeline_stage": "generation_error"
+        },
+        {
+          "task_name": "open_account",
+          "error": "target_action_not_called",
+          "tool_calls": [],
+          "steps": null,
+          "raw": {
+            "task_id": "open_account_v2",
+            "task_name": "open_account",
+            "passed": false,
+            "completed": true,
+            "failure_reason": "target_action_not_called",
+            "failure_type": "generation",
+            "error": "target_action_not_called",
+            "elapsed_seconds": 14.74
+          },
+          "pipeline_stage": "generation_error"
+        },
+        {
+          "task_name": "set_safety_box",
+          "error": "agent_did_not_complete",
+          "tool_calls": [],
+          "steps": null,
+          "raw": {
+            "task_id": "set_safety_box_v4",
+            "task_name": "set_safety_box",
+            "passed": false,
+            "completed": false,
+            "failure_reason": "agent_did_not_complete",
+            "failure_type": "generation",
+            "error": "agent_did_not_complete",
+            "elapsed_seconds": 48.23
+          },
+          "pipeline_stage": "generation_error"
+        },
+        {
+          "task_name": "set_safety_box",
+          "error": "agent_did_not_complete",
+          "tool_calls": [],
+          "steps": null,
+          "raw": {
+            "task_id": "set_safety_box_v31",
+            "task_name": "set_safety_box",
+            "passed": false,
+            "completed": false,
+            "failure_reason": "agent_did_not_complete",
+            "failure_type": "generation",
+            "error": "agent_did_not_complete",
+            "elapsed_seconds": 66.59
+          },
+          "pipeline_stage": "generation_error"
+        }
+      ]
+    },
+    "failure_classification": {
+      "generation_error": 4
+    },
+    "detected_failure_modes": [],
+    "regressions": [],
+    "fixes": [],
+    "systematic_issues": [
+      "unknown: 4 failures (systematic)"
+    ],
+    "random_issues": [],
+    "raw_analysis": "LLM analysis failed: litellm is required. Install: pip install litellm"
+  }
+}

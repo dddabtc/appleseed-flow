@@ -1,0 +1,38 @@
+{
+  "competitive_now": false,
+  "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+  "promising_external_adaptations": [],
+  "adapt_now": false,
+  "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available.",
+  "verdict": "not_sota_competitive_yet",
+  "score": {
+    "smoke": 1.0,
+    "poc": 1.0,
+    "full": 0.9477611940298507
+  },
+  "benchmark_assessment": {
+    "gate_decision": "ACCEPT",
+    "overall": "strong but short of clear SOTA competitiveness on full SOPBench due to non-trivial concentrated failures"
+  },
+  "failure_analysis": {
+    "total_failures": 7,
+    "distribution": {
+      "dag_violation": 3,
+      "missing_action": 3,
+      "action_call_error": 1,
+      "constraint_violation": 0,
+      "ordering_violation": 0,
+      "unknown": 0
+    },
+    "primary_gap": "avoidable execution-structure failures rather than broad capability weakness",
+    "implication": "performance is promising, but reliability is not yet at a level that supports a strong SOTA claim"
+  },
+  "sota_scan": {
+    "competitive_now": false,
+    "gap_summary": "The current prompt-only approach still shows avoidable failure concentration.",
+    "promising_external_adaptations": [],
+    "adapt_now": false,
+    "scan_summary": "Fallback SOTA scan: no external adaptation recommendations available."
+  },
+  "bottom_line": "SOPBench results are acceptably strong and near-competitive, but the observed failure concentration means it is not yet defensible to position this as SOTA-competitive right now."
+}

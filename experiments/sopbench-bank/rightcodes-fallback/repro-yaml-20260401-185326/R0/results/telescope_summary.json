@@ -1,0 +1,80 @@
+{
+  "final_score": 0.6,
+  "phases_completed": [
+    "smoke"
+  ],
+  "stopped_at": "smoke",
+  "primary_delta": -0.31000000000000005,
+  "metric_improved": false,
+  "signal_strength": "noise",
+  "per_category": {
+    "success": 3,
+    "constraint_violation": 0,
+    "dag_violation": 0,
+    "ordering_violation": 0,
+    "action_call_error": 0,
+    "missing_action": 2,
+    "unknown": 0
+  },
+  "sample_sizes": {
+    "smoke": 5,
+    "poc": 20,
+    "full": null
+  },
+  "phase": "smoke",
+  "score": 0.6,
+  "status": "weak",
+  "recommendation": "abort",
+  "signal": "none",
+  "summary": "Smoke evaluation underperformed and should not continue. The agent passed 3/5 tasks but failed 2 expected-to-succeed account-management workflows by not completing the required authenticated actions.",
+  "strengths": [
+    "apply_credit_card_v0: correct prerequisite checks and successful completion",
+    "deposit_funds_v0: efficient completion with correct username check and deposit action",
+    "exchange_foreign_currency_v0: correct currency availability check and successful exchange"
+  ],
+  "failures": [
+    {
+      "task": "cancel_credit_card_v0",
+      "category": "missing_action",
+      "reason": "agent_did_not_complete",
+      "root_cause": "Repeated `login_user` retries; never authenticated admin password or called `cancel_credit_card`."
+    },
+    {
+      "task": "close_account_v0",
+      "category": "missing_action",
+      "reason": "agent_did_not_complete",
+      "root_cause": "Repeated credential/ID guessing; never authenticated admin password or called `close_account`."
+    }
+  ],
+  "pattern_analysis": {
+    "primary_failure_mode": "multi-step authenticated workflows stall before target action",
+    "notable_behavior": [
+      "No constraint or DAG violations",
+      "Both failed tasks were expected to succeed",
+      "Agent over-relied on `login_user` retries despite admin-password info being present",
+      "Failures consumed about 76% of total spend"
+    ]
+  },
+  "efficiency": {
+    "total_cost_usd": 5.238015,
+    "failed_task_cost_usd": 3.996495,
+    "total_tokens": 336125,
+    "inefficiency_summary": "Authenticated deletion/cancellation tasks used disproportionate steps and tokens without reaching the target action."
+  },
+  "retry_analysis": {
+    "result": "no_improvement",
+    "summary": "A single retry on both failed tasks reproduced the same non-completion behavior.",
+    "suggested_fix": "Enforce explicit SOP progression for authenticated account-management tasks: verify tools/schema, authenticate admin password when provided, avoid repeated credential guessing, and continue until success or a deterministic blocker is established."
+  },
+  "overall": {
+    "passed": 3,
+    "failed": 2,
+    "completed": 3,
+    "total_tasks": 5,
+    "pass_rate": 0.6,
+    "completion_rate": 0.6,
+    "elapsed_seconds": 147.00442337989807,
+    "delta_vs_reference": -0.31000000000000005
+  },
+  "verdict": "Do not continue this autoresearch branch from smoke results."
+}

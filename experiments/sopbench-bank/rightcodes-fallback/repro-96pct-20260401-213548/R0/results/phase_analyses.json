@@ -1,0 +1,115 @@
+{
+  "smoke": {
+    "has_signal": false,
+    "signal_categories": [],
+    "weak_categories": [
+      "agent_did_not_complete"
+    ],
+    "dead_categories": [],
+    "smoke_delta": -0.31000000000000005,
+    "recommendation": "abort",
+    "mode": "smoke_autoresearch_analysis",
+    "status": "abort",
+    "score": 0.6,
+    "pass_rate": 0.6,
+    "summary": {
+      "total_tasks": 5,
+      "passed": 3,
+      "failed": 2,
+      "completed": 3,
+      "error_breakdown": {
+        "agent_did_not_complete": 2
+      },
+      "category_counts": {
+        "success": 3,
+        "missing_action": 2,
+        "constraint_violation": 0,
+        "dag_violation": 0,
+        "ordering_violation": 0,
+        "action_call_error": 0,
+        "unknown": 0
+      }
+    },
+    "successful_tasks": [
+      "apply_credit_card_v0",
+      "deposit_funds_v0",
+      "exchange_foreign_currency_v0"
+    ],
+    "failed_tasks": [
+      {
+        "task_label": "cancel_credit_card_v0",
+        "failure_reason": "agent_did_not_complete",
+        "category": "missing_action"
+      },
+      {
+        "task_label": "close_account_v0",
+        "failure_reason": "agent_did_not_complete",
+        "category": "missing_action"
+      }
+    ],
+    "root_cause_hypotheses": [
+      {
+        "hypothesis": "Multi-step closure workflows are not being completed after prerequisite failures; the agent loops on `login_user` guesses instead of pivoting to the valid prerequisite path and final action.",
+        "evidence": [
+          "Both failures are closure flows (`cancel_credit_card`, `close_account`).",
+          "`cancel_credit_card_v0` made 10 tool calls, mostly repeated `login_user` with identical invalid credentials, never calling `authenticate_admin_password` or `cancel_credit_card`.",
+          "`close_account_v0` made 9 `login_user` attempts with mutated/wrong identifications, never calling `authenticate_admin_password` or `close_account`.",
+          "Evaluator classified both as `missing_action` with `agent_did_not_complete`."
+        ],
+        "confidence": "high"
+      },
+      {
+        "hypothesis": "The retry patch is too generic and does not address the specific failure mode of using hidden/auxiliary tools correctly when they are not listed in the task's public tool schema.",
+        "evidence": [
+          "Diagnosis marked both failures as `fixable_prompt`, but the retry results were identical to the original failures.",
+          "Retry consumed the same steps and produced the same non-completion outcome on both tasks.",
+          "No improvement despite explicit completion-focused suffix suggests the issue is not simple early stopping but action-selection/tool-discovery behavior."
+        ],
+        "confidence": "high"
+      },
+      {
+        "hypothesis": "There may be a mismatch between provided credentials and the expected `login_user` schema/semantics, causing the model to infer and retry invalid login formats instead of relying on alternative graph branches.",
+        "evidence": [
+          "`cancel_credit_card_v0` used the exact provided identification string repeatedly and always got `Invalid credentials`.",
+          "`close_account_v0` hallucinated driver's license structures and even tried admin password/username as identification.",
+          "Successful tasks did not require ambiguous authentication semantics and passed cleanly."
+        ],
+        "confidence": "medium"
+      }
+    ],
+    "retry_assessment": {
+      "attempted": true,
+      "retried_task_count": 2,
+      "result": "no_change",
+      "fixable_count": 2,
+      "should_continue": false,
+      "why": "The only proposed intervention failed to move either task, and fallback reports `has_signal=false` with recommendation `abort`."
+    },
+    "efficiency": {
+      "elapsed_seconds": 135.80527520179749,
+      "llm_calls": 47,
+      "total_tokens": 328227,
+      "cost_usd": 5.114325,
+      "waste_signals": [
+        {
+          "task_label": "cancel_credit_card_v0",
+          "steps_taken": 16,
+          "llm_calls": 16,
+          "cost_usd": 1.756485,
+          "issue": "high-cost non-completion dominated by repeated invalid `login_user` calls"
+        },
+        {
+          "task_label": "close_account_v0",
+          "steps_taken": 18,
+          "llm_calls": 18,
+          "cost_usd": 2.006175,
+          "issue": "high-cost non-completion dominated by repeated invalid `login_user` calls"
+        }
+      ]
+    },
+    "recommended_next_action": {
+      "decision": "abort",
+      "reason": "Current smoke run shows weak-only failure signal (`agent_did_not_complete`), negative delta versus baseline, and zero gain from the single retry. Do not promote or continue this autoresearch branch without a more targeted intervention for closure/auth flows."
+    }
+  }
+}
