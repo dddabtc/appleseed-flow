@@ -63,16 +63,21 @@ Use the dedicated example (single endpoint, no fallback — matches this origina
 - Set `RIGHT_CODES_API_KEY` or `API_KEY`; optional `RIGHT_CODES_API_BASE` (default `https://www.right.codes/codex/v1`)
 - Set `ATLAS_FLOW_ROOT` to this repo; set `ATLAS_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval
 
+**On `main` (default):** use a current atlas-flow checkout; no special branch is required.
+
 ```bash
+cd /path/to/atlas-flow && git checkout main && git pull
 cd /path/to/practical-autoresearch/experiment-mcp
 export ATLAS_FLOW_ROOT=/path/to/atlas-flow
 export ATLAS_SOPBENCH_PATH=/path/to/SOPBench
 export RIGHT_CODES_API_KEY="your-key"
-# Optional: match exact code from table above
-# cd $ATLAS_FLOW_ROOT && git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --dry
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py
 ```
+
+The script prints `ATLAS_FLOW_BRANCH` / `ATLAS_FLOW_HEAD` so the run is tied to the exact commit you used.
+
+**Optional (historical bit-parity only):** `cd $ATLAS_FLOW_ROOT && git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4` before running.
 
 Example **06** (`06_rerun_full134_rightcodes_fallback.py`) uses **primary + fallback** from YAML; that is a different setup than the original 96% single-provider run.
 
