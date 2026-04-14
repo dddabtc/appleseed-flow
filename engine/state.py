@@ -90,7 +90,7 @@ class ExecutionState:
 class SQLiteStateStore:
     """SQLite-backed state store. Single file, synchronous for v1 simplicity."""
 
-    def __init__(self, db_path: str | Path = "atlas_flow.db"):
+    def __init__(self, db_path: str | Path = "appleseed_flow.db"):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path))

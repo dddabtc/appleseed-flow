@@ -1,4 +1,4 @@
-"""Atlas Flow CLI entry point.
+"""Appleseed Flow CLI entry point.
 
 Usage:
     python -m engine <flow.yaml> [--input key=value ...] [--db path] [--model model] [--resume execution_id]
@@ -51,13 +51,13 @@ def parse_input(args: list[str]) -> dict[str, Any]:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="engine",
-        description="Atlas Flow Engine — execute flow definitions",
+        description="Appleseed Flow Engine — execute flow definitions",
     )
     parser.add_argument("flow", help="Path to the flow YAML file")
     parser.add_argument("--input", "-i", action="append", default=[], dest="inputs",
                         help="Input in key=value format (repeatable)")
-    parser.add_argument("--db", default="atlas_flow.db",
-                        help="Path to SQLite state database (default: atlas_flow.db)")
+    parser.add_argument("--db", default="appleseed_flow.db",
+                        help="Path to SQLite state database (default: appleseed_flow.db)")
     parser.add_argument("--model", default=None,
                         help="LLM model for litellm (default: from LLM_MODEL env or gpt-4o-mini)")
     parser.add_argument("--resume", default=None,

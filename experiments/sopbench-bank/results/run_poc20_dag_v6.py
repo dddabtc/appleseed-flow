@@ -1,4 +1,4 @@
-"""Run POC 20 tasks through atlas-flow DAG engine v4 (post-review fixes) using GPT-5.4.
+"""Run POC 20 tasks through appleseed-flow DAG engine v4 (post-review fixes) using GPT-5.4.
 
 Compares against:
   - DAG engine v1: 14/20 = 70%
@@ -22,13 +22,13 @@ eval_fn = make_evaluate_fn(
     llm_url="https://www.right.codes/codex/v1",
     llm_model="gpt-5.4",
     api_key="sk-5a01fc31c79e437c848992bf76951ad0",
-    tasks_path="/home/ubuntu/clawd/atlas-flow/data/bank_tasks.json",
+    tasks_path="/home/ubuntu/clawd/appleseed-flow/data/bank_tasks.json",
     compile_mode="agent_loop",
     agent_max_steps=15,
 )
 
 print("=== POC 20 Smoke Test — DAG Engine v4 (post-review fixes) ===")
-print("GPT-5.4 + atlas-flow compile_mode=agent_loop")
+print("GPT-5.4 + appleseed-flow compile_mode=agent_loop")
 print("directed_action_graph passed in initial_state for check_dirgraph_prerequisites")
 print()
 

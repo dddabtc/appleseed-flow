@@ -1,4 +1,4 @@
-"""Jinja2-based template rendering for Atlas Flow.
+"""Jinja2-based template rendering for Appleseed Flow.
 
 Renders step inputs and prompt templates against execution state.
 Templates use ``{{variable}}`` syntax (Jinja2 default).

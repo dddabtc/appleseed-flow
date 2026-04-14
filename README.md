@@ -1,4 +1,4 @@
-# Atlas Flow
+# Appleseed Flow
 
 > [中文版 / Chinese version](README_CN.md)
 
@@ -26,8 +26,8 @@ Step-level flow execution engine for AI agents — making LLMs follow fixed proc
 ### One-command setup on macOS
 
 ```bash
-git clone <atlas-flow-repo-url>
-cd atlas-flow
+git clone <appleseed-flow-repo-url>
+cd appleseed-flow
 bash scripts/bootstrap_mac.sh
 ```
 
@@ -35,7 +35,7 @@ What this does:
 - Creates `.venv`
 - Installs `requirements.txt`
 - Optionally clones sibling `../practical-autoresearch` if `PRACTICAL_AUTORESEARCH_REPO` is set
-- Opens `atlas-workspace.code-workspace` in Cursor
+- Opens `appleseed-workspace.code-workspace` in Cursor
 
 Optional auto-clone for the second repo:
 
@@ -55,7 +55,7 @@ This repo includes `.devcontainer/devcontainer.json`. In GitHub:
 ## Project Structure
 
 ```text
-atlas-flow/
+appleseed-flow/
 ├── data/                           # Task definitions and sample datasets
 ├── docs/                           # Design docs and requirements history
 ├── engine/                         # Core execution engine
@@ -88,7 +88,7 @@ LLMs are probabilistic. Procedures are deterministic. When you need an AI agent 
 - **Prompt-only**: unreliable — skips steps, wrong order, hallucinated steps
 - **Hard-coded DAG**: reliable but inflexible — new workflow = new code
 
-Atlas Flow sits in between: **define flows declaratively, execute them deterministically, let LLMs handle each step's intelligence.**
+Appleseed Flow sits in between: **define flows declaratively, execute them deterministically, let LLMs handle each step's intelligence.**
 
 ## Current Focus: SOPBench Bank Domain — Deterministic Constraint Enforcement
 
@@ -119,7 +119,7 @@ This project follows a strict harness-first methodology: deterministic workflow 
 
 ### Architecture Principles (P0-P7)
 
-- **P0 — Deterministic logic is compiled and executed; LLM only handles irreducible uncertainty.** Atlas Flow uses YAML flows as the execution substrate. If a rule can be made deterministic, it should live in the flow/compiler/harness rather than in the model prompt.
+- **P0 — Deterministic logic is compiled and executed; LLM only handles irreducible uncertainty.** Appleseed Flow uses YAML flows as the execution substrate. If a rule can be made deterministic, it should live in the flow/compiler/harness rather than in the model prompt.
 - **P1 — Every step follows the same execution chain:** inject context → call LLM → audit output → reject + retry or execute. The system never trusts raw model output without a deterministic audit layer.
 - **P2 — Four hook points are mandatory:** `pre_llm`, `post_llm`, `pre_tool`, `post_tool`. These are the control surface for injection, validation, simulation, state update, and logging.
 - **P3 — Telescope evaluation is mandatory:** `smoke (5)` → `POC (20)` → `full (134)`. Do not jump directly to full evaluation; gate each stage before paying the cost of the next one.
@@ -255,7 +255,7 @@ run_autoresearch.py (CLI entry point)
   │     │
   │     ├── evaluate_fn.py    ← THE GLUE: compiles tasks → runs agent → evaluates
   │     │     │
-  │     │     ├── compiler.py         ← SOPBench task → atlas-flow YAML
+  │     │     ├── compiler.py         ← SOPBench task → appleseed-flow YAML
   │     │     ├── agent_loop.py       ← LLM-driven tool selection loop
   │     │     ├── Bank_Strict         ← Real SOPBench constraint enforcement
   │     │     ├── evaluator_function_directed_graph()  ← SOPBench evaluator
@@ -323,7 +323,7 @@ git clone https://github.com/Junjie-Ye/SOPBench.git /path/to/SOPBench
 ### Environment Setup
 
 ```bash
-export PYTHONPATH=/path/to/atlas-flow:/path/to/SOPBench:$PYTHONPATH
+export PYTHONPATH=/path/to/appleseed-flow:/path/to/SOPBench:$PYTHONPATH
 ```
 
 ### Run Unit Tests
@@ -349,7 +349,7 @@ python -m engine.autoresearch.run_autoresearch \
   --mode react \
   --model qwen3.5:9b \
   --api-base http://192.168.1.136:11434 \
-  --tasks-path /absolute/path/to/atlas-flow/data/bank_tasks.json \
+  --tasks-path /absolute/path/to/appleseed-flow/data/bank_tasks.json \
   --max-rounds 5 \
   --threshold 0.05 \
   --max-steps 15 \
@@ -377,7 +377,7 @@ Autoresearch automatically resumes from `ledger.jsonl`. Just re-run the same com
 ## Project Structure
 
 ```text
-atlas-flow/
+appleseed-flow/
 ├── engine/                         # Core execution engine
 │   ├── steps/                      # Step implementations (agent_loop, llm_call, tool_call, branch, loop, etc.)
 │   ├── sopbench/                   # SOPBench-specific compiler, loader, DAG guidance, evaluator adapters
@@ -415,7 +415,7 @@ If you're picking up this project from scratch, read in this order:
 2. **`DESIGN_AUTORESEARCH_SOPBENCH.md`** — design doc, the source of truth for what must be built
 3. **`engine/autoresearch/evaluate_fn.py`** — the core glue: how tasks get compiled, run, and evaluated
 4. **`engine/steps/agent_loop.py`** — how the LLM agent actually executes tool calls
-5. **`engine/sopbench/compiler.py`** — how SOPBench tasks become atlas-flow YAML
+5. **`engine/sopbench/compiler.py`** — how SOPBench tasks become appleseed-flow YAML
 6. **`engine/tools/bank/domain_tools.py`** — tool definitions and Bank_Strict integration
 7. **`engine/autoresearch/inner_loop.py`** — round orchestration, telescope, ledger writing
 8. **`engine/autoresearch/hypothesis_selector.py`** — hypothesis catalog and LLM selection
@@ -576,17 +576,17 @@ Verify in a sandbox before real execution. poc20 takes minutes to confirm the fi
 4. **credit_cards format** — Some SOPBench tasks use list format, Bank_Strict expects dict. Conversion handled in `evaluate_fn.py` but edge cases may remain.
 5. **Ollama cold-start** — First call after model unload can take >120s. Timeout set to 300s.
 
-## Part of Atlas
+## Part of Appleseed
 
-Atlas Flow is the flow execution subsystem of [Atlas](https://github.com/dddabtc/atlas) — Unified Agent System.
+Appleseed Flow is the flow execution subsystem of [Appleseed](https://github.com/dddabtc/appleseed) — Unified Agent System.
 
 | Subsystem | Repo | Role |
 |-----------|------|------|
-| Memory | [atlas-memory](https://github.com/dddabtc/atlas-memory-releases) | Long-term memory |
-| Flow | **atlas-flow** (this repo) | Step-level flow execution |
-| Orchestrator | [atlas-orchestrator](https://github.com/dddabtc/atlas-orchestrator) | Multi-agent coordination |
-| Roundtable | [atlas-roundtable](https://github.com/dddabtc/atlas-roundtable) | Adversarial decision |
-| Evolution | [atlas-evolution](https://github.com/dddabtc/atlas-evolution) | Self-improvement |
+| Memory | [appleseed-memory](https://github.com/dddabtc/appleseed-memory-releases) | Long-term memory |
+| Flow | **appleseed-flow** (this repo) | Step-level flow execution |
+| Orchestrator | [appleseed-orchestrator](https://github.com/dddabtc/appleseed-orchestrator) | Multi-agent coordination |
+| Roundtable | [appleseed-roundtable](https://github.com/dddabtc/appleseed-roundtable) | Adversarial decision |
+| Evolution | [appleseed-evolution](https://github.com/dddabtc/appleseed-evolution) | Self-improvement |
 
 ## License
 

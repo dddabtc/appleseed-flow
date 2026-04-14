@@ -1,6 +1,6 @@
-"""SopBenchAdapter — bridge atlas-flow YAML ↔ SOPBench Swarm.
+"""SopBenchAdapter — bridge appleseed-flow YAML ↔ SOPBench Swarm.
 
-Takes compiled atlas-flow YAML (from BankSopCompiler) and produces:
+Takes compiled appleseed-flow YAML (from BankSopCompiler) and produces:
 - Agent instructions (system prompt) for react/fc modes
 - Tool definitions for the agent
 - Execution orchestration (react then fc)
@@ -20,9 +20,9 @@ import yaml
 
 
 class SopBenchAdapter:
-    """Bridge atlas-flow flow definitions to SOPBench agent configuration.
+    """Bridge appleseed-flow flow definitions to SOPBench agent configuration.
 
-    Converts atlas-flow YAML into the agent instructions, tool definitions,
+    Converts appleseed-flow YAML into the agent instructions, tool definitions,
     and execution format that SOPBench's Swarm framework expects.
     """
 
@@ -32,10 +32,10 @@ class SopBenchAdapter:
         mode: str = "react",
         tool_descriptions: dict[str, str] | None = None,
     ) -> dict[str, Any]:
-        """Compile atlas-flow YAML to SOPBench agent config.
+        """Compile appleseed-flow YAML to SOPBench agent config.
 
         Args:
-            flow_yaml: Atlas-flow YAML string or pre-parsed dict.
+            flow_yaml: Appleseed-flow YAML string or pre-parsed dict.
             mode: "react" or "fc" (function calling).
             tool_descriptions: Optional override for tool descriptions.
 
@@ -99,7 +99,7 @@ class SopBenchAdapter:
 {description}
 
 
-### Expected Action Sequence (from atlas-flow SOP):
+### Expected Action Sequence (from appleseed-flow SOP):
 Based on the directed action graph, the expected sequence of tool calls is:
 
 {chr(10).join(action_sequence)}
@@ -233,7 +233,7 @@ Call functions one at a time, passing the appropriate arguments extracted from t
         """Build input for SOPBench's evaluator.
 
         Args:
-            flow_yaml: The atlas-flow YAML.
+            flow_yaml: The appleseed-flow YAML.
             conversation: The agent conversation history.
             tool_calls: Parsed tool calls from the conversation.
             task_instance: The original SOPBench task instance.

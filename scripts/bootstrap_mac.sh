@@ -3,11 +3,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-WORKSPACE_FILE="${ROOT_DIR}/atlas-workspace.code-workspace"
+WORKSPACE_FILE="${ROOT_DIR}/appleseed-workspace.code-workspace"
 SIBLING_DIR="$(cd "${ROOT_DIR}/.." && pwd)"
 PRACTICAL_DIR="${SIBLING_DIR}/practical-autoresearch"
 
-echo "==> Atlas Flow macOS bootstrap"
+echo "==> Appleseed Flow macOS bootstrap"
 echo "Root: ${ROOT_DIR}"
 
 if ! command -v python3 >/dev/null 2>&1; then

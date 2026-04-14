@@ -2,7 +2,7 @@ from typing import Any
 import yaml
 from engine.runner import FlowRunner
 
-def build_runner(db_path: str = "atlas_flow_generated.db") -> FlowRunner:
+def build_runner(db_path: str = "appleseed_flow_generated.db") -> FlowRunner:
     return FlowRunner(db_path=db_path)
 
 def run(flow_path: str, inputs: dict[str, Any] | None = None):

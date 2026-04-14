@@ -1,7 +1,7 @@
 # smoke5-mcp-20260401-174023 Report
 
 ## Hypothesis
-The experiment tested the following hypothesis: Five-task smoke pass to validate MCP orchestration + atlas-flow runner wiring.. This run was finalized with a fallback report because narrative generation via the LLM was unavailable, but the benchmark execution, structured analysis, and validation outputs were still collected and are summarized below.
+The experiment tested the following hypothesis: Five-task smoke pass to validate MCP orchestration + appleseed-flow runner wiring.. This run was finalized with a fallback report because narrative generation via the LLM was unavailable, but the benchmark execution, structured analysis, and validation outputs were still collected and are summarized below.
 
 ## Modifications
 - Planned approach: Run experiment-mcp ``run_full_experiment`` with sopbench-bank-smoke-5 config: smoke/POC/full sizes are all 5 and runner_command already pins five task IDs; fresh inner/outer dirs per timestamp.

@@ -8,7 +8,7 @@
 ## Pre-conditions
 
 1. Ollama on 192.168.1.136:11434 is reachable and qwen3.5:9b is loaded
-2. atlas-flow venv is activated
+2. appleseed-flow venv is activated
 3. Bank tasks JSON exists at `data/bank_tasks.json`
 4. No stale ledger (use `--fresh` or clean ledger)
 
@@ -22,7 +22,7 @@
 ### Phase 2: Single Round Execution (max-rounds=1)
 Run:
 ```bash
-cd /home/ubuntu/clawd/atlas-flow
+cd /home/ubuntu/clawd/appleseed-flow
 source .venv/bin/activate
 python -m engine.autoresearch.run_autoresearch \
   --baseline 0.6716 \
@@ -34,7 +34,7 @@ python -m engine.autoresearch.run_autoresearch \
   --max-steps 10 \
   --max-cost-usd 5.0 \
   --fresh \
-  --project-dir /home/ubuntu/clawd/atlas-flow/experiments/sopbench-bank/smoke-test
+  --project-dir /home/ubuntu/clawd/appleseed-flow/experiments/sopbench-bank/smoke-test
 ```
 
 ### Phase 3: Verify All Design Components Fired

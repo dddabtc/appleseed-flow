@@ -10,7 +10,7 @@
 ## Config
 ```json
 {
-  "project_dir": "/home/ubuntu/clawd/atlas-flow/experiments/sopbench-bank-rightcodes-fallback",
+  "project_dir": "/home/ubuntu/clawd/appleseed-flow/experiments/sopbench-bank-rightcodes-fallback",
   "benchmark": "sopbench-bank",
   "round_id": 0,
   "baseline_score": 0.91,

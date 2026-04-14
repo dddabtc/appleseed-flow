@@ -8,7 +8,7 @@
 # Apply this config to reproduce the experiment result
 
 hypothesis: |
-  Local smoke: verify MCP + atlas-flow subprocess on this machine.
+  Local smoke: verify MCP + appleseed-flow subprocess on this machine.
 
 approach: |
   Single-task smoke config; minimal scope.

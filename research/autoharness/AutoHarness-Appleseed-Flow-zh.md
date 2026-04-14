@@ -1,4 +1,4 @@
-# AutoHarness × atlas-flow：论文分析与集成方案
+# AutoHarness × appleseed-flow：论文分析与集成方案
 
 论文：**AutoHarness: Improving LLM Agents by Automatically Synthesizing a Code Harness**
 arXiv：https://arxiv.org/abs/2603.03329
@@ -79,9 +79,9 @@ LLM 失败的原因：
 4. **没有完整世界模型** — 只做合法性检查，不做状态模拟
 5. **完整策略成本更高** — 89.4 次迭代 vs 合法性检查的 14.5 次
 
-## 6. 与 atlas-flow 的关联
+## 6. 与 appleseed-flow 的关联
 
-### 当前 atlas-flow 模式
+### 当前 appleseed-flow 模式
 
 ```
 注入约束 → 调用 LLM → 审计 → 拒绝/重试
@@ -93,7 +93,7 @@ LLM 失败的原因：
 
 论文的贡献不是验证器模式（我们已经有了），而是 **验证器是从失败 traces 合成的代码**，不是手工写或基于 LLM 的。
 
-当前 atlas-flow 的审计：
+当前 appleseed-flow 的审计：
 - DAG 前置条件检查（确定性 ✓）
 - 约束树评估（确定性 ✓）
 - 业务规则执行（混合 ✓）
@@ -104,9 +104,9 @@ AutoHarness 建议的改进：
 - 把验证器代码作为一等 artifact（版本化、测试、复用）
 - 把"经验"编译成代码，而不是改 prompt
 
-### 在 atlas-flow 中最适用的部分
+### 在 appleseed-flow 中最适用的部分
 
-| atlas-flow 审计类型 | AutoHarness 适用度 |
+| appleseed-flow 审计类型 | AutoHarness 适用度 |
 |---------------------|------------------|
 | tool-call 参数校验 | **强** — schema 检查，完全像合法性检查 |
 | SQL/query 语法验证 | **强** — 结构化、确定性 |
@@ -129,7 +129,7 @@ AutoHarness 建议的改进：
 衡量合成代码验证器 vs 纯 prompt 重试在重复结构化 workflow 中的成功率、延迟和成本差异。
 
 ### 候选 workflow
-选一个高频 atlas-flow 任务：
+选一个高频 appleseed-flow 任务：
 - 有明确合法性约束（tool-call 参数校验最佳）
 - 结果可机器检查
 - 有足够流量（>50 次运行）
@@ -185,7 +185,7 @@ AutoHarness 建议的改进：
 - 不确定分支才调 LLM
 - 衡量：能把多少比例的 workflow 编译出 LLM 循环？
 
-### atlas-flow 实现方案
+### appleseed-flow 实现方案
 
 需要的改动：
 1. 添加 `synth_verifier` step type
@@ -208,19 +208,19 @@ AutoHarness 建议的改进：
 3. 如果效果好，扩展到 3-5 个 workflow
 
 ### 中期
-1. 在 atlas-flow 中添加合成验证器作为一等 step type
+1. 在 appleseed-flow 中添加合成验证器作为一等 step type
 2. 建立验证器库——版本化、测试、per-workflow
 3. 添加验证器迭代改进循环（反馈→代码更新→重新测试）
 
 ### 长期
 1. 探索稳定流程的 harness-as-policy
 2. 把成功模式回编译为 flow YAML 模板
-3. 建 "atlas-flow → 纯代码" 编译 pipeline（common case）
+3. 建 "appleseed-flow → 纯代码" 编译 pipeline（common case）
 4. 测试需要对手建模的 2P 场景
 
 ## 参考
 
 - 论文：https://arxiv.org/abs/2603.03329
 - TextArena：https://github.com/LeonGuertler/TextArena
-- 相关：atlas-flow agent_loop，engine/steps/agent_loop.py
-- 相关：atlas-flow DAG engine，engine/sopbench/dag_engine.py
+- 相关：appleseed-flow agent_loop，engine/steps/agent_loop.py
+- 相关：appleseed-flow DAG engine，engine/sopbench/dag_engine.py

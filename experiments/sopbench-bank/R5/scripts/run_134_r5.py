@@ -18,7 +18,7 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 
-# Add atlas-flow root to sys.path
+# Add appleseed-flow root to sys.path
 _root = os.path.dirname(os.path.abspath(__file__)).split('/experiments')[0]
 sys.path.insert(0, _root)
 

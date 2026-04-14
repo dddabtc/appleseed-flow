@@ -20,7 +20,7 @@ from engine.autoresearch.llm_utils import LLMPricing, call_json, snapshot_usage,
 from engine.notifications import send_stdout_notification, send_telegram_notification, send_webhook_notification
 from engine.tools.registry import ToolDefinition, register_tool
 
-logger = logging.getLogger("atlas_flow.autoresearch.flow_tools")
+logger = logging.getLogger("appleseed_flow.autoresearch.flow_tools")
 
 
 @dataclass

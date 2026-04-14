@@ -10,7 +10,7 @@
 ## Config
 ```json
 {
-  "project_dir": "F:\\system\\projects\\atlas-flow\\experiments\\sopbench-bank\\rightcodes-fallback\\repro-96pct-20260401-213722",
+  "project_dir": "F:\\system\\projects\\appleseed-flow\\experiments\\sopbench-bank\\rightcodes-fallback\\repro-96pct-20260401-213722",
   "benchmark": "sopbench-bank-rightcodes-repro",
   "round_id": 0,
   "baseline_score": 0.91,

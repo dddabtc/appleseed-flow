@@ -2,7 +2,7 @@
 # Runtime execution lives in engine/autoresearch/*.py, which mirrors the
 # steps below directly in Python. This YAML remains as a design/reference doc.
 #
-# Atlas Flow implementation of the practical-autoresearch methodology.
+# Appleseed Flow implementation of the practical-autoresearch methodology.
 # https://github.com/dddabtc/practical-autoresearch
 #
 # Loop: Setup → Baseline Verification → [Experiment Round × N] → Final Report

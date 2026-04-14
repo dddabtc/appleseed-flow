@@ -11,13 +11,13 @@ The codebase is identical to R7v9 (the last ACCEPTED experiment).
 4784e1f Add R10: experiment-mcp pipeline validation (92.54%, +1.54pp, EXPLORE)
 ```
 
-Git HEAD at experiment time: `24f8496` (atlas-flow main, 2026-03-29)
+Git HEAD at experiment time: `24f8496` (appleseed-flow main, 2026-03-29)
 
 ## How to Reproduce
 
 ### Prerequisites
 
-- atlas-flow repo
+- appleseed-flow repo
 - practical-autoresearch experiment-mcp server
 - API: gpt-5.4 via apiport (https://www.right.codes/codex/v1)
 - Environment variable: `API_KEY`
@@ -25,7 +25,7 @@ Git HEAD at experiment time: `24f8496` (atlas-flow main, 2026-03-29)
 ### Option 1: Use the Generated Script
 
 ```bash
-cd ~/clawd/atlas-flow/experiments/sopbench-bank/R10/scripts
+cd ~/clawd/appleseed-flow/experiments/sopbench-bank/R10/scripts
 export API_KEY="your-api-key"
 ./run.sh
 ```
@@ -33,13 +33,13 @@ export API_KEY="your-api-key"
 ### Option 2: Manual Command
 
 ```bash
-cd ~/clawd/atlas-flow/experiments/sopbench-bank
+cd ~/clawd/appleseed-flow/experiments/sopbench-bank
 
-export PYTHONPATH="${PYTHONPATH:-/home/ubuntu/clawd/atlas-flow/experiments/sopbench-bank}"
+export PYTHONPATH="${PYTHONPATH:-/home/ubuntu/clawd/appleseed-flow/experiments/sopbench-bank}"
 export API_KEY="your-api-key"
 
 python -m engine.autoresearch.run_autoresearch \
-  --project-dir '/home/ubuntu/clawd/atlas-flow/experiments/sopbench-bank' \
+  --project-dir '/home/ubuntu/clawd/appleseed-flow/experiments/sopbench-bank' \
   --model 'gpt-5.4' \
   --api-base 'https://www.right.codes/codex/v1' \
   --api-key "${API_KEY}" \

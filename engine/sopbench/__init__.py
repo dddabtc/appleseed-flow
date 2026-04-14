@@ -1,8 +1,8 @@
-"""SOPBench integration for Atlas Flow.
+"""SOPBench integration for Appleseed Flow.
 
 Modules:
     loader      - Parse SOPBench task JSON files
-    compiler    - Convert directed_action_graph to atlas-flow YAML
+    compiler    - Convert directed_action_graph to appleseed-flow YAML
     bank_tools  - Mock bank domain tool implementations
 """
 

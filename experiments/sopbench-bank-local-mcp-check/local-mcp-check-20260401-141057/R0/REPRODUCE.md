@@ -19,8 +19,8 @@ git checkout b11d1a45d94af6ba729358fa4334a5d6ce04b462
 export OPENAI_API_KEY="<your_api_key>"
 
 # 3. Run the experiment
-cd F:\system\projects\atlas-flow
-"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://apiport.cc.cd/v1 --api-key "${OPENAI_API_KEY}" --tasks-path data/bank_tasks.json --task-ids close_account_v0 --benchmark-name sopbench-bank-smoke-one --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/atlas-flow --fresh
+cd F:\system\projects\appleseed-flow
+"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://apiport.cc.cd/v1 --api-key "${OPENAI_API_KEY}" --tasks-path data/bank_tasks.json --task-ids close_account_v0 --benchmark-name sopbench-bank-smoke-one --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/appleseed-flow --fresh
 ```
 
 ## Config Artifact
@@ -49,7 +49,7 @@ due to model stochasticity. The recorded score represents a single run.
 
 ## Hypothesis
 
-Local smoke: verify MCP + atlas-flow subprocess on this machine.
+Local smoke: verify MCP + appleseed-flow subprocess on this machine.
 
 ## Approach
 

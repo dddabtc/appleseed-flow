@@ -1,4 +1,4 @@
-"""Error taxonomy for Atlas Flow Engine.
+"""Error taxonomy for Appleseed Flow Engine.
 
 Five error types, each with a default recovery action.
 """

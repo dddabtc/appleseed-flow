@@ -1,4 +1,4 @@
-"""Economic step budget calculator for Atlas Flow Engine.
+"""Economic step budget calculator for Appleseed Flow Engine.
 
 Given model pricing and error cost, finds the optimal step limit that
 minimizes total cost = compute_cost(N) + error_cost(N).
@@ -22,7 +22,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-logger = logging.getLogger("atlas_flow.budget")
+logger = logging.getLogger("appleseed_flow.budget")
 
 # ── Constants ────────────────────────────────────────────────────────
 

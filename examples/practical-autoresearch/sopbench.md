@@ -1,7 +1,7 @@
 The full loop:
 
 Autoresearch Loop
-  └─ tunes Atlas Flow Engine
+  └─ tunes Appleseed Flow Engine
       └─ which generates Bank SOP Flow
           └─ which runs against SOPBench
               └─ score feeds back to autoresearch

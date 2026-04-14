@@ -18,7 +18,7 @@ The implementation is a **substantial Python-native rewrite** of the design's YA
 |---|-----------|--------|-------|
 | 1 | Entry point matches design (`python -m engine autoresearch-loop.yaml`) | ❌ FAIL | Uses `python -m engine.autoresearch.run_autoresearch` instead. No YAML-driven entry. |
 | 2a | evaluate_fn: Apply hypothesis modification to engine | ⚠️ PARTIAL | Modifications are passed to `compile_agent_loop()` but only 3 of 4 modification types are applied. |
-| 2b | evaluate_fn: Compile ALL bank tasks to atlas-flow YAML flows | ✅ PASS | `compile_agent_loop()` produces flow dicts for each task variant. |
+| 2b | evaluate_fn: Compile ALL bank tasks to appleseed-flow YAML flows | ✅ PASS | `compile_agent_loop()` produces flow dicts for each task variant. |
 | 2c | evaluate_fn: Execute each flow through FlowRunner with real LLM | ✅ PASS | `_run_single_task()` creates FlowRunner and runs flow_data. |
 | 2d | evaluate_fn: Collect pass/fail scores | ✅ PASS | `_evaluate_outcome()` implements SOPBench-style pass/fail logic. |
 | 2e | evaluate_fn: Run failure classification | ✅ PASS | `classify_batch()` called on all task results. |

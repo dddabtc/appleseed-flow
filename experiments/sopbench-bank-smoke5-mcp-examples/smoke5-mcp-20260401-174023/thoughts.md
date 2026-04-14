@@ -1,7 +1,7 @@
 # smoke5-mcp-20260401-174023 Thoughts
 
 ## Hypothesis
-Five-task smoke pass to validate MCP orchestration + atlas-flow runner wiring.
+Five-task smoke pass to validate MCP orchestration + appleseed-flow runner wiring.
 
 ## Results
 - Score: 0.2000

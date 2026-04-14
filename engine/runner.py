@@ -1,4 +1,4 @@
-"""Atlas Flow Runner — execute a validated flow definition.
+"""Appleseed Flow Runner — execute a validated flow definition.
 
 Core execution loop with SQLite checkpointing, hook integration,
 and resume-from-checkpoint support.
@@ -34,7 +34,7 @@ from engine.steps.tool_call import execute_tool_call
 from engine.steps.transform import execute_transform
 from engine.templates.renderer import render_step_input, render_template
 
-logger = logging.getLogger("atlas_flow.runner")
+logger = logging.getLogger("appleseed_flow.runner")
 
 
 class FlowRunner:
@@ -43,7 +43,7 @@ class FlowRunner:
     def __init__(
         self,
         store: SQLiteStateStore | None = None,
-        db_path: str = "atlas_flow.db",
+        db_path: str = "appleseed_flow.db",
         max_step_retries: int = 5,
         subflow_loader: Any | None = None,
     ):

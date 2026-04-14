@@ -1,4 +1,4 @@
-# Research Program: Atlas Flow
+# Research Program: Appleseed Flow
 
 ## Goal
 Build a minimal execution engine that makes LLM agents follow fixed multi-step procedures (SOPs) with >95% step compliance rate.
@@ -22,7 +22,7 @@ What minimal execution engine design makes LLM agents follow SOPs with >95% step
 - Flow definitions in YAML (human-readable, version-controllable)
 - Stateless execution engine (state persisted externally)
 - No vendor lock-in (no LangChain/LangGraph dependency)
-- Must integrate with atlas-orchestrator
+- Must integrate with appleseed-orchestrator
 
 ## Baseline
 - **Current baseline:** Prompt-only SOP execution (system prompt with numbered steps)
@@ -60,7 +60,7 @@ What minimal execution engine design makes LLM agents follow SOPs with >95% step
 - Benchmark of 2000+ tasks from expert-authored SOPs across 12 business domains
 - **Key finding:** Significant gaps in LLM capability for complex, long-horizon workflows adhering strictly to SOPs
 - **Key insight:** The problem is real and measured — LLMs fail at SOP compliance especially with long procedures, conditional branches, and domain-specific constraints
-- **Implication for atlas-flow:** Our eval should cover similar dimensions (long flows, conditionals, domain variety)
+- **Implication for appleseed-flow:** Our eval should cover similar dimensions (long flows, conditionals, domain variety)
 
 ### CrewAI Flows
 - Event-driven workflow orchestration mixing rules, functions, LLM calls, and multi-agent crews
@@ -73,7 +73,7 @@ What minimal execution engine design makes LLM agents follow SOPs with >95% step
 - **Weaknesses:** Flow control is implicit in conversation patterns, hard to enforce strict step ordering
 
 ### Gap Analysis
-No existing system provides: **declarative YAML flow definition + deterministic step-level execution + LLM-agnostic step execution + lightweight (no infrastructure) + built-in compliance metrics**. This is the atlas-flow opportunity.
+No existing system provides: **declarative YAML flow definition + deterministic step-level execution + LLM-agnostic step execution + lightweight (no infrastructure) + built-in compliance metrics**. This is the appleseed-flow opportunity.
 
 ## Hypotheses
 
@@ -125,7 +125,7 @@ YAML flow definitions with a generic executor outperform hand-coded flow logic i
 - Performance benchmarking
 
 ### R5: Integration & Hardening
-- Integration with atlas-orchestrator
+- Integration with appleseed-orchestrator
 - Error taxonomy and handling
 - Documentation
 - Final eval on expanded test suite (50+ flows)

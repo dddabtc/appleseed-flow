@@ -11,7 +11,7 @@ index 2ca9ec9..5e03407 100644
  from engine.autoresearch.evaluate_fn import make_evaluate_fn
  from engine.autoresearch.flow_tools import AutoresearchRuntime, register_autoresearch_tools
 @@ -16,6 +17,13 @@ from engine.tools.bank import register_builtins
- logger = logging.getLogger("atlas_flow.autoresearch.runner")
+ logger = logging.getLogger("appleseed_flow.autoresearch.runner")
  
  
 +def _parse_max_cost_usd(value: str) -> Optional[float]:

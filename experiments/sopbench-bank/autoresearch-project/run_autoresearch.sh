@@ -23,8 +23,8 @@ set -euo pipefail
 
 # ── Config ─────────────────────────────────────────────────────────────────────
 
-ATLAS_FLOW_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-cd "$ATLAS_FLOW_ROOT"
+APPLESEED_FLOW_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+cd "$APPLESEED_FLOW_ROOT"
 
 # Load .env if present (for API_KEY)
 if [[ -f ".env" ]]; then
@@ -37,9 +37,9 @@ LLM_URL="${LLM_URL:-https://www.right.codes/codex/v1}"
 LLM_MODEL="${LLM_MODEL:-gpt-5.4}"
 API_KEY="${API_KEY:-sk-5a01fc31c79e437c848992bf76951ad0}"
 MAX_STEPS="${MAX_STEPS:-15}"
-TASKS_PATH="$ATLAS_FLOW_ROOT/data/bank_tasks.json"
-RESULTS_DIR="$ATLAS_FLOW_ROOT/experiments/sopbench-bank/results"
-LEDGER="$ATLAS_FLOW_ROOT/experiments/sopbench-bank/autoresearch-project/ledger.jsonl"
+TASKS_PATH="$APPLESEED_FLOW_ROOT/data/bank_tasks.json"
+RESULTS_DIR="$APPLESEED_FLOW_ROOT/experiments/sopbench-bank/results"
+LEDGER="$APPLESEED_FLOW_ROOT/experiments/sopbench-bank/autoresearch-project/ledger.jsonl"
 
 # ── Python runner snippet ───────────────────────────────────────────────────────
 
@@ -58,7 +58,7 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 
-sys.path.insert(0, "$ATLAS_FLOW_ROOT")
+sys.path.insert(0, "$APPLESEED_FLOW_ROOT")
 
 from engine.autoresearch.evaluate_fn import make_evaluate_fn
 

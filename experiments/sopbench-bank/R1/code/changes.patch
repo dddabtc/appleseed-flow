@@ -28,7 +28,7 @@ index 09c33aa..97fdb47 100644
  import sys
  from typing import Any
  
-+logger = logging.getLogger("atlas_flow.sopbench.compiler")
++logger = logging.getLogger("appleseed_flow.sopbench.compiler")
 +
  from engine.sopbench.dag_engine import format_step_guidance, parse_dag
  

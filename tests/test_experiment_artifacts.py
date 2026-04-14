@@ -182,7 +182,7 @@ def test_finalize_backfills_missing_score_overwrites_existing_results_and_clears
 
 
 def test_capture_git_snapshot_returns_commit_info():
-    """_capture_git_snapshot should return real commit data for atlas-flow itself."""
+    """_capture_git_snapshot should return real commit data for appleseed-flow itself."""
     repo_root = Path(__file__).resolve().parents[1]
     snap = _capture_git_snapshot(repo_root)
 

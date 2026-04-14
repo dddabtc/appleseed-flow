@@ -1,4 +1,4 @@
-# AutoHarness × atlas-flow: Research Note
+# AutoHarness × appleseed-flow: Research Note
 
 Paper: **AutoHarness: Improving LLM Agents by Automatically Synthesizing a Code Harness**
 arXiv: https://arxiv.org/abs/2603.03329
@@ -74,9 +74,9 @@ The verifier mode is the most directly reusable pattern for existing agent syste
 4. **No full world model** — legality checking, not state simulation
 5. **Cost scales for full policies** — 89.4 iterations vs 14.5 for legality
 
-## 6. Connection to atlas-flow
+## 6. Connection to appleseed-flow
 
-### Current atlas-flow pattern
+### Current appleseed-flow pattern
 
 ```
 inject → call LLM → audit → reject/retry
@@ -88,7 +88,7 @@ This is exactly the **Harness-as-Action-Verifier** mode from the paper. We alrea
 
 The paper's contribution isn't the verifier pattern (we have that). It's that **the verifier is synthesized as code from failures**, not manually written or LLM-based.
 
-Current atlas-flow audits:
+Current appleseed-flow audits:
 - DAG prerequisite checks (deterministic ✓)
 - Constraint tree evaluation (deterministic ✓)
 - Business rule enforcement (mixed ✓)
@@ -99,9 +99,9 @@ What AutoHarness suggests:
 - Use those validators as first-class, reusable artifacts
 - Compile lessons into code instead of changing prompts
 
-### Where the analogy holds best in atlas-flow
+### Where the analogy holds best in appleseed-flow
 
-| atlas-flow audit type | AutoHarness fit |
+| appleseed-flow audit type | AutoHarness fit |
 |----------------------|-----------------|
 | tool-call argument validation | **Strong fit** — schema check, exactly like legality |
 | SQL/query syntax validation | **Strong fit** — structured, deterministic |
@@ -110,7 +110,7 @@ What AutoHarness suggests:
 | Business rule enforcement | **Medium fit** — some rules are codifiable |
 | LLM-based answer quality | **Weak fit** — semantic, hard to synthesize code for |
 
-The best candidates for code-synthesized validators are the **deterministic, schema-constrained, tool-use** parts of atlas-flow.
+The best candidates for code-synthesized validators are the **deterministic, schema-constrained, tool-use** parts of appleseed-flow.
 
 ### 3 transferable ideas
 
@@ -121,10 +121,10 @@ The best candidates for code-synthesized validators are the **deterministic, sch
 ## 7. Concrete A/B Experiment: Synthesized Verifier vs Prompt-Only Retry
 
 ### Goal
-Measure whether a synthesized code verifier improves success rate, latency, and cost for a repeated structured workflow in atlas-flow.
+Measure whether a synthesized code verifier improves success rate, latency, and cost for a repeated structured workflow in appleseed-flow.
 
 ### Candidate workflow
-Pick one high-volume atlas-flow task with:
+Pick one high-volume appleseed-flow task with:
 - Clear legality constraints (tool-call argument validation is ideal)
 - Machine-checkable outcomes
 - Enough traffic to measure (>50 task runs)
@@ -186,7 +186,7 @@ If the verifier works well, the next experiment is:
 - Escalate to LLM only on uncertain branches
 - Measure: can we compile 60%+ of a workflow out of the model loop?
 
-### Implementation in atlas-flow
+### Implementation in appleseed-flow
 
 Changes needed:
 1. Add a `synth_verifier` step type to the engine
@@ -209,19 +209,19 @@ Changes needed:
 3. If positive, expand to 3-5 workflows
 
 ### Medium term
-1. Add synthesized verifier support as a first-class step type in atlas-flow
+1. Add synthesized verifier support as a first-class step type in appleseed-flow
 2. Build a verifier library — versioned, tested, per-workflow
 3. Add a verifier refinement loop (feedback → code update → retest)
 
 ### Long term
 1. Explore harness-as-policy for stable flows
 2. Distill successful patterns back into flow YAML templates
-3. Build a "compile atlas-flow to pure code" pipeline for the common case
+3. Build a "compile appleseed-flow to pure code" pipeline for the common case
 4. Test 2P-style scenarios where opponent modeling matters
 
 ## References
 
 - Paper: https://arxiv.org/abs/2603.03329
 - TextArena: https://github.com/LeonGuertler/TextArena
-- Related: atlas-flow agent_loop pattern, engine/steps/agent_loop.py
-- Related: atlas-flow DAG engine, engine/sopbench/dag_engine.py
+- Related: appleseed-flow agent_loop pattern, engine/steps/agent_loop.py
+- Related: appleseed-flow DAG engine, engine/sopbench/dag_engine.py

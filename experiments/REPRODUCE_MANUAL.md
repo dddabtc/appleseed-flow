@@ -4,7 +4,7 @@ This manual is written for any engineer who wants to reproduce the committed exp
 
 ## 1) Prerequisites
 
-- Clone `atlas-flow` and `practical-autoresearch`.
+- Clone `appleseed-flow` and `practical-autoresearch`.
 - Use the same Python runtime used by these runs, or an equivalent environment that can run `engine.autoresearch.run_autoresearch`.
 - Set API keys as environment variables (never hardcode in scripts):
   - `OPENAI_API_KEY`
@@ -29,10 +29,10 @@ Each run has all materials needed for reproducibility. The **round root** is the
 
 ## 3) Reproduce Exactly
 
-From `atlas-flow`:
+From `appleseed-flow`:
 
 1. Open the run folder and copy the base commit from `REPRODUCE.md` at the round root.
-2. Checkout that exact commit in `atlas-flow`.
+2. Checkout that exact commit in `appleseed-flow`.
 3. Re-export required env vars (`OPENAI_API_KEY`, optional fallback key).
 4. Run the command in `REPRODUCE.md` or execute `scripts/run.sh`.
 5. Compare your generated `results/` outputs against committed `results/` files under that round.

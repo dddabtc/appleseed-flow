@@ -1,7 +1,7 @@
-"""Bank SOP Compiler - convert SOPBench directed_action_graph to atlas-flow YAML.
+"""Bank SOP Compiler - convert SOPBench directed_action_graph to appleseed-flow YAML.
 
 Takes a SOPBench task variant (with directed_action_graph, constraints, etc.)
-and produces an atlas-flow YAML that encodes the SOP as deterministic steps.
+and produces an appleseed-flow YAML that encodes the SOP as deterministic steps.
 
 The compiler handles:
 - Action nodes -> tool_call steps
@@ -24,7 +24,7 @@ import logging
 import sys
 from typing import Any
 
-logger = logging.getLogger("atlas_flow.sopbench.compiler")
+logger = logging.getLogger("appleseed_flow.sopbench.compiler")
 
 from engine.sopbench.dag_engine import format_step_guidance, parse_dag, _tool_name, _tool_params
 
@@ -262,7 +262,7 @@ def compile_task_to_flow(
     task_name: str = "",
     variant_index: int = 0,
 ) -> dict[str, Any]:
-    """Compile a single SOPBench task variant to an atlas-flow definition.
+    """Compile a single SOPBench task variant to an appleseed-flow definition.
 
     Args:
         task: SOPBench task variant dict with directed_action_graph, constraints, etc.

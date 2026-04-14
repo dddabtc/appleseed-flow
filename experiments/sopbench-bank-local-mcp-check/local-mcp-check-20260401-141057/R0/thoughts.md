@@ -1,7 +1,7 @@
 # local-mcp-check-20260401-141057 Thoughts
 
 ## Hypothesis
-Local smoke: verify MCP + atlas-flow subprocess on this machine.
+Local smoke: verify MCP + appleseed-flow subprocess on this machine.
 
 ## Results
 - Score: 1.0000

@@ -64,5 +64,5 @@ Found 16 completed runs, resuming...
 [59/60] incident-response run 2/3... FCR=1 SCR=1.00 OCR=1 SR=0.00 (37.9s)
 [60/60] incident-response run 3/3... FCR=1 SCR=1.00 OCR=1 SR=0.00 (29.3s)
 
-All 60 runs complete. Results in /home/ubuntu/clawd/.tmp/atlas-flow/research/results/r1_baseline_raw.jsonl
-Summary written to /home/ubuntu/clawd/.tmp/atlas-flow/research/results/r1_baseline_summary.md
+All 60 runs complete. Results in /home/ubuntu/clawd/.tmp/appleseed-flow/research/results/r1_baseline_raw.jsonl
+Summary written to /home/ubuntu/clawd/.tmp/appleseed-flow/research/results/r1_baseline_summary.md

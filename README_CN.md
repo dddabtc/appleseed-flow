@@ -1,16 +1,16 @@
 > [English version](README.md)
 
-# Atlas Flow
+# Appleseed Flow
 
 ## SOPBench 银行领域结果 (GPT-5.4, 134 tasks)
 
 | 系统 | 得分 | 通过 | dirgraph 违规 | 备注 |
 |------|------|------|-------------|------|
 | Native SOPBench (基线) | 81.0% | 108/134 | — | 无 harness，GPT-5.4 裸跑 |
-| Atlas-flow DAG engine v4 | 81.3% | 109/134 | 1 | +参数感知前置检查, +guidance 按节点去重 |
-| Atlas-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 多轮 eval |
-| Atlas-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18（无 tool call 次数限制） |
-| Atlas-flow DAG engine R5 | **93.3%** | **125/134** | 1 | R4 + max_tool_calls=10（SOPBench 标准） |
+| Appleseed-flow DAG engine v4 | 81.3% | 109/134 | 1 | +参数感知前置检查, +guidance 按节点去重 |
+| Appleseed-flow DAG engine R2 | **88.8%** | **119/134** | 1 | R0+R1+R2 多轮 eval |
+| Appleseed-flow DAG engine R4 | **94.8%** | **127/134** | 1 | R2 + max_steps 15→18（无 tool call 次数限制） |
+| Appleseed-flow DAG engine R5 | **93.3%** | **125/134** | 1 | R4 + max_tool_calls=10（SOPBench 标准） |
 
 R2 失败分布：`cancel_credit_card` (4×constraint), `agent_did_not_complete` (9), `database_mismatch` (1), `dirgraph_violation` (1)。
 
@@ -23,7 +23,7 @@ LLM 是概率性的，而流程是确定性的。当你需要一个 AI agent 遵
 - **纯提示 (Prompt-only)**：不可靠 —— 会跳过步骤、顺序错误、或产生幻觉步骤。
 - **硬编码 DAG (Hard-coded DAG)**：可靠但僵化 —— 新的工作流就需要新的代码。
 
-Atlas Flow 介于两者之间：**以声明方式定义流程，以确定性方式执行它们，让 LLM 处理每一步的智能部分。**
+Appleseed Flow 介于两者之间：**以声明方式定义流程，以确定性方式执行它们，让 LLM 处理每一步的智能部分。**
 
 ## 当前重点 (Current Focus): SOPBench 银行领域 — DAG 引擎 + Harness 工程
 
@@ -77,7 +77,7 @@ run_autoresearch.py (CLI 入口)
   │     │
   │     ├── evaluate_fn.py    ← 粘合剂：编译任务 → 运行 agent → 评估
   │     │     │
-  │     │     ├── compiler.py         ← SOPBench 任务 → atlas-flow YAML
+  │     │     ├── compiler.py         ← SOPBench 任务 → appleseed-flow YAML
   │     │     ├── agent_loop.py       ← LLM驱动的 tool 选择循环
   │     │     ├── Bank_Strict         ← 真实的 SOPBench 约束执行
   │     │     ├── evaluator_function_directed_graph()  ← SOPBench 评估器
@@ -145,7 +145,7 @@ git clone https://github.com/Junjie-Ye/SOPBench.git /path/to/SOPBench
 ### 环境设置
 
 ```bash
-export PYTHONPATH=/path/to/atlas-flow:/path/to/SOPBench:$PYTHONPATH
+export PYTHONPATH=/path/to/appleseed-flow:/path/to/SOPBench:$PYTHONPATH
 ```
 
 ### 运行单元测试
@@ -171,7 +171,7 @@ python -m engine.autoresearch.run_autoresearch \
   --mode react \
   --model qwen3.5:9b \
   --api-base http://192.168.1.136:11434 \
-  --tasks-path /absolute/path/to/atlas-flow/data/bank_tasks.json \
+  --tasks-path /absolute/path/to/appleseed-flow/data/bank_tasks.json \
   --max-rounds 5 \
   --threshold 0.05 \
   --max-steps 15 \
@@ -199,7 +199,7 @@ Autoresearch 会自动从 `ledger.jsonl` 恢复。只需重新运行相同的命
 ## 仓库结构 (Repository Structure)
 
 ```
-atlas-flow/
+appleseed-flow/
 ├── engine/                          # 核心引擎
 │   ├── runner.py                    # FlowRunner — 执行已编译的流程
 │   ├── schema.py                    # 流程 schema 验证
@@ -226,14 +226,14 @@ atlas-flow/
 │   ├── autoresearch/                # ★ Autoresearch 子系统
 │   │   ├── run_autoresearch.py      # CLI 入口
 │   │   ├── inner_loop.py            # 轮次编排 + ledger
-│   │   ├── evaluate_fn.py           # ★ SOPBench ↔ atlas-flow 粘合剂
+│   │   ├── evaluate_fn.py           # ★ SOPBench ↔ appleseed-flow 粘合剂
 │   │   ├── hypothesis_selector.py   # LLM引导的假设选择
 │   │   ├── acceptance_gates.py      # ACCEPT/REJECT/EXPLORE 逻辑
 │   │   ├── failure_classifier.py    # 失败分类
 │   │   └── llm_utils.py             # LLM 调用助手 + 定价
 │   │
 │   ├── sopbench/                    # SOPBench 适配器
-│   │   ├── compiler.py              # ★ 任务 → atlas-flow YAML 编译
+│   │   ├── compiler.py              # ★ 任务 → appleseed-flow YAML 编译
 │   │   ├── loader.py                # 任务 JSON 加载
 │   │   ├── bank_tools.py            # 银行 tool 定义
 │   │   └── cli.py                   # 直接的 SOPBench CLI (仅调试用)
@@ -307,7 +307,7 @@ atlas-flow/
 2.  **`DESIGN_AUTORESEARCH_SOPBENCH.md`** — 设计文档，是需要构建内容的事实来源 (source of truth)。
 3.  **`engine/autoresearch/evaluate_fn.py`** — 核心的粘合剂：任务如何被编译、运行和评估。
 4.  **`engine/steps/agent_loop.py`** — LLM agent 实际上如何执行 tool calls。
-5.  **`engine/sopbench/compiler.py`** — SOPBench 任务如何变成 atlas-flow YAML。
+5.  **`engine/sopbench/compiler.py`** — SOPBench 任务如何变成 appleseed-flow YAML。
 6.  **`engine/tools/bank/domain_tools.py`** — tool 定义和 Bank_Strict 集成。
 7.  **`engine/autoresearch/inner_loop.py`** — 轮次编排、望远镜式评估、ledger 写入。
 8.  **`engine/autoresearch/hypothesis_selector.py`** — 假设目录和 LLM 选择。
@@ -468,17 +468,17 @@ LLM 输出后立刻用刚性约束检查。检查逻辑必须与 ground truth（
 4.  **credit_cards 格式** — 一些 SOPBench 任务使用列表格式，而 Bank_Strict 期望字典格式。在 `evaluate_fn.py` 中处理了转换，但可能仍存在边缘情况。
 5.  **Ollama 冷启动** — 模型卸载后的第一次调用可能需要 >120 秒。超时设置为 300 秒。
 
-## Atlas 生态 (Part of Atlas)
+## Appleseed 生态 (Part of Appleseed)
 
-Atlas Flow 是 [Atlas](https://github.com/dddabtc/atlas) — 统一 Agent 系统 — 的流程执行子系统。
+Appleseed Flow 是 [Appleseed](https://github.com/dddabtc/appleseed) — 统一 Agent 系统 — 的流程执行子系统。
 
 | 子系统 | 仓库 | 角色 |
 |-----------|------|------|
-| Memory | [atlas-memory](https://github.com/dddabtc/atlas-memory-releases) | 长期记忆 |
-| Flow | **atlas-flow** (本仓库) | 步骤级流程执行 |
-| Orchestrator | [atlas-orchestrator](https://github.com/dddabtc/atlas-orchestrator) | 多 agent 协调 |
-| Roundtable | [atlas-roundtable](https://github.com/dddabtc/atlas-roundtable) | 对抗性决策 |
-| Evolution | [atlas-evolution](https://github.com/dddabtc/atlas-evolution) | 自我改进 |
+| Memory | [appleseed-memory](https://github.com/dddabtc/appleseed-memory-releases) | 长期记忆 |
+| Flow | **appleseed-flow** (本仓库) | 步骤级流程执行 |
+| Orchestrator | [appleseed-orchestrator](https://github.com/dddabtc/appleseed-orchestrator) | 多 agent 协调 |
+| Roundtable | [appleseed-roundtable](https://github.com/dddabtc/appleseed-roundtable) | 对抗性决策 |
+| Evolution | [appleseed-evolution](https://github.com/dddabtc/appleseed-evolution) | 自我改进 |
 
 ## 许可证 (License)
 

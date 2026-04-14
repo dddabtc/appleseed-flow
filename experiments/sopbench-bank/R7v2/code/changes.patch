@@ -31,7 +31,7 @@ index a0bc62c..be874b7 100644
 --- a/engine/steps/agent_loop.py
 +++ b/engine/steps/agent_loop.py
 @@ -33,6 +33,293 @@ from engine.templates.renderer import render_template
- logger = logging.getLogger("atlas_flow.steps.agent_loop")
+ logger = logging.getLogger("appleseed_flow.steps.agent_loop")
  
  
 +def _coerce_amount(unit: Any, amount: Any) -> float | None:

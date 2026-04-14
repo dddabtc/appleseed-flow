@@ -1,7 +1,7 @@
-"""BankSopCompiler — convert SOPBench bank task DAG → atlas-flow YAML.
+"""BankSopCompiler — convert SOPBench bank task DAG → appleseed-flow YAML.
 
 Takes a SOPBench task instance (directed_action_graph, constraints,
-constraint_parameters) and produces a valid atlas-flow YAML definition
+constraint_parameters) and produces a valid appleseed-flow YAML definition
 that encodes the action ordering and constraint validation.
 """
 
@@ -29,7 +29,7 @@ def _is_tool_node(node: Any) -> bool:
 
 
 class BankSopCompiler:
-    """Convert SOPBench bank task → atlas-flow YAML.
+    """Convert SOPBench bank task → appleseed-flow YAML.
 
     Usage:
         compiler = BankSopCompiler()
@@ -42,7 +42,7 @@ class BankSopCompiler:
         task_name: str = "bank_task",
         flow_id: str | None = None,
     ) -> str:
-        """Compile a task instance to atlas-flow YAML string.
+        """Compile a task instance to appleseed-flow YAML string.
 
         Args:
             task_instance: SOPBench task dict with directed_action_graph,
@@ -51,7 +51,7 @@ class BankSopCompiler:
             flow_id: Override flow ID (default: bank-sop-{task_name}).
 
         Returns:
-            YAML string of the compiled atlas-flow definition.
+            YAML string of the compiled appleseed-flow definition.
         """
         dag = task_instance.get("directed_action_graph", {})
         constraints = task_instance.get("constraints", [])
@@ -74,7 +74,7 @@ class BankSopCompiler:
         all_indices = set(range(len(nodes)))
         entry_indices = all_indices - set(rev_adj.keys()) or {0}
 
-        # Build atlas-flow steps
+        # Build appleseed-flow steps
         fid = flow_id or f"bank-sop-{task_name}"
         steps = []
         step_counter = [0]

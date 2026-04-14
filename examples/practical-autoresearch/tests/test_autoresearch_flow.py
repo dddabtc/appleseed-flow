@@ -1,7 +1,7 @@
 """Tests for the autoresearch flow YAML definitions.
 
 Validates schema compliance, step completeness, loop structure, subflow
-references, and methodology coverage against the Atlas Flow engine schema.
+references, and methodology coverage against the Appleseed Flow engine schema.
 """
 
 from __future__ import annotations

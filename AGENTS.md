@@ -1,6 +1,6 @@
-# atlas-flow AGENTS.md
+# appleseed-flow AGENTS.md
 
-This file is the mandatory pre-read for ANY work on atlas-flow. If you're touching this repo, you MUST follow these rules.
+This file is the mandatory pre-read for ANY work on appleseed-flow. If you're touching this repo, you MUST follow these rules.
 
 ## Hard Rules (violations = broken experiments)
 
@@ -10,14 +10,14 @@ This file is the mandatory pre-read for ANY work on atlas-flow. If you're touchi
 - This is P0: deterministic logic is compiled and executed, not hand-coded
 
 ### 2. Always read methodology first
-Before writing ANY code or spawning ANY subagent for atlas-flow:
+Before writing ANY code or spawning ANY subagent for appleseed-flow:
 1. Read `README.md` → Methodology section
 2. Read `DESIGN_AUTORESEARCH_SOPBENCH.md` → P0-P7 principles
 3. Read `https://github.com/dddabtc/practical-autoresearch/blob/main/docs/methodology.md` → full methodology (telescope, monitoring, failure sampling, acceptance gates, experiment directory, etc.)
 4. Follow them ALL
 
 ### 3. Subagent task template
-When spawning a subagent for atlas-flow work, the task MUST include:
+When spawning a subagent for appleseed-flow work, the task MUST include:
 ```
 先读以下文件理解方法论和约束：
 1. README.md 的 Methodology section

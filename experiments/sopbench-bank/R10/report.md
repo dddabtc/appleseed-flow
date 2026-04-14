@@ -2,7 +2,7 @@
 
 ## Hypothesis
 
-Verify that experiment-mcp pipeline works end-to-end with atlas-flow runner.
+Verify that experiment-mcp pipeline works end-to-end with appleseed-flow runner.
 
 ## Results
 
@@ -70,7 +70,7 @@ Verify that experiment-mcp pipeline works end-to-end with atlas-flow runner.
 
 ## Reason
 
-Pipeline validation successful. Score improved from baseline but did not meet the +2pp threshold required for ACCEPT. The experiment infrastructure (experiment-mcp + atlas-flow runner) appears to be working correctly, but the remaining failures are still too concentrated in a few families.
+Pipeline validation successful. Score improved from baseline but did not meet the +2pp threshold required for ACCEPT. The experiment infrastructure (experiment-mcp + appleseed-flow runner) appears to be working correctly, but the remaining failures are still too concentrated in a few families.
 
 ## Next
 
@@ -78,4 +78,4 @@ Continue exploration with targeted fixes for the worst-performing families, espe
 
 ## Conclusion
 
-Pipeline validation successful. Score improved from baseline but did not meet +2pp threshold for ACCEPT. The experiment infrastructure (experiment-mcp + atlas-flow runner) is working correctly. Recommendation: continue exploration with targeted fixes for worst-performing families.
+Pipeline validation successful. Score improved from baseline but did not meet +2pp threshold for ACCEPT. The experiment infrastructure (experiment-mcp + appleseed-flow runner) is working correctly. Recommendation: continue exploration with targeted fixes for worst-performing families.

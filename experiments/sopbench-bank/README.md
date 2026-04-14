@@ -1,6 +1,6 @@
 # SOPBench Bank Experiments
 
-This directory holds direct `atlas-flow` experiment artifacts for the SOPBench bank domain.
+This directory holds direct `appleseed-flow` experiment artifacts for the SOPBench bank domain.
 
 ## Recent direct-flow runs
 

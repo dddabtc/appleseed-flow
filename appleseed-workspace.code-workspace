@@ -1,7 +1,7 @@
 {
   "folders": [
     {
-      "name": "atlas-flow",
+      "name": "appleseed-flow",
       "path": "."
     },
     {
@@ -10,7 +10,7 @@
     }
   ],
   "settings": {
-    "python.defaultInterpreterPath": "${workspaceFolder:atlas-flow}/.venv/bin/python",
+    "python.defaultInterpreterPath": "${workspaceFolder:appleseed-flow}/.venv/bin/python",
     "python.terminal.activateEnvironment": true,
     "files.exclude": {
       "**/.venv": true,

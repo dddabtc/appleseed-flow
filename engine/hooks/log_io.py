@@ -7,7 +7,7 @@ import logging
 import time
 from typing import Any
 
-logger = logging.getLogger("atlas_flow.hooks.log_io")
+logger = logging.getLogger("appleseed_flow.hooks.log_io")
 
 
 def log_io_hook(

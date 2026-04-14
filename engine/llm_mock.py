@@ -11,7 +11,7 @@ import logging
 import math
 from typing import Any
 
-logger = logging.getLogger("atlas_flow.llm_mock")
+logger = logging.getLogger("appleseed_flow.llm_mock")
 
 # Canned responses keyed by keyword match in prompt
 _MOCK_RESPONSES = {

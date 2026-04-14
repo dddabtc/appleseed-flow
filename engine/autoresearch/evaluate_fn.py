@@ -1,7 +1,7 @@
 """evaluate_fn — Glue between autoresearch loop and SOPBench evaluation.
 
 Implements the bridge function that InnerLoop.run_round() calls.
-Compiles bank tasks via atlas-flow compiler, runs them through FlowRunner,
+Compiles bank tasks via appleseed-flow compiler, runs them through FlowRunner,
 collects pass/fail scores, and runs failure classification.
 
 Outcome evaluation mirrors SOPBench's evaluator_function_directed_graph:
@@ -43,12 +43,12 @@ from engine.sopbench import load_bank_tasks, compile_task_to_flow, compile_agent
 from engine.tools.bank.domain_tools import register_sopbench_bank_tools
 from engine.runner import FlowRunner
 
-logger = logging.getLogger("atlas_flow.autoresearch.evaluate_fn")
+logger = logging.getLogger("appleseed_flow.autoresearch.evaluate_fn")
 
 # ── SOPBench integration ─────────────────────────────────────────────
 
 _SOPBENCH_PATH = os.environ.get(
-    "ATLAS_SOPBENCH_PATH", "/home/ubuntu/clawd/.tmp/SOPBench"
+    "APPLESEED_SOPBENCH_PATH", "/home/ubuntu/clawd/.tmp/SOPBench"
 )
 if _SOPBENCH_PATH not in sys.path:
     sys.path.insert(0, _SOPBENCH_PATH)
@@ -282,7 +282,7 @@ def _evaluate_outcome(
     # Build results dict (the evaluator checks final_database match).
     # Keep this in the same format the evaluator's own Bank_Strict will emit:
     # credit_cards as dict keyed by card_number, not the external list format
-    # we expose in atlas-flow results.
+    # we expose in appleseed-flow results.
     results = {
         "final_database": _fix_credit_cards_format(agent_result.get("final_database", {}))
     }
@@ -311,7 +311,7 @@ def _evaluate_outcome(
         # Important: `passed` must track SOPBench evaluator `success` exactly.
         # `agent_completed` / `task_complete` is useful diagnostic metadata, but it is
         # NOT part of SOPBench's benchmark success definition.
-        # However, atlas-flow benchmark bookkeeping and failure classification must still
+        # However, appleseed-flow benchmark bookkeeping and failure classification must still
         # treat flow-level crashes/fatals as incomplete executions even when the SOPBench
         # evaluator would mark a negative-case task as successful. Otherwise fatal runs can
         # be miscounted as passes simply because the target action was correctly not called.

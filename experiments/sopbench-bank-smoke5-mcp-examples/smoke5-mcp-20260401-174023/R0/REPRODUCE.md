@@ -19,8 +19,8 @@ git checkout e839d05712f2f78406397ccc261fee26fe94292d
 export OPENAI_API_KEY="<your_api_key>"
 
 # 3. Run the experiment
-cd F:\system\projects\atlas-flow
-"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://apiport.cc.cd/v1 --api-key "${OPENAI_API_KEY}" --tasks-path F:/system/projects/atlas-flow/data/bank_tasks.json --task-ids close_account_v0,apply_credit_card_v0,cancel_credit_card_v0,deposit_funds_v0,transfer_funds_v0 --benchmark-name sopbench-bank-smoke5-20260401-174023 --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/atlas-flow/experiments/sopbench-bank-smoke5-run-20260401-174023 --fresh
+cd F:\system\projects\appleseed-flow
+"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://apiport.cc.cd/v1 --api-key "${OPENAI_API_KEY}" --tasks-path F:/system/projects/appleseed-flow/data/bank_tasks.json --task-ids close_account_v0,apply_credit_card_v0,cancel_credit_card_v0,deposit_funds_v0,transfer_funds_v0 --benchmark-name sopbench-bank-smoke5-20260401-174023 --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/appleseed-flow/experiments/sopbench-bank-smoke5-run-20260401-174023 --fresh
 ```
 
 ## Config Artifact
@@ -47,7 +47,7 @@ due to model stochasticity. The recorded score represents a single run.
 
 ## Hypothesis
 
-Five-task smoke pass to validate MCP orchestration + atlas-flow runner wiring.
+Five-task smoke pass to validate MCP orchestration + appleseed-flow runner wiring.
 
 ## Approach
 

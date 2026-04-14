@@ -42,7 +42,7 @@ def evaluate_fn(
 ## Implementation Requirements
 
 1. Must work with real LLM (Ollama qwen3.5:9b at 192.168.1.136)
-2. Must use atlas-flow compiler (NOT prompt injection)
+2. Must use appleseed-flow compiler (NOT prompt injection)
 3. Must run through FlowRunner (NOT direct SOPBench CLI)
 4. Must support smoke/poc/full subsets
 5. Must collect failure details for the failure classifier

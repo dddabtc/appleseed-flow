@@ -9,7 +9,7 @@ targeted prompt changes.
 - Short: f8a1840
 - Branch: main (preserved as `experiment/rightcodes-fallback-96pct`)
 - Message: feat: add openai-compatible endpoint fallback
-- Repo: /home/ubuntu/clawd/atlas-flow
+- Repo: /home/ubuntu/clawd/appleseed-flow
 - Run date: 2026-03-30 ~23:30 UTC
 - NOTE: git_snapshot.json reconstructed post-hoc; see REPRODUCE.md in this round root for full details
 

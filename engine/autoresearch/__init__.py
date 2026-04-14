@@ -1,4 +1,4 @@
-"""Autoresearch inner loop for Atlas Flow.
+"""Autoresearch inner loop for Appleseed Flow.
 
 Modules:
     inner_loop          — Round orchestration (smoke → poc → full)

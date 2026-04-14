@@ -2,11 +2,11 @@
 
 ## Goal
 
-Test whether atlas-flow-style deterministic control can improve SOPBench bank-domain execution quality versus raw SOPBench modes.
+Test whether appleseed-flow-style deterministic control can improve SOPBench bank-domain execution quality versus raw SOPBench modes.
 
-## Why a scaffold instead of using atlas-flow directly
+## Why a scaffold instead of using appleseed-flow directly
 
-The current local `~/.tmp/atlas-flow` repository contains:
+The current local `~/.tmp/appleseed-flow` repository contains:
 - design docs
 - research program
 - baseline eval artifacts
@@ -22,7 +22,7 @@ Observed failure already seen in current run:
 - malformed JSON tool arguments
 - `JSONDecodeError` in SOPBench ReAct path
 
-atlas-flow-style intervention should help mainly by:
+appleseed-flow-style intervention should help mainly by:
 1. making control flow explicit
 2. reducing freedom in action formatting
 3. externalizing retries/checkpoints/logging

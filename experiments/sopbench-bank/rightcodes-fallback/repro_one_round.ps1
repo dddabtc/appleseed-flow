@@ -2,7 +2,7 @@
 # Prerequisites:
 #   $env:API_KEY = '<right.codes codex key>'
 # Optional:
-#   $env:ATLAS_SOPBENCH_PATH = '<path to SOPBench repo>'   # required for real eval, not stub
+#   $env:APPLESEED_SOPBENCH_PATH = '<path to SOPBench repo>'   # required for real eval, not stub
 #   $env:FALLBACK_API_BASE / $env:FALLBACK_API_KEY         # same as production if you use fallback
 
 $ErrorActionPreference = "Stop"

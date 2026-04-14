@@ -1,7 +1,7 @@
-"""Bank-domain tool handlers for atlas-flow.
+"""Bank-domain tool handlers for appleseed-flow.
 
 Thin wrappers around bank operations. These can be used:
-1. As atlas-flow tool_call steps (for direct execution)
+1. As appleseed-flow tool_call steps (for direct execution)
 2. As tool definitions for SopBenchAdapter (describing available tools)
 
 For full integration with SOPBench, these wrap the Bank class from

@@ -42,9 +42,9 @@ pre_tool_hook runs sandbox checks: schema validation, prereq satisfaction, const
 The ONLY correct entry point for SOPBench evaluation is:
 
 ```
-atlas-flow engine → autoresearch-loop.yaml → autoresearch loop selects hypothesis (LLM)
-  → atlas-flow compiler generates/modifies Bank SOP Flow
-  → atlas-flow runner executes SOP Flow
+appleseed-flow engine → autoresearch-loop.yaml → autoresearch loop selects hypothesis (LLM)
+  → appleseed-flow compiler generates/modifies Bank SOP Flow
+  → appleseed-flow runner executes SOP Flow
   → SOPBench evaluation → pass rate + failure analysis feeds back to autoresearch loop
   → acceptance gate: ACCEPT / REJECT / EXPLORE → next round
 ```
@@ -58,8 +58,8 @@ atlas-flow engine → autoresearch-loop.yaml → autoresearch loop selects hypot
 `InnerLoop.run_round()` requires an `evaluate_fn` parameter. This function must:
 
 1. Take a hypothesis (engine modification description)
-2. Apply the modification to atlas-flow compiler/engine
-3. Compile ALL bank tasks to atlas-flow YAML flows (via compiler)
+2. Apply the modification to appleseed-flow compiler/engine
+3. Compile ALL bank tasks to appleseed-flow YAML flows (via compiler)
 4. Execute each flow through FlowRunner with real LLM
 5. Collect pass/fail scores
 6. Run failure classification
@@ -85,7 +85,7 @@ A CLI command or script that:
 ## What NOT To Do
 
 - ❌ Run SOPBench directly for real evaluation
-- ❌ Use prompt injection instead of atlas-flow compiler
+- ❌ Use prompt injection instead of appleseed-flow compiler
 - ❌ Skip autoresearch loop and go straight to full test
 - ❌ Skip acceptance gates between rounds
 - ❌ Skip failure analysis between rounds
@@ -100,7 +100,7 @@ A CLI command or script that:
 
 ```
 ┌─────────────────────────────────────────────┐
-│ atlas-flow engine (entry point)             │
+│ appleseed-flow engine (entry point)             │
 │ python -m engine autoresearch-loop.yaml     │
 │ --llm-url http://192.168.1.136:11434        │
 │ --llm-model ollama/qwen3.5:9b               │

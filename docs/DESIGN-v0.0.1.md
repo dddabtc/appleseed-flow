@@ -1,8 +1,8 @@
-# Atlas Flow — Design Document
+# Appleseed Flow — Design Document
 
 ## Overview
 
-Atlas Flow is a lightweight, LLM-agnostic execution engine that enforces step-level compliance for multi-step procedures (SOPs, workflows, pipelines). The core insight: **separate deterministic flow control from non-deterministic LLM execution**.
+Appleseed Flow is a lightweight, LLM-agnostic execution engine that enforces step-level compliance for multi-step procedures (SOPs, workflows, pipelines). The core insight: **separate deterministic flow control from non-deterministic LLM execution**.
 
 ## Core Abstractions
 
@@ -176,11 +176,11 @@ class LocalModelAdapter(LLMAdapter): ...
 
 The engine never calls an LLM directly — always through the adapter interface.
 
-## Integration with Atlas
+## Integration with Appleseed
 
-- **atlas-orchestrator**: Orchestrator can invoke flows as high-level actions. A "run flow X" becomes a managed execution.
-- **atlas-memory**: Flow execution history can be stored in atlas-memory for cross-session recall.
-- **atlas-roundtable**: Complex decision steps can delegate to roundtable for multi-perspective analysis.
+- **appleseed-orchestrator**: Orchestrator can invoke flows as high-level actions. A "run flow X" becomes a managed execution.
+- **appleseed-memory**: Flow execution history can be stored in appleseed-memory for cross-session recall.
+- **appleseed-roundtable**: Complex decision steps can delegate to roundtable for multi-perspective analysis.
 
 ## Metrics Collection
 
@@ -196,5 +196,5 @@ These feed directly into the FCR/SCR/OCR/SR/HSR metrics defined in the research 
 ## Non-Goals (v1)
 - Visual flow editor
 - Real-time streaming within steps
-- Multi-flow orchestration (that's atlas-orchestrator's job)
+- Multi-flow orchestration (that's appleseed-orchestrator's job)
 - Dynamic flow modification during execution

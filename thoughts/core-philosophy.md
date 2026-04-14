@@ -1,4 +1,4 @@
-# Atlas Flow — Core Philosophy
+# Appleseed Flow — Core Philosophy
 
 1. 流程顺序代码控制，不让 LLM 决定下一步
 2. 能调 API 的不让 LLM 编

@@ -1,8 +1,8 @@
-# Autoresearch Loop — Atlas Flow Example
+# Autoresearch Loop — Appleseed Flow Example
 
-An [Atlas Flow Engine](../../README.md) implementation of the [practical-autoresearch](https://github.com/dddabtc/practical-autoresearch) methodology.
+An [Appleseed Flow Engine](../../README.md) implementation of the [practical-autoresearch](https://github.com/dddabtc/practical-autoresearch) methodology.
 
-This example encodes the full autoresearch methodology — baseline discipline, telescope evaluation, 5-question analysis, acceptance gates, SOTA scanning, and durable file-based state — as a declarative YAML flow that the Atlas Flow engine can execute, checkpoint, and resume.
+This example encodes the full autoresearch methodology — baseline discipline, telescope evaluation, 5-question analysis, acceptance gates, SOTA scanning, and durable file-based state — as a declarative YAML flow that the Appleseed Flow engine can execute, checkpoint, and resume.
 
 ---
 
@@ -90,12 +90,12 @@ my-research/
 └── src/                 # System under test
 ```
 
-- Atlas Flow engine installed (`pip install atlas-flow` or from the [repo root](../../))
+- Appleseed Flow engine installed (`pip install appleseed-flow` or from the [repo root](../../))
 
 ### Run the full loop
 
 ```bash
-atlas-flow run examples/practical-autoresearch/autoresearch-loop.yaml \
+appleseed-flow run examples/practical-autoresearch/autoresearch-loop.yaml \
   --input research_question="How can we improve retrieval accuracy on temporal queries?" \
   --input project_dir=./my-research \
   --input eval_command="python eval/run.py" \
@@ -108,7 +108,7 @@ atlas-flow run examples/practical-autoresearch/autoresearch-loop.yaml \
 Use the round template for manual round-by-round execution:
 
 ```bash
-atlas-flow run examples/practical-autoresearch/autoresearch-round-template.yaml \
+appleseed-flow run examples/practical-autoresearch/autoresearch-round-template.yaml \
   --input project_dir=./my-research \
   --input round_number=1 \
   --input eval_command="python eval/run.py" \
@@ -120,7 +120,7 @@ atlas-flow run examples/practical-autoresearch/autoresearch-round-template.yaml 
 ### Run the telescope subflow standalone
 
 ```bash
-atlas-flow run examples/practical-autoresearch/autoresearch-telescope.yaml \
+appleseed-flow run examples/practical-autoresearch/autoresearch-telescope.yaml \
   --input project_dir=./my-research \
   --input eval_command="python eval/run.py" \
   --input hypothesis="Use temporal context window for date-range queries" \
@@ -131,7 +131,7 @@ atlas-flow run examples/practical-autoresearch/autoresearch-telescope.yaml \
 
 ## Checkpoint & Resume
 
-The flow uses Atlas Flow's checkpoint strategy (`after_each_step`) to enable resumability — a core principle of the methodology (§11: durable files beat transient session memory).
+The flow uses Appleseed Flow's checkpoint strategy (`after_each_step`) to enable resumability — a core principle of the methodology (§11: durable files beat transient session memory).
 
 **How it works:**
 
@@ -142,7 +142,7 @@ The flow uses Atlas Flow's checkpoint strategy (`after_each_step`) to enable res
 **Resume a stopped flow:**
 
 ```bash
-atlas-flow resume --execution-id <id>
+appleseed-flow resume --execution-id <id>
 ```
 
 **Why both engine checkpoints AND file-based state?**
@@ -163,7 +163,7 @@ python -m pytest examples/practical-autoresearch/tests/ -v
 
 Tests validate:
 - All YAML files parse correctly
-- Schema compliance with the Atlas Flow engine
+- Schema compliance with the Appleseed Flow engine
 - All methodology sections are represented
 - Step types, tool references, and prompt templates are valid
 - Cross-flow consistency (subflow references match actual files)
@@ -174,6 +174,6 @@ Tests validate:
 ## Links
 
 - **Original methodology**: [practical-autoresearch](https://github.com/dddabtc/practical-autoresearch) — the playbook this flow implements
-- **Atlas Flow Engine**: [repo root](../../README.md) — the engine that executes this flow
+- **Appleseed Flow Engine**: [repo root](../../README.md) — the engine that executes this flow
 - **Engine design docs**: [docs/DESIGN.md](../../docs/DESIGN.md) — architecture and YAML DSL reference
 - **Other examples**: [flows/](../../flows/) — simpler flow examples

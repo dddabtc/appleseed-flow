@@ -21,7 +21,7 @@ class PersistenceManager:
         self.flow_id = flow_id
         self.execution_id = execution_id
         self.enabled = bool(cfg)
-        self.root_dir = Path(cfg.get("root_dir", ".atlas-flow")) / flow_id
+        self.root_dir = Path(cfg.get("root_dir", ".appleseed-flow")) / flow_id
         self.ledger_name = cfg.get("ledger_file", "ledger.jsonl")
         self.status_name = cfg.get("status_file", "status.json")
         self.checkpoint_every_step = cfg.get("checkpoint_every_step", True)

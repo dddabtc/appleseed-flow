@@ -26,7 +26,7 @@
     }
   },
   "config": {
-    "project_dir": "F:\\system\\projects\\atlas-flow\\experiments\\sopbench-bank\\rightcodes-fallback\\repro-96pct-20260401-213548",
+    "project_dir": "F:\\system\\projects\\appleseed-flow\\experiments\\sopbench-bank\\rightcodes-fallback\\repro-96pct-20260401-213548",
     "benchmark": "sopbench-bank-rightcodes-repro",
     "round_id": 0,
     "baseline_score": 0.91,

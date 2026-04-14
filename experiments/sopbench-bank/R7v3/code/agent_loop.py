@@ -30,7 +30,7 @@ from engine.sopbench.dag_engine import (
 )
 from engine.templates.renderer import render_template
 
-logger = logging.getLogger("atlas_flow.steps.agent_loop")
+logger = logging.getLogger("appleseed_flow.steps.agent_loop")
 
 
 def _coerce_amount(unit: Any, amount: Any) -> float | None:
@@ -913,7 +913,7 @@ def _format_tool_schemas(tools: list[dict[str, Any]]) -> str:
 
     Handles two tool formats:
     1. SOPBench native: {"type": "function", "function": {"name": ..., "parameters": ...}}
-    2. Atlas-flow internal: {"id": ..., "name": ..., "description": ..., "input_schema": ...}
+    2. Appleseed-flow internal: {"id": ..., "name": ..., "description": ..., "input_schema": ...}
 
     Emits full JSON schema for each tool so the LLM knows exact parameter
     names, types, enums, and required fields — matching SOPBench's format.
@@ -934,7 +934,7 @@ def _format_tool_schemas(tools: list[dict[str, Any]]) -> str:
             desc = fn.get("description", "")
             schema = fn.get("parameters", {})
         else:
-            # Atlas-flow internal format
+            # Appleseed-flow internal format
             tool_id = tool.get("id", tool.get("name", "unknown"))
             desc = tool.get("description", "")
             schema = tool.get("input_schema", {})
@@ -1350,7 +1350,7 @@ def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -
     """Check if tool_name is in the available tools list.
 
     Handles both SOPBench native format {"type": "function", "function": {"name": ...}}
-    and atlas-flow internal format {"id": ..., "name": ...}.
+    and appleseed-flow internal format {"id": ..., "name": ...}.
     """
     if not available_tools:
         return True  # No restriction if no tools list provided
@@ -1360,6 +1360,6 @@ def _validate_tool_name(tool_name: str, available_tools: list[dict[str, Any]]) -
             # SOPBench native format
             available_ids.add(t["function"].get("name", ""))
         else:
-            # Atlas-flow internal format
+            # Appleseed-flow internal format
             available_ids.add(t.get("id", t.get("name", "")))
     return tool_name in available_ids

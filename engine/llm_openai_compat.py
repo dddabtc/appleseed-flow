@@ -11,7 +11,7 @@ from typing import Any
 
 import requests
 
-logger = logging.getLogger("atlas_flow.llm_openai_compat")
+logger = logging.getLogger("appleseed_flow.llm_openai_compat")
 
 
 def _estimate_tokens(text: str) -> int:

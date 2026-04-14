@@ -3,7 +3,7 @@ index 41f6a80..7e7e57a 100644
 --- a/engine/steps/agent_loop.py
 +++ b/engine/steps/agent_loop.py
 @@ -33,6 +33,93 @@ from engine.templates.renderer import render_template
- logger = logging.getLogger("atlas_flow.steps.agent_loop")
+ logger = logging.getLogger("appleseed_flow.steps.agent_loop")
  
  
 +def _compute_remaining_dag_path(

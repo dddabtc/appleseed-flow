@@ -31,7 +31,7 @@ index 37d26c6..85b6dc6 100644
  
  from engine.errors import ErrorType, FlowError
 @@ -31,6 +33,16 @@ from engine.templates.renderer import render_template
- logger = logging.getLogger("atlas_flow.steps.agent_loop")
+ logger = logging.getLogger("appleseed_flow.steps.agent_loop")
  
  
 +def _write_trace(trace_file: str, entry: dict[str, Any]) -> None:

@@ -1,4 +1,4 @@
-# R1/R2 Review — Atlas Flow × SOPBench Bank
+# R1/R2 Review — Appleseed Flow × SOPBench Bank
 
 **Date:** 2026-03-25
 **Reviewer:** Subagent (autoresearch methodology audit)
@@ -42,24 +42,24 @@
 
 ---
 
-## 2. Architecture Assessment: NOT Using Atlas-Flow
+## 2. Architecture Assessment: NOT Using Appleseed-Flow
 
 ### What we're actually doing
 
-There is **no atlas-flow compiler, engine, or runtime** being used. What the scripts do:
+There is **no appleseed-flow compiler, engine, or runtime** being used. What the scripts do:
 
-1. **r1_inject.py** / **r1_v2.py**: Monkey-patch SOPBench's `task_initializer` output by appending a text block (`ATLAS_SOP`) to the assistant instructions
-2. **r2_v2.py**: Same approach, with a softer text block (`ATLAS_SOP_R2`)
+1. **r1_inject.py** / **r1_v2.py**: Monkey-patch SOPBench's `task_initializer` output by appending a text block (`APPLESEED_SOP`) to the assistant instructions
+2. **r2_v2.py**: Same approach, with a softer text block (`APPLESEED_SOP_R2`)
 3. Run SOPBench's standard `Swarm` runner with modified prompts
 4. Evaluate with SOPBench's standard `run_evaluation.py`
 
-### What atlas-flow actually is (from DESIGN.md)
+### What appleseed-flow actually is (from DESIGN.md)
 
-> "The current local `~/.tmp/atlas-flow` repository contains: design docs, research program, baseline eval artifacts. It does **not** currently expose a complete local runner/compiler/codegen stack."
+> "The current local `~/.tmp/appleseed-flow` repository contains: design docs, research program, baseline eval artifacts. It does **not** currently expose a complete local runner/compiler/codegen stack."
 
-### Verdict: This is prompt injection, not atlas-flow
+### Verdict: This is prompt injection, not appleseed-flow
 
-The "atlas-flow intervention" is literally appending 10-20 lines of instruction text to SOPBench's system prompt. There is:
+The "appleseed-flow intervention" is literally appending 10-20 lines of instruction text to SOPBench's system prompt. There is:
 - ❌ No flow compilation
 - ❌ No deterministic control flow
 - ❌ No tool-call layer
@@ -67,7 +67,7 @@ The "atlas-flow intervention" is literally appending 10-20 lines of instruction 
 - ❌ No dirgraph enforcement
 - ❌ No code generation
 
-What exists is a **prompting heuristic** — and a fairly basic one. The DESIGN.md is honest about this, but the program.md and R1_RESULTS.md frame it as "atlas-flow deterministic SOP encoding," which overstates what's happening.
+What exists is a **prompting heuristic** — and a fairly basic one. The DESIGN.md is honest about this, but the program.md and R1_RESULTS.md frame it as "appleseed-flow deterministic SOP encoding," which overstates what's happening.
 
 ---
 
@@ -141,7 +141,7 @@ State tracking failures — the model doesn't correctly track what the database 
 
 ### What NOT to do
 - ❌ Don't just tweak the prompt wording again (R1→R2 showed this is fragile)
-- ❌ Don't claim "atlas-flow compilation" when it's prompt injection
+- ❌ Don't claim "appleseed-flow compilation" when it's prompt injection
 - ❌ Don't skip error analysis
 
 ### What to do
@@ -187,7 +187,7 @@ Before calling X, verify: amount ≤ {max_amount}, score ≥ {min_score}
 | R1 react result | Real improvement (+4.48pp), mostly from constraint/dirgraph reduction |
 | R2 react result | Catastrophic regression (-9.70pp), all gains lost |
 | FC mode | Never successfully evaluated (broken in R1, incomplete in R2) |
-| Atlas-flow usage | None — this is prompt injection, not atlas-flow compilation |
+| Appleseed-flow usage | None — this is prompt injection, not appleseed-flow compilation |
 | Methodology compliance | Low — no loop config, gates not enforced, no error analysis |
 | Biggest win | Constraint violations can be reduced via SOP prompt injection |
 | Biggest gap | Dirgraph violations need structural enforcement, not just prompting |

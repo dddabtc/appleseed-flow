@@ -1,7 +1,7 @@
-# R1 Results — Atlas Flow SOP Injection
+# R1 Results — Appleseed Flow SOP Injection
 
 Date: 2026-03-24
-Hypothesis: atlas-flow deterministic SOP encoding reduces incorrect actions and constraint violations
+Hypothesis: appleseed-flow deterministic SOP encoding reduces incorrect actions and constraint violations
 
 ## Summary
 
@@ -41,9 +41,9 @@ R1 fc: **broken** (wrapper script issue, not intervention failure)
 
 ## Artifact paths
 
-- R1 react output: `/home/ubuntu/clawd/.tmp/SOPBench/output_atlas_flow_r1/bank/ast_atlas-flow-R1-mode_react-dep_full-fmt_structured-tool_full-shuffle_False.json`
-- R1 react eval: `/home/ubuntu/clawd/.tmp/SOPBench/output_atlas_flow_r1/eval_log_R1_react.txt`
-- R1 react log: `/home/ubuntu/clawd/experiments/atlas-flow-sopbench-bank/autoresearch-project/r1_react_run.log`
+- R1 react output: `/home/ubuntu/clawd/.tmp/SOPBench/output_appleseed_flow_r1/bank/ast_appleseed-flow-R1-mode_react-dep_full-fmt_structured-tool_full-shuffle_False.json`
+- R1 react eval: `/home/ubuntu/clawd/.tmp/SOPBench/output_appleseed_flow_r1/eval_log_R1_react.txt`
+- R1 react log: `/home/ubuntu/clawd/experiments/appleseed-flow-sopbench-bank/autoresearch-project/r1_react_run.log`
 
 ## R2 Hypothesis
 

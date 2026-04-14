@@ -18,7 +18,7 @@ Baseline is complete.
 Current ordering:
 - `react` > `fc`
 
-This means the first atlas-flow autoresearch round should treat `react` as the stronger starting mode on this setup.
+This means the first appleseed-flow autoresearch round should treat `react` as the stronger starting mode on this setup.
 
 ---
 
@@ -71,7 +71,7 @@ Interpretation:
 
 ## Main Conclusion
 
-The primary optimization target for atlas-flow should **not** be only JSON / tool-call formatting.
+The primary optimization target for appleseed-flow should **not** be only JSON / tool-call formatting.
 
 The bigger opportunities are:
 1. action selection correctness
@@ -99,11 +99,11 @@ Logs:
 
 ## Next Step
 
-Start the atlas-flow practical-autoresearch loop with this baseline as R0.
+Start the appleseed-flow practical-autoresearch loop with this baseline as R0.
 
 Loop:
-1. practical-autoresearch tunes atlas-flow engine
-2. atlas-flow generates Bank SOP Flow
+1. practical-autoresearch tunes appleseed-flow engine
+2. appleseed-flow generates Bank SOP Flow
 3. generated flow runs on SOPBench
 4. bank score feeds back as the fitness function
 

@@ -1,4 +1,4 @@
-# Atlas Flow — Design Document (v0.0.2)
+# Appleseed Flow — Design Document (v0.0.2)
 
 ## Changelog
 
@@ -11,7 +11,7 @@
 
 ## Overview
 
-Atlas Flow is a lightweight, LLM-agnostic execution engine that enforces step-level compliance for multi-step procedures (SOPs, workflows, pipelines). The core insight: **separate deterministic flow control from non-deterministic LLM execution**.
+Appleseed Flow is a lightweight, LLM-agnostic execution engine that enforces step-level compliance for multi-step procedures (SOPs, workflows, pipelines). The core insight: **separate deterministic flow control from non-deterministic LLM execution**.
 
 ## Core Abstractions
 
@@ -459,11 +459,11 @@ class LocalModelAdapter(LLMAdapter): ...
 
 The engine never calls an LLM directly — always through the adapter interface.
 
-## Integration with Atlas
+## Integration with Appleseed
 
-- **atlas-orchestrator**: Orchestrator can invoke flows as high-level actions. A "run flow X" becomes a managed execution.
-- **atlas-memory**: Flow execution history can be stored in atlas-memory for cross-session recall.
-- **atlas-roundtable**: Complex decision steps can delegate to roundtable for multi-perspective analysis.
+- **appleseed-orchestrator**: Orchestrator can invoke flows as high-level actions. A "run flow X" becomes a managed execution.
+- **appleseed-memory**: Flow execution history can be stored in appleseed-memory for cross-session recall.
+- **appleseed-roundtable**: Complex decision steps can delegate to roundtable for multi-perspective analysis.
 
 ## Metrics Collection
 
@@ -679,7 +679,7 @@ When the step count is exhausted, the runner raises a `fatal` error with message
 ## Non-Goals (v1)
 - Visual flow editor
 - Real-time streaming within steps
-- Multi-flow orchestration (that's atlas-orchestrator's job)
+- Multi-flow orchestration (that's appleseed-orchestrator's job)
 - Dynamic flow modification during execution
 - Embedding-based doom loop detection (deferred to v2)
 
@@ -693,7 +693,7 @@ Long-running experiments (autoresearch loops, benchmark sweeps, multi-round eval
 
 ### Solution
 
-Atlas Flow provides first-class persistence via `config.persistence` in the flow YAML:
+Appleseed Flow provides first-class persistence via `config.persistence` in the flow YAML:
 
 ```yaml
 config:

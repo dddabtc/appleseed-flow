@@ -1,7 +1,7 @@
 # local-mcp-check-20260401-141057 Report
 
 ## Hypothesis
-The experiment tested the following hypothesis: Local smoke: verify MCP + atlas-flow subprocess on this machine.. This run was finalized with a fallback report because narrative generation via the LLM was unavailable, but the benchmark execution, structured analysis, and validation outputs were still collected and are summarized below.
+The experiment tested the following hypothesis: Local smoke: verify MCP + appleseed-flow subprocess on this machine.. This run was finalized with a fallback report because narrative generation via the LLM was unavailable, but the benchmark execution, structured analysis, and validation outputs were still collected and are summarized below.
 
 ## Modifications
 - Planned approach: Single-task smoke config; minimal scope.

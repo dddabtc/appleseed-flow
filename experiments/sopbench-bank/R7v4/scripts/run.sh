@@ -1,5 +1,5 @@
 #!/bin/bash
-PYTHONPATH=/home/ubuntu/clawd/atlas-flow nohup python3 -m engine.autoresearch.run_autoresearch \
+PYTHONPATH=/home/ubuntu/clawd/appleseed-flow nohup python3 -m engine.autoresearch.run_autoresearch \
   --baseline 0.91 \
   --model gpt-5.4 \
   --api-base https://www.right.codes/codex/v1 \
@@ -9,7 +9,7 @@ PYTHONPATH=/home/ubuntu/clawd/atlas-flow nohup python3 -m engine.autoresearch.ru
   --max-rounds 10 \
   --threshold 0.02 \
   --max-steps 18 \
-  --project-dir /home/ubuntu/clawd/atlas-flow \
+  --project-dir /home/ubuntu/clawd/appleseed-flow \
   --fresh \
   > experiments/sopbench-bank/R7v4/logs/autoresearch-r7v2-yaml-v4.log 2>&1 &
 echo "PID: $!"

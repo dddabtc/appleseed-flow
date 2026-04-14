@@ -1,4 +1,4 @@
-# Atlas Flow Engine — Design Document v0.1
+# Appleseed Flow Engine — Design Document v0.1
 
 > **Status:** Draft  
 > **Author:** dda  
@@ -8,7 +8,7 @@
 
 ## 0. Executive Summary
 
-The Atlas Flow Engine is a compiler pipeline that transforms human intent into executable, monitored, resumable agent workflows. The core insight is to treat workflow creation as a multi-pass compilation problem:
+The Appleseed Flow Engine is a compiler pipeline that transforms human intent into executable, monitored, resumable agent workflows. The core insight is to treat workflow creation as a multi-pass compilation problem:
 
 ```
 Human Intent → Structured YAML → Deterministic Code → Validated CI → Monitored Execution
@@ -35,7 +35,7 @@ Every stage increases concreteness and decreases ambiguity. The LLM's creative r
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
-│                        Atlas Flow Engine                            │
+│                        Appleseed Flow Engine                            │
 │                                                                     │
 │  ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐      │
 │  │ Stage A  │───▶│ Stage B  │───▶│ Stage C  │───▶│ Stage D  │      │
@@ -59,7 +59,7 @@ Every stage increases concreteness and decreases ambiguity. The LLM's creative r
 │  ┌──────────────────────────────────────────────────────────────┐   │
 │  │                    Shared Infrastructure                      │   │
 │  │  ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌───────────┐ │   │
-│  │  │ Knowledge  │ │   Atlas    │ │  Template  │ │  Hook     │ │   │
+│  │  │ Knowledge  │ │   Appleseed    │ │  Template  │ │  Hook     │ │   │
 │  │  │ Graph      │ │   Memory   │ │  Library   │ │  Registry │ │   │
 │  │  └────────────┘ └────────────┘ └────────────┘ └───────────┘ │   │
 │  └──────────────────────────────────────────────────────────────┘   │
@@ -242,7 +242,7 @@ Transform ambiguous human intent into a strict YAML flow definition conforming t
 │                   Stage B: Compiler                    │
 │                                                        │
 │   ┌──────────┐   ┌──────────┐   ┌──────────────────┐  │
-│   │ Knowledge │   │  Atlas   │   │ Template Library │  │
+│   │ Knowledge │   │  Appleseed   │   │ Template Library │  │
 │   │ Graph     │   │  Memory  │   │ (saved flows)    │  │
 │   └────┬─────┘   └────┬─────┘   └────────┬─────────┘  │
 │        │              │                   │            │
@@ -269,7 +269,7 @@ Transform ambiguous human intent into a strict YAML flow definition conforming t
 
 **1. Knowledge Graph** — Contains domain knowledge: what tools are available, what APIs exist, what constraints apply (rate limits, auth requirements, data formats). The LLM queries this to ground its flow design in reality rather than hallucination.
 
-**2. Atlas Memory** — Past flows, user preferences, known failure patterns, common parameter values. If the user built a similar flow before, memory surfaces the relevant context.
+**2. Appleseed Memory** — Past flows, user preferences, known failure patterns, common parameter values. If the user built a similar flow before, memory surfaces the relevant context.
 
 **3. Human Clarification Loop** — When the LLM identifies ambiguity it cannot resolve from KG or Memory, it asks the human. This is a structured Q&A, not freeform chat. The engine tracks which questions have been asked and answered.
 
@@ -605,7 +605,7 @@ notifications:
 ### 9.1 Repository Structure
 
 ```
-atlas-flows/
+appleseed-flows/
 ├── flows/
 │   └── <flow-name>/
 │       ├── intent.md               # Stage A output (immutable after creation)
@@ -765,7 +765,7 @@ tools:
 
 - [ ] Build LLM compilation prompt with schema, templates, clarification protocol
 - [ ] Integrate Knowledge Graph query (read-only)
-- [ ] Integrate Atlas Memory query (read-only)
+- [ ] Integrate Appleseed Memory query (read-only)
 - [ ] Build clarification loop (human Q&A via CLI or Telegram)
 - [ ] Build template library with 3 starter templates
 

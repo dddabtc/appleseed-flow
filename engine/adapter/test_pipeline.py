@@ -9,10 +9,10 @@ from pathlib import Path
 
 def run_pipeline_test(
     sopbench_data_dir: str = "/home/ubuntu/clawd/.tmp/SOPBench/data",
-    output_dir: str = "/tmp/atlas-flow-pipeline-test",
+    output_dir: str = "/tmp/appleseed-flow-pipeline-test",
 ) -> dict[str, any]:
     """Run 5 tasks through the full pipeline and report results."""
-    # Add atlas-flow to path
+    # Add appleseed-flow to path
     sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
     from engine.tools.bank import register_builtins
@@ -44,7 +44,7 @@ def run_pipeline_test(
     for task_name, idx, instance in sample:
         task_label = f"{task_name}[{idx}]"
         try:
-            # Step 1: Compile to atlas-flow YAML
+            # Step 1: Compile to appleseed-flow YAML
             flow_dict = compiler.compile_to_dict(instance, task_name=task_name)
             results["compiled"] += 1
 

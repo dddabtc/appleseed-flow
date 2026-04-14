@@ -9,11 +9,11 @@ from typing import Any
 import jsonschema
 import yaml
 
-# ── JSON Schema for Atlas Flow YAML DSL ──────────────────────────────
+# ── JSON Schema for Appleseed Flow YAML DSL ──────────────────────────────
 
 FLOW_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "Atlas Flow Definition",
+    "title": "Appleseed Flow Definition",
     "type": "object",
     "required": ["flow"],
     "additionalProperties": False,

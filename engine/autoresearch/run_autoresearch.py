@@ -17,7 +17,7 @@ from engine.autoresearch.llm_utils import LLMPricing
 from engine.runner import FlowRunner
 from engine.tools.bank import register_builtins
 
-logger = logging.getLogger("atlas_flow.autoresearch.runner")
+logger = logging.getLogger("appleseed_flow.autoresearch.runner")
 
 
 def _parse_max_cost_usd(value: str) -> Optional[float]:

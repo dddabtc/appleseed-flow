@@ -5,7 +5,7 @@
 #   read state → select hypothesis → execute → analyze → gate → write state
 #
 # To use standalone:
-#   atlas-flow run autoresearch-round-template.yaml \
+#   appleseed-flow run autoresearch-round-template.yaml \
 #     --input project_dir=./my-research \
 #     --input round_number=1 \
 #     --input eval_command="python eval/run.py" \

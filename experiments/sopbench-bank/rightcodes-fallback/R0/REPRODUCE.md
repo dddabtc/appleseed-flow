@@ -4,7 +4,7 @@
 
 | Field | Value |
 |-------|-------|
-| **Repository** | atlas-flow |
+| **Repository** | appleseed-flow |
 | **Commit** | `f8a1840e77693e4e6ce97ef2d3d0b721058276b4` |
 | **Branch** | `experiment/rightcodes-fallback-96pct` (preserved) |
 | **Commit message** | feat: add openai-compatible endpoint fallback |
@@ -20,7 +20,7 @@ git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4
 
 ## Original environment (Linux)
 
-- Server: `/home/ubuntu/clawd/atlas-flow`
+- Server: `/home/ubuntu/clawd/appleseed-flow`
 - Python: 3.x with litellm, openai SDK
 - SOPBench: `/home/ubuntu/clawd/.tmp/SOPBench` (hardcoded in evaluate_fn.py line 49)
 
@@ -41,9 +41,9 @@ git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4
 ## Exact CLI command (Linux)
 
 ```bash
-export PYTHONPATH=/home/ubuntu/clawd/atlas-flow
+export PYTHONPATH=/home/ubuntu/clawd/appleseed-flow
 python -m engine.autoresearch.run_autoresearch \
-  --project-dir /home/ubuntu/clawd/atlas-flow/experiments/sopbench-bank-rightcodes-fallback \
+  --project-dir /home/ubuntu/clawd/appleseed-flow/experiments/sopbench-bank-rightcodes-fallback \
   --model gpt-5.4 \
   --api-base 'https://www.right.codes/codex/v1' \
   --api-key "${API_KEY}" \
@@ -61,15 +61,15 @@ Script: `practical-autoresearch/experiment-mcp/examples/sopbench_bank_full134/07
 - Base config: `configs/sopbench-bank.yaml` (full-134 telescope).
 - **Primary + apiport fallback** on the inner runner (built-in defaults; override with `RIGHT_CODES_API_KEY` / `API_KEY`, `FALLBACK_API_KEY` / `APIPORT_API_KEY`, and optional `*_API_BASE` vars).
 - **Default:** multi-round **autoresearch optimization** (`--max-rounds 20` inner); long, expensive. For a **single-round** pass closer to this doc’s original CLI, add **`--repro-single-round`**.
-- Set `ATLAS_FLOW_ROOT` to this repo; set `ATLAS_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval.
+- Set `APPLESEED_FLOW_ROOT` to this repo; set `APPLESEED_SOPBENCH_PATH` to a real SOPBench checkout for non-stub eval.
 
-**On `main`:** use a current atlas-flow checkout; no special branch is required.
+**On `main`:** use a current appleseed-flow checkout; no special branch is required.
 
 ```bash
-cd /path/to/atlas-flow && git checkout main && git pull
+cd /path/to/appleseed-flow && git checkout main && git pull
 cd /path/to/practical-autoresearch/experiment-mcp
-export ATLAS_FLOW_ROOT=/path/to/atlas-flow
-export ATLAS_SOPBENCH_PATH=/path/to/SOPBench
+export APPLESEED_FLOW_ROOT=/path/to/appleseed-flow
+export APPLESEED_SOPBENCH_PATH=/path/to/SOPBench
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --dry
 # Full optimization (default):
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py
@@ -77,9 +77,9 @@ PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_si
 PYTHONPATH=$PWD python3 examples/sopbench_bank_full134/07_repro_full134_96pct_single_endpoint_mcp.py --repro-single-round
 ```
 
-The script prints `ATLAS_FLOW_BRANCH` / `ATLAS_FLOW_HEAD` so the run is tied to the exact commit you used.
+The script prints `APPLESEED_FLOW_BRANCH` / `APPLESEED_FLOW_HEAD` so the run is tied to the exact commit you used.
 
-**Optional (historical bit-parity only):** `cd $ATLAS_FLOW_ROOT && git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4` before running.
+**Optional (historical bit-parity only):** `cd $APPLESEED_FLOW_ROOT && git checkout f8a1840e77693e4e6ce97ef2d3d0b721058276b4` before running.
 
 Example **06** loads credentials from YAML; example **07** embeds the same **right.codes + apiport** pattern with flags for optimization vs single-round repro.
 
@@ -89,7 +89,7 @@ Example **06** loads credentials from YAML; example **07** embeds the same **rig
 git checkout experiment/rightcodes-fallback-96pct
 
 $env:EXPERIMENT_MCP_SESSION = "manual"
-$env:PYTHONPATH = "F:\system\projects\atlas-flow;F:\system\projects\SOPBench"
+$env:PYTHONPATH = "F:\system\projects\appleseed-flow;F:\system\projects\SOPBench"
 $env:PYTHONUTF8 = "1"
 
 python -m engine.autoresearch.run_autoresearch `

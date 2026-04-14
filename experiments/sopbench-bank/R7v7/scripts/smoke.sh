@@ -1,6 +1,6 @@
 #!/bin/bash
-cd /home/ubuntu/clawd/atlas-flow
-PYTHONPATH=/home/ubuntu/clawd/atlas-flow python3 -m engine.autoresearch.run_autoresearch \
+cd /home/ubuntu/clawd/appleseed-flow
+PYTHONPATH=/home/ubuntu/clawd/appleseed-flow python3 -m engine.autoresearch.run_autoresearch \
   --baseline 0.91 \
   --model gpt-5.4 \
   --api-base https://www.right.codes/codex/v1 \
@@ -11,6 +11,6 @@ PYTHONPATH=/home/ubuntu/clawd/atlas-flow python3 -m engine.autoresearch.run_auto
   --threshold 0.02 \
   --max-steps 18 \
   --stop-after-phase smoke \
-  --project-dir /home/ubuntu/clawd/atlas-flow \
+  --project-dir /home/ubuntu/clawd/appleseed-flow \
   --fresh \
   2>&1 | tee experiments/sopbench-bank/R7v7/logs/smoke-test.log

@@ -1,7 +1,7 @@
 # SOPBench Bank Baseline Results — R1/R2
 
 **Date:** 2026-03-24
-**Author:** Atlas Flow autoresearch subagent
+**Author:** Appleseed Flow autoresearch subagent
 
 ---
 
@@ -67,12 +67,12 @@
 
 ### What was actually done
 
-The "atlas-flow intervention" for SOPBench was **prompt injection**, not flow compilation:
+The "appleseed-flow intervention" for SOPBench was **prompt injection**, not flow compilation:
 
-- Scripts (`r1_inject.py`, `r1_v2.py`, `r2_v2.py`) monkey-patch SOPBench's `task_initializer` by appending text blocks (`ATLAS_SOP` / `ATLAS_SOP_R2`) to assistant instructions
+- Scripts (`r1_inject.py`, `r1_v2.py`, `r2_v2.py`) monkey-patch SOPBench's `task_initializer` by appending text blocks (`APPLESEED_SOP` / `APPLESEED_SOP_R2`) to assistant instructions
 - SOPBench's standard `Swarm` runner handles tool execution
 - SOPBench's standard `run_evaluation.py` handles evaluation
-- **No atlas-flow compiler, engine, runtime, constraint gates, or dirgraph enforcement was used**
+- **No appleseed-flow compiler, engine, runtime, constraint gates, or dirgraph enforcement was used**
 
 ### Methodology issues found
 
@@ -141,11 +141,11 @@ Inject actual constraint parameters with specific pass/fail criteria instead of 
 1. **R1 react showed a real but modest improvement** (+4.48pp), primarily from reducing constraint and dirgraph violations via prompt injection
 2. **R2 was a catastrophic regression** (-9.70pp) — prompt wording changes are fragile and unreliable
 3. **FC mode was never successfully evaluated** in either round
-4. **This was prompt injection, not atlas-flow compilation** — no deterministic control flow, constraint gates, or dirgraph enforcement was used
+4. **This was prompt injection, not appleseed-flow compilation** — no deterministic control flow, constraint gates, or dirgraph enforcement was used
 5. **The biggest structural gap** is dirgraph enforcement — this needs runtime mechanisms, not just prompting
 6. **The biggest methodological gap** is the lack of error analysis before designing interventions
 
 ---
 
 *Generated from: `r1_react_run.log`, `r2_react_run.log`, `r1_fc_run.log`, `r2_fc_run.log`, `R1_R2_REVIEW.md`*
-*atlas-flow repo: [dddabtc/atlas-flow](https://github.com/dddabtc/atlas-flow)*
+*appleseed-flow repo: [dddabtc/appleseed-flow](https://github.com/dddabtc/appleseed-flow)*

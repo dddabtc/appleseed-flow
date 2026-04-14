@@ -10,9 +10,9 @@ Replace `{{HYPOTHESIS_DESCRIPTION}}` with what you're testing.
 Run autoresearch experiment {{EXPERIMENT_NAME}} for SOPBench bank domain.
 
 ## MANDATORY: Read methodology first
-1. Read ~/clawd/atlas-flow/DESIGN_AUTORESEARCH_SOPBENCH.md — understand the full architecture
-2. Read ~/clawd/atlas-flow/experiments/sopbench-bank/CURRENT_STATUS.md — know where we are
-3. Read ~/clawd/atlas-flow/experiments/sopbench-bank/RESULTS.md — know all prior results
+1. Read ~/clawd/appleseed-flow/DESIGN_AUTORESEARCH_SOPBENCH.md — understand the full architecture
+2. Read ~/clawd/appleseed-flow/experiments/sopbench-bank/CURRENT_STATUS.md — know where we are
+3. Read ~/clawd/appleseed-flow/experiments/sopbench-bank/RESULTS.md — know all prior results
 
 ## Fill in design.md BEFORE running
 Write the experiment design in experiments/sopbench-bank/{{EXPERIMENT_NAME}}/design.md:
@@ -31,7 +31,7 @@ Write the experiment design in experiments/sopbench-bank/{{EXPERIMENT_NAME}}/des
 ## Run the experiment via run-experiment.sh (MANDATORY — never invoke autoresearch directly)
 
 ```bash
-bash ~/clawd/atlas-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
+bash ~/clawd/appleseed-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
 ```
 
 This single command handles EVERYTHING:
@@ -44,7 +44,7 @@ This single command handles EVERYTHING:
 
 To override defaults, pass extra args:
 ```bash
-bash ~/clawd/atlas-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}} --max-rounds 3 --baseline 0.92
+bash ~/clawd/appleseed-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}} --max-rounds 3 --baseline 0.92
 ```
 
 Monitor with: tail -f experiments/sopbench-bank/{{EXPERIMENT_NAME}}/logs/full-run.log
@@ -55,7 +55,7 @@ If the gate verdict is REJECT:
 2. Write analysis in thoughts.md
 3. Fix the code
 4. Save new diff: git diff > experiments/sopbench-bank/{{EXPERIMENT_NAME}}/code/retry_N.diff
-5. Re-run: bash ~/clawd/atlas-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
+5. Re-run: bash ~/clawd/appleseed-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
    (Note: preflight will fail if dir exists — remove it first or rename)
 6. If still REJECT after 2 retries, accept the REJECT and write final report
 
@@ -88,11 +88,11 @@ The wrapper auto-generates skeleton files. You MUST refine them:
 
 ## MANDATORY: Re-run postflight if it failed
 If run-experiment.sh reported postflight failures, fix the artifacts and re-run:
-  bash ~/clawd/atlas-flow/scripts/postflight.sh {{EXPERIMENT_NAME}}
+  bash ~/clawd/appleseed-flow/scripts/postflight.sh {{EXPERIMENT_NAME}}
 Do NOT finish without a clean postflight.
 
-## MANDATORY: Save to Atlas Memory
-Save experiment results to Atlas Memory:
+## MANDATORY: Save to Appleseed Memory
+Save experiment results to Appleseed Memory:
   curl -s 'http://127.0.0.1:6420/memories' -X POST -H 'Content-Type: application/json' \
     -d '{"content":"Experiment {{EXPERIMENT_NAME}}: [SCORE]% ([PASSED]/[TOTAL]). Hypothesis: {{HYPOTHESIS_DESCRIPTION}}. Verdict: [VERDICT]. Key finding: [ONE_SENTENCE].","title":"SOPBench {{EXPERIMENT_NAME}} result","labels":["sopbench","autoresearch","experiment"]}'
 
@@ -100,7 +100,7 @@ Save experiment results to Atlas Memory:
 - [ ] Read methodology + status + results
 - [ ] Fill design.md with hypothesis
 - [ ] Make code changes + git commit
-- [ ] Run: bash ~/clawd/atlas-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
+- [ ] Run: bash ~/clawd/appleseed-flow/scripts/run-experiment.sh {{EXPERIMENT_NAME}}
 - [ ] On REJECT: analyze + fix + retry (up to 2x)
 - [ ] Refine summary.json with actual values
 - [ ] Compress logs
@@ -109,5 +109,5 @@ Save experiment results to Atlas Memory:
 - [ ] Update RESULTS.md (global)
 - [ ] Fix postflight failures if any
 - [ ] Git commit all results
-- [ ] Save to Atlas Memory
+- [ ] Save to Appleseed Memory
 ```

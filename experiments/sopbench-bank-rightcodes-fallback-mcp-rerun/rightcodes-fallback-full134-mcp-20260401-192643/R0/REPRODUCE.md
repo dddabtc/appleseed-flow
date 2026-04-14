@@ -20,8 +20,8 @@ export OPENAI_API_KEY="<right_codes_api_key>"
 export OPENAI_API_KEY_FALLBACK="<fallback_api_key>"
 
 # 3. Run the experiment
-cd F:\system\projects\atlas-flow
-"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://right.codes/codex/v1 --api-key "${OPENAI_API_KEY}" --tasks-path data/bank_tasks.json --benchmark-name sopbench-bank-rightcodes-fallback-20260401-192643 --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/atlas-flow/experiments/sopbench-bank-rightcodes-rerun-20260401-192643 --fresh --fallback-api-base https://apiport.cc.cd/v1 --fallback-api-key "${OPENAI_API_KEY_FALLBACK}"
+cd F:\system\projects\appleseed-flow
+"E:\Users\zhaod\anaconda3\python.exe" -m engine.autoresearch.run_autoresearch --baseline 0.91 --model gpt-5.4 --api-base https://right.codes/codex/v1 --api-key "${OPENAI_API_KEY}" --tasks-path data/bank_tasks.json --benchmark-name sopbench-bank-rightcodes-fallback-20260401-192643 --max-rounds 1 --threshold 0.02 --max-steps 18 --project-dir F:/system/projects/appleseed-flow/experiments/sopbench-bank-rightcodes-rerun-20260401-192643 --fresh --fallback-api-base https://apiport.cc.cd/v1 --fallback-api-key "${OPENAI_API_KEY_FALLBACK}"
 ```
 
 ## Config Artifact

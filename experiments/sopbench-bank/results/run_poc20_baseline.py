@@ -1,4 +1,4 @@
-"""Run POC 20 tasks through atlas-flow evaluate_fn (no hypothesis) with GPT-5.4.
+"""Run POC 20 tasks through appleseed-flow evaluate_fn (no hypothesis) with GPT-5.4.
 Outputs per-task SOPBench 5-check results for comparison with native SOPBench."""
 import json, sys, os, logging
 
@@ -13,7 +13,7 @@ eval_fn = make_evaluate_fn(
     llm_url="https://www.right.codes/codex/v1",
     llm_model="gpt-5.4",
     api_key="sk-5a01fc31c79e437c848992bf76951ad0",
-    tasks_path="/home/ubuntu/clawd/atlas-flow/data/bank_tasks.json",
+    tasks_path="/home/ubuntu/clawd/appleseed-flow/data/bank_tasks.json",
     compile_mode="agent_loop",
     agent_max_steps=15,
 )

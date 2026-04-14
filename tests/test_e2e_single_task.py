@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""End-to-end smoke test: autoresearch → atlas-flow → SOPBench, 1 task.
+"""End-to-end smoke test: autoresearch → appleseed-flow → SOPBench, 1 task.
 
 Verifies the full chain:
   autoresearch loop → hypothesis selection → evaluate_fn → 
-  atlas-flow compiler → FlowRunner → SOPBench evaluation → 
+  appleseed-flow compiler → FlowRunner → SOPBench evaluation → 
   acceptance gate → ledger write
 
 Uses real LLM (136 Ollama qwen3.5:9b), 1 bank task only.
@@ -15,7 +15,7 @@ import sys
 import tempfile
 import time
 
-# Ensure atlas-flow is on path
+# Ensure appleseed-flow is on path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 OLLAMA_URL = "http://192.168.1.136:11434"
@@ -25,7 +25,7 @@ TASKS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 def main():
     print("=" * 60)
-    print("E2E Single Task Test: autoresearch → atlas-flow → SOPBench")
+    print("E2E Single Task Test: autoresearch → appleseed-flow → SOPBench")
     print("=" * 60)
 
     # Step 1: Wire LLM
